@@ -1,0 +1,231 @@
+import { Motion } from "motion.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component FigmaButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> secondary: false;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: key.has-focus;
+    callback clicked();
+    public function focus-button() { key.focus(); }
+    width: label.preferred-width + 30px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: key.has-focus ? #4f46e5 : (root.secondary ? #d6d3cb : transparent);
+    background: root.secondary ? (touch.has-hover ? #dfdcd4 : #eae8e2) : (touch.pressed ? #18181b : (touch.has-hover ? #3a373e : #262429));
+    opacity: root.enabled ? 1 : 0.52;
+    animate background, border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    key := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") { root.clicked(); return accept; }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { key.focus(); root.clicked(); }
+        }
+    }
+    label := Text {
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: root.secondary ? #262429 : #ffffff;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component FigmaField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <string> label;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted();
+    public function focus-field() { input.focus(); }
+    public function select-all() { input.select-all(); }
+    height: 42px;
+    min-width: 0px;
+    background: #ffffff;
+    border-width: 1px;
+    border-color: input.has-focus ? #4f46e5 : #d6d3cb;
+    border-radius: 8px;
+    animate border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+        border-width: 3px; border-radius: 11px;
+        border-color: input.has-focus ? #4f46e520 : transparent;
+        animate border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+    }
+    if root.text == "" : Text {
+        x: 12px; width: parent.width - 24px; height: parent.height;
+        text: root.placeholder; color: #68645b; font-size: 12px;
+        vertical-alignment: center; overflow: elide;
+    }
+    input := TextInput {
+        x: 12px; width: parent.width - 24px; height: parent.height;
+        text <=> root.text;
+        enabled: root.enabled;
+        single-line: true;
+        font-size: 12px;
+        color: #1c1b1e;
+        vertical-alignment: center;
+        accessible-label: root.label;
+        accepted => { root.accepted(); }
+    }
+    forward-focus: input;
+}
+
+export component FigmaDropdown inherits Rectangle {
+    in property <[string]> model: [];
+    in-out property <int> current-index: 0;
+    out property <string> current-value: (root.current-index >= 0 && root.current-index < root.model.length) ? root.model[root.current-index] : "";
+    in property <bool> enabled: true;
+    callback selected(string);
+
+    height: 38px;
+    background: touch.has-hover ? #fafaf8 : #ffffff;
+    border-width: 1px;
+    border-color: key.has-focus ? #4f46e5 : (touch.has-hover ? #beb8ad : #d6d3cb);
+    border-radius: 8px;
+    opacity: root.enabled ? 1 : 0.52;
+    animate background, border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+        border-width: 3px; border-radius: 11px;
+        border-color: key.has-focus ? #4f46e520 : transparent;
+        animate border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+    }
+
+    Text {
+        x: 12px;
+        width: parent.width - 38px;
+        height: parent.height;
+        text: root.current-value;
+        font-size: 12px;
+        font-weight: 500;
+        color: #1c1b1e;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Path {
+        x: parent.width - 22px;
+        y: (parent.height - 6px) / 2;
+        width: 10px;
+        height: 6px;
+        stroke: #5e5a52;
+        stroke-width: 1.7px;
+        fill: transparent;
+        commands: "M 0 0 L 5 5 L 10 0";
+    }
+
+    key := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                popup.show();
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                if (root.current-index > 0) {
+                    root.current-index -= 1;
+                    root.selected(root.model[root.current-index]);
+                }
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                if (root.current-index + 1 < root.model.length) {
+                    root.current-index += 1;
+                    root.selected(root.model[root.current-index]);
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => {
+                key.focus();
+                popup.show();
+            }
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: parent.height + 4px;
+        width: parent.width;
+
+        Rectangle {
+            background: #ffffff;
+            border-width: 1px;
+            border-color: #d6d3cb;
+            border-radius: 8px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: #00000028;
+            clip: true;
+
+            ScrollView {
+                height: min(228px, root.model.length * 34px + 8px);
+                horizontal-scrollbar-policy: always-off;
+
+                VerticalLayout {
+                    padding: 4px;
+                    spacing: 2px;
+                    for item[idx] in root.model : Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        background: item-touch.has-hover ? #f4f3ef : (idx == root.current-index ? #eef2ff : transparent);
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: item;
+                                font-size: 12px;
+                                font-weight: idx == root.current-index ? 600 : 400;
+                                color: idx == root.current-index ? #4338ca : #1c1b1e;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            if idx == root.current-index : Path {
+                                width: 10px;
+                                height: 8px;
+                                stroke: #4338ca;
+                                stroke-width: 1.8px;
+                                fill: transparent;
+                                commands: "M 1 4 L 4 7 L 9 1";
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        item-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.current-index = idx;
+                                root.selected(item);
+                                popup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

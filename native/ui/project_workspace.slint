@@ -1,0 +1,226 @@
+import { ScrollView } from "std-widgets.slint";
+import { FigmaButton, FigmaField, FigmaDropdown } from "controls.slint";
+import { ProjectMark, ToggleSwitch } from "components.slint";
+import { Motion } from "motion.slint";
+import { RunningServerCard } from "running_server_card.slint";
+
+export struct ActionData {
+    id: string, name: string, command: string, status: string,
+    active: bool, managed: bool, stopping: bool,
+}
+component Label inherits Text { font-size: 12px; font-weight: 600; color: #1c1b1e; height: 18px; }
+component Hint inherits Text { font-size: 11px; color: #5e5a52; wrap: word-wrap; min-width: 0px; }
+export component ProjectWorkspace inherits Rectangle {
+    in property <string> project_name;
+    in property <string> project_folder;
+    in property <string> project_path;
+    in property <string> git_label;
+    in property <string> git_error;
+    in property <image> custom_icon;
+    in property <bool> has_icon;
+    in property <bool> icon_assigned;
+    in property <string> icon_note;
+    in property <[ActionData]> actions;
+    in-out property <bool> editor_open;
+    in-out property <string> draft_id;
+    in-out property <string> draft_name;
+    in-out property <string> draft_command;
+    in-out property <string> draft_directory;
+    in-out property <string> draft_url;
+    in-out property <bool> draft_managed;
+    in-out property <bool> draft_server;
+    in property <string> selected_id;
+    in property <string> selected_name;
+    in property <string> selected_command;
+    in property <string> selected_status;
+    in property <string> selected_output;
+    in property <string> selected_note;
+    in property <[string]> urls;
+    in property <int> url_index;
+    in property <string> selected_url;
+    callback close_screen();
+    callback open_ide(); callback open_terminal(); callback nickname();
+    callback change_icon(); callback reset_icon(); callback refresh_git();
+    callback new_action(); callback edit_action(string); callback delete_action(string);
+    callback select_action(string); callback save_action(); callback browse_directory();
+    callback run_action(string); callback stop_action(string);
+    callback select_url(int); callback open_url(); callback copy_url();
+    property <length> side_padding: max(34px, min((root.width + 248px) * 0.05, 76px));
+    property <float> reveal: 0;
+    background: #f4f3ef;
+    opacity: Motion.enabled ? root.reveal : 1;
+    animate reveal { duration: 180ms; enabled: Motion.enabled; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    init => { root.reveal = 1; page-focus.focus(); }
+    TouchArea { }
+    page-focus := FocusScope { focus-on-tab-navigation: false; }
+    Rectangle {
+        x: root.side_padding; y: 48px; width: parent.width - root.side_padding * 2; height: 74px;
+        Text { x: 0px; y: 0px; height: 36px; width: parent.width - 155px; text: root.project_name;
+            font-family: "Manrope"; font-size: 26px; font-weight: 700; color: #1c1b1e; overflow: elide; }
+        Text { x: 0px; y: 40px; height: 18px; width: parent.width - 155px; text: root.project_path;
+            font-family: "Consolas"; font-size: 11px; color: #5e5a52; overflow: elide; }
+        FigmaButton { x: parent.width - self.width; y: 4px; text: "Back to projects"; secondary: true; clicked => { root.close_screen(); } }
+    }
+    ScrollView {
+        x: root.side_padding; y: 136px; width: parent.width - root.side_padding * 2; height: parent.height - 158px;
+        horizontal-scrollbar-policy: always-off;
+        VerticalLayout {
+            spacing: 16px; padding-right: 14px; padding-bottom: 24px;
+            if !root.editor_open : Rectangle {
+                height: summary-layout.preferred-height + 36px;
+                background: #ffffff;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: #dfdcd4;
+
+                summary-layout := VerticalLayout {
+                    x: 20px; y: 18px; width: parent.width - 40px; spacing: 14px;
+
+                    HorizontalLayout {
+                        height: 48px; spacing: 14px;
+                        ProjectMark { custom_image: root.custom_icon; has_icon: root.has_icon; tag: ""; mark-color: #4f46e5; }
+                        VerticalLayout {
+                            horizontal-stretch: 1; min-width: 0px; spacing: 3px; alignment: center;
+                            Label { text: root.project_folder; font-size: 14px; }
+                            Text { text: root.git_label; font-size: 11px; color: #5e5a52; overflow: elide; }
+                            if root.git_error != "" : Hint { text: root.git_error; color: #92400e; height: self.preferred-height; }
+                        }
+                        FigmaButton { text: "Refresh Git"; y: (parent.height - self.height) / 2; secondary: true; clicked => { root.refresh_git(); } }
+                    }
+
+                    Rectangle { height: 1px; width: parent.width; background: #eae8e2; }
+
+                    HorizontalLayout { height: 34px; spacing: 8px; alignment: start;
+                        FigmaButton { text: "Open in IDE"; clicked => { root.open_ide(); } }
+                        FigmaButton { text: "Terminal"; secondary: true; clicked => { root.open_terminal(); } }
+                        FigmaButton { text: "Edit nickname"; secondary: true; clicked => { root.nickname(); } }
+                        FigmaButton { text: "Choose icon…"; secondary: true; clicked => { root.change_icon(); } }
+                        FigmaButton { text: "Reset icon"; secondary: true; enabled: root.icon_assigned; clicked => { root.reset_icon(); } }
+                    }
+                    if root.icon_note != "" : Hint { text: root.icon_note; color: #92400e; height: self.preferred-height; }
+                }
+            }
+            HorizontalLayout { height: 34px;
+                Text { text: "Quick actions"; font-family: "Manrope"; font-size: 15px; font-weight: 700; color: #1c1b1e; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                FigmaButton { text: "Add action"; enabled: !root.editor_open; clicked => { root.new_action(); } }
+            }
+            if root.actions.length == 0 && !root.editor_open : Rectangle {
+                height: 92px; border-radius: 12px; border-width: 1px; border-color: #dfdcd4; background: #ffffff;
+                VerticalLayout { padding: 17px; spacing: 6px; alignment: center;
+                    Label { text: "Your commands, one click away"; }
+                    Hint { text: "Add a command such as npm run dev. Actions only run when you choose Run."; }
+                }
+            }
+            if !root.editor_open : VerticalLayout {
+            spacing: 8px;
+            for action in root.actions : Rectangle {
+                height: 84px; background: action.id == root.selected_id ? #fafaf8 : #ffffff; border-radius: 12px;
+                border-width: action.id == root.selected_id ? 1.5px : 1px;
+                border-color: action.id == root.selected_id ? #4f46e5 : #dfdcd4;
+                HorizontalLayout { padding: 16px; spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1; min-width: 0px;
+                        VerticalLayout { spacing: 3px; alignment: center;
+                            Label { text: action.name; font-size: 13px; overflow: elide; }
+                            Text { text: action.command; font-family: "Consolas"; font-size: 11px; color: #5e5a52; overflow: elide; }
+                            Text { text: action.status; font-size: 11px; font-weight: action.active ? 600 : 400; color: action.active ? #15803d : #5e5a52; overflow: elide; }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.select_action(action.id); } }
+                    }
+                    FigmaButton { text: action.stopping ? "Stopping…" : (action.active && action.managed ? "Stop" : "Run");
+                        y: (parent.height - self.height) / 2;
+                        enabled: !action.stopping && !(action.active && !action.managed);
+                        clicked => { if (action.active && action.managed) { root.stop_action(action.id); } else { root.run_action(action.id); } } }
+                    FigmaButton { text: "Edit"; y: (parent.height - self.height) / 2; secondary: true; enabled: !action.active; clicked => { root.edit_action(action.id); } }
+                    FigmaButton { text: "Delete"; y: (parent.height - self.height) / 2; secondary: true; enabled: !action.active; clicked => { root.delete_action(action.id); } }
+                }
+            }
+            }
+            if root.editor_open : Rectangle {
+                height: editor-layout.preferred-height + 36px; background: #ffffff; border-radius: 12px;
+                border-width: 1px; border-color: #dfdcd4;
+                editor-layout := VerticalLayout { x: 20px; y: 18px; width: parent.width - 40px; spacing: 8px;
+                    Label { text: root.draft_id == "" ? "New action" : "Edit action"; font-size: 14px; }
+                    Label { text: "Name"; }
+                    FigmaField { text <=> root.draft_name; placeholder: "Development server"; label: "Action name"; }
+                    Label { text: "Command"; }
+                    FigmaField { text <=> root.draft_command; placeholder: "npm run dev"; label: "Action command"; }
+                    Label { text: "Working directory"; }
+                    HorizontalLayout { height: 42px; spacing: 7px;
+                        FigmaField { horizontal-stretch: 1; text <=> root.draft_directory;
+                            placeholder: "Project folder (default)"; label: "Action working directory"; }
+                        FigmaButton { text: "Browse…"; height: 42px; secondary: true; clicked => { root.browse_directory(); } }
+                    }
+                    Label { text: "Execution"; }
+                    FigmaDropdown { height: 38px; model: ["Managed process", "Open in terminal"];
+                        current-index: root.draft_managed ? 0 : 1; selected(value) => { root.draft_managed = self.current-index == 0; } }
+                    HorizontalLayout { height: 32px;
+                        Text { text: "Detect development server URLs"; font-size: 12px; color: #262429; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        ToggleSwitch { checked: root.draft_server; y: (parent.height - self.height) / 2; toggled(value) => { root.draft_server = value; } }
+                    }
+                    Label { text: "Optional URL"; }
+                    FigmaField { text <=> root.draft_url; placeholder: "http://localhost:3000"; label: "Optional action URL"; }
+                    Hint { height: self.preferred-height; text: root.draft_managed ? "Managed actions capture recent output and can be stopped here. Exiting Launcher stops their process trees."
+                        : "Terminal actions belong to their terminal window. Close or stop them there; Launcher does not capture their output."; }
+                    HorizontalLayout { height: 34px; spacing: 7px; alignment: end;
+                        FigmaButton { text: "Cancel"; secondary: true; clicked => { root.editor_open = false; } }
+                        FigmaButton { text: "Save action"; clicked => { root.save_action(); } }
+                    }
+                }
+            }
+            if root.selected_id != "" && !root.editor_open : VerticalLayout {
+                spacing: 12px;
+                if root.urls.length > 1 : FigmaDropdown {
+                    height: 38px;
+                    model: root.urls;
+                    current-index: root.url_index;
+                    selected(value) => { root.select_url(self.current-index); }
+                }
+                RunningServerCard {
+                    project_name: root.project_name;
+                    project_folder: root.project_folder;
+                    git_label: root.git_label;
+                    action_name: root.selected_name;
+                    action_command: root.selected_command;
+                    status_text: root.selected_status != "" ? root.selected_status : "Stopped";
+                    is_running: root.selected_status == "Running";
+                    is_starting: root.selected_status == "Starting…";
+                    is_stopping: root.selected_status == "Stopping…";
+                    url: root.selected_url;
+                    caption: root.selected_note;
+                    browser_enabled: root.selected_url != "";
+                    open_browser => { root.open_url(); }
+                    stop_server => { root.stop_action(root.selected_id); }
+                    run_server => { root.run_action(root.selected_id); }
+                    copy_url => { root.copy_url(); }
+                }
+                Label { text: "Recent output"; }
+                Rectangle {
+                    height: 180px;
+                    background: #18181b;
+                    border-width: 1px;
+                    border-color: #27272a;
+                    border-radius: 12px;
+                    output-scroll := ScrollView {
+                        x: 16px; y: 14px;
+                        width: parent.width - 32px;
+                        height: parent.height - 28px;
+                        horizontal-scrollbar-policy: always-off;
+                        Text {
+                            x: 0px; y: 0px;
+                            width: output-scroll.width - 4px;
+                            height: self.preferred-height;
+                            text: root.selected_output == "" ? "Output appears here when the action runs." : root.selected_output;
+                            font-family: "Consolas";
+                            font-size: 12px;
+                            color: #e4e4e7;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

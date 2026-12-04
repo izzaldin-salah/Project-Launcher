@@ -1,0 +1,59 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <filesystem>
+#include <memory>
+
+struct CustomEditor {
+    std::string name;
+    std::wstring executable;
+    std::wstring arguments;
+};
+
+struct QuickAction {
+    std::string id;
+    std::string name;
+    std::wstring command;
+    std::wstring working_directory; // Empty means the project directory.
+    bool managed = true;
+    bool server = true;
+    std::string manual_url;
+    bool valid() const;
+};
+
+struct LauncherConfig {
+    // Optional explicit file for isolated tests/portable profiles. Never serialized.
+    std::filesystem::path settings_file;
+    std::wstring projects_root;
+    std::string default_ide = "Visual Studio Code";
+    std::wstring custom_ide_path;
+    std::wstring custom_ide_args;
+    std::vector<CustomEditor> custom_editors;
+    std::vector<std::wstring> added_projects;
+    std::unordered_map<std::wstring, std::wstring> nicknames; // normalized_path -> nickname
+    std::vector<std::wstring> working_now;                    // list of normalized paths
+    std::vector<std::wstring> recent_projects;                // list of normalized paths
+    std::string view_mode = "grid";                           // "grid" or "list"
+    bool startup = false;
+    bool global_shortcut = true;
+    bool minimize_to_tray = true;
+    std::wstring terminal_executable;
+    std::wstring terminal_arguments;
+    std::unordered_map<std::wstring, std::wstring> project_icons;
+    std::unordered_map<std::wstring, std::vector<QuickAction>> project_actions;
+
+    // Helper functions
+    static std::filesystem::path get_config_dir();
+    static std::filesystem::path get_config_file_path();
+    static LauncherConfig load(const std::filesystem::path& file = {});
+    bool save() const;
+
+    // Project state helpers
+    bool is_working_now(const std::wstring& path) const;
+    bool set_working_now(const std::wstring& path, bool pin);
+    std::wstring get_nickname(const std::wstring& path) const;
+    bool set_nickname(const std::wstring& path, const std::wstring& nickname);
+    bool add_recent(const std::wstring& path);
+};

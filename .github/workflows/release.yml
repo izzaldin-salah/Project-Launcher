@@ -1,0 +1,84 @@
+name: Release Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional release tag name (leave blank to build release artifacts only)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    name: Build, Test, and Release Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and test native launcher
+        id: native
+        uses: ./.github/actions/native-windows-build
+        with:
+          build-directory: native/build-release
+
+      - name: Download and package Windows x64 bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vcRedist = Join-Path $env:RUNNER_TEMP 'vc_redist.x64.exe'
+          Invoke-WebRequest -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $vcRedist
+
+          $outDir = 'dist-release'
+          & ./native/scripts/package.ps1 `
+            -BuildDirectory "${{ steps.native.outputs.build-directory }}" `
+            -OutputDirectory $outDir `
+            -RuntimeInstaller $vcRedist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $exeHash = (Get-FileHash "$outDir\ProjectLauncher.exe" -Algorithm SHA256).Hash
+          Set-Content -Path "$outDir\SHA256SUMS.txt" -Value "$exeHash *ProjectLauncher.exe" -Encoding Ascii
+
+          Compress-Archive -Path @(
+            "$outDir\licenses",
+            "$outDir\ProjectLauncher.exe",
+            "$outDir\slint_cpp.dll",
+            "$outDir\README.md",
+            "$outDir\SHA256SUMS.txt"
+          ) -DestinationPath "$outDir\ProjectLauncher-Windows-x64.zip" -CompressionLevel Optimal
+
+          $zipHash = (Get-FileHash "$outDir\ProjectLauncher-Windows-x64.zip" -Algorithm SHA256).Hash
+          $redistHash = (Get-FileHash "$outDir\vc_redist.x64.exe" -Algorithm SHA256).Hash
+          Set-Content -Path "$outDir\SHA256SUMS.txt" -Value @(
+            "$zipHash *ProjectLauncher-Windows-x64.zip",
+            "$exeHash *ProjectLauncher.exe",
+            "$redistHash *vc_redist.x64.exe"
+          ) -Encoding Ascii
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProjectLauncher-Windows-x64
+          path: |
+            dist-release/ProjectLauncher-Windows-x64.zip
+            dist-release/vc_redist.x64.exe
+            dist-release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist-release/ProjectLauncher-Windows-x64.zip
+            dist-release/vc_redist.x64.exe
+            dist-release/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

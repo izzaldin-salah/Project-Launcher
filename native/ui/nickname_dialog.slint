@@ -1,0 +1,93 @@
+import { CloseIcon, FolderIcon } from "icons.slint";
+import { FigmaButton, FigmaField } from "controls.slint";
+import { Motion } from "motion.slint";
+
+export component NicknameDialog inherits Rectangle {
+    in property <bool> opened: false;
+    in property <string> project_folder;
+    in-out property <string> nickname_value;
+    callback save_nickname(string);
+    callback close_modal();
+    property <float> progress: root.opened ? 1 : 0;
+    animate progress { duration: 220ms; enabled: Motion.enabled; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    visible: root.opened || root.progress > 0.001;
+    opacity: root.progress;
+    background: #1c1b1ea6;
+    changed opened => {
+        if (root.opened) { nickname.focus-field(); nickname.select-all(); }
+    }
+    TouchArea { enabled: root.opened; clicked => { root.close_modal(); } }
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (Motion.enabled ? (1 - root.progress) * 10px : 0px);
+        width: min(560px, parent.width - 40px);
+        height: 318px;
+        background: #ffffff;
+        border-width: 1px;
+        border-color: #dfdcd4;
+        border-radius: 16px;
+        clip: true;
+        drop-shadow-offset-y: 25px;
+        drop-shadow-blur: 70px;
+        drop-shadow-color: #15131945;
+        TouchArea { enabled: root.opened; }
+        FocusScope {
+            width: 100%; height: 100%;
+            enabled: root.opened;
+            capture-key-pressed(event) => {
+                if (event.text == Key.Tab) {
+                    if (event.modifiers.shift) {
+                        if (nickname.has-focus) { save.focus-button(); }
+                        else if (save.has-focus) { cancel.focus-button(); }
+                        else { nickname.focus-field(); }
+                    } else {
+                        if (nickname.has-focus) { cancel.focus-button(); }
+                        else if (cancel.has-focus) { save.focus-button(); }
+                        else { nickname.focus-field(); }
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                x: 0px; y: 0px; width: parent.width;
+                height: 82px;
+                Text { x: 26px; y: 26px; width: parent.width - 100px; height: 30px;
+                    text: "Edit project nickname"; font-family: "Manrope"; font-size: 22px; font-weight: 700; color: #1c1b1e; vertical-alignment: center; }
+                Rectangle {
+                    x: parent.width - 58px; y: 25px; width: 32px; height: 32px;
+                    border-radius: 8px; background: close-touch.has-hover ? #dfdcd4 : #eae8e2;
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+                    CloseIcon { x: 7.5px; y: 7.5px; width: 17px; height: 17px; color: #5e5a52; }
+                    close-touch := TouchArea { enabled: root.opened; mouse-cursor: pointer; clicked => { root.close_modal(); } }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: #eae8e2; }
+            }
+            Text { x: 26px; y: 106px; height: 18px; text: "Project nickname"; font-size: 12px; font-weight: 600; color: #1c1b1e; }
+            nickname := FigmaField {
+                x: 26px; y: 130px; width: parent.width - 52px;
+                text <=> root.nickname_value; placeholder: root.project_folder;
+                label: "Project nickname"; enabled: root.opened;
+                accepted => { root.save_nickname(root.nickname_value); }
+            }
+            Text { x: 26px; y: 184px; width: parent.width - 52px; height: 16px;
+                text: "Leave blank to use the original folder name."; font-size: 11px; color: #5e5a52; }
+            FolderIcon { x: 26px; y: 211px; width: 14px; height: 14px; color: #5e5a52; }
+            Text { x: 47px; y: 210px; width: parent.width - 73px; height: 17px;
+                text: root.project_folder; font-size: 11px; color: #5e5a52; overflow: elide; vertical-alignment: center; }
+            Rectangle {
+                x: 0px; y: parent.height - 72px; width: parent.width; height: 72px;
+                background: #f4f3ef;
+                border-radius: 16px;
+                Rectangle { x: 0px; y: 0px; width: parent.width; height: 16px; background: #f4f3ef; }
+                Rectangle { x: 0px; y: 0px; height: 1px; width: parent.width; background: #eae8e2; }
+                Text { x: 26px; y: 26px; width: parent.width - 280px; height: 20px;
+                    text: "Your folder name stays unchanged."; font-size: 11px; color: #5e5a52; overflow: elide; vertical-alignment: center; }
+                cancel := FigmaButton { x: parent.width - 240px; y: 19px; width: 82px; text: "Cancel"; secondary: true; enabled: root.opened;
+                    clicked => { root.close_modal(); } }
+                save := FigmaButton { x: parent.width - 148px; y: 19px; width: 122px; text: "Save nickname"; enabled: root.opened;
+                    clicked => { root.save_nickname(root.nickname_value); } }
+            }
+        }
+    }
+}

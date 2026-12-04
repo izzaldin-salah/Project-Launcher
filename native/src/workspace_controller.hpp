@@ -1,0 +1,77 @@
+#pragma once
+#include "app_window.h"
+#include "project_manager.hpp"
+#include "process_manager.hpp"
+#include "terminal_launcher.hpp"
+#include "git_status.hpp"
+#include "project_icons.hpp"
+#include <atomic>
+#include <set>
+
+// UI orchestration for the expansion. Core services have no Slint callbacks;
+// all their results cross this guarded/coalesced event-loop boundary.
+class WorkspaceController {
+public:
+    struct Hooks {
+        std::function<bool(LauncherConfig)> save;
+        std::function<void(std::string, bool)> toast;
+        std::function<void()> refresh;
+        std::function<bool(std::wstring&)> pick_folder, pick_executable, pick_image;
+        std::function<bool(const std::wstring&)> copy, open_url;
+    };
+    WorkspaceController(slint::ComponentHandle<AppWindow>, LauncherConfig&, ProjectManager&, Hooks, std::wstring signal_helper = {});
+    ~WorkspaceController();
+    void fill(ProjectData&, const ProjectItem&);
+    void refresh_git_all();
+    void projects_changed();
+    void interact(const std::wstring& path);
+private:
+    slint::ComponentHandle<AppWindow> app;
+    LauncherConfig& config;
+    ProjectManager& projects;
+    Hooks hooks;
+    std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
+    std::shared_ptr<std::atomic_bool> update_pending = std::make_shared<std::atomic_bool>(false);
+    std::shared_ptr<std::atomic_bool> metadata_dirty = std::make_shared<std::atomic_bool>(false);
+    slint::Timer update_timer;
+    std::unique_ptr<ProcessManager> processes;
+    std::unique_ptr<TerminalLauncher> terminals;
+    std::unique_ptr<GitStatusService> git;
+    std::unique_ptr<ProjectIconManager> icons;
+    std::map<std::wstring, slint::Image> image_cache;
+    std::set<std::wstring> failed_icons, git_requested;
+    std::map<std::wstring, GitStatus> git_view;
+    std::mutex pending_git_mutex;
+    std::map<std::wstring, GitStatus> pending_git;
+    std::map<std::string, ActionSnapshot> terminal_states;
+    std::map<std::string, std::wstring> run_projects;
+    std::map<std::string, std::pair<ActionState, DWORD>> observed;
+    std::map<std::string, std::string> card_states;
+    std::map<std::wstring, uint64_t> icon_generations;
+    std::set<std::string> stopping_actions;
+    std::vector<LocalUrl> selected_urls;
+    void schedule_update(bool metadata_changed = true);
+    void update();
+    void update_active_server();
+    void wire();
+    void refresh_panel();
+    void select_action(const std::string& id);
+    void open_workspace(const std::wstring&);
+    void launch_terminal(const std::wstring&, const QuickAction* action = nullptr);
+    void run_action(const std::wstring&, const std::string&);
+    void stop_action(const std::wstring&, const std::string&);
+    void edit_action(const std::string&);
+    void save_action();
+    void delete_action(const std::string&);
+    void change_icon();
+    void reset_icon();
+    void remove_unused_icon(const std::wstring&);
+    std::wstring project_path() const;
+    const std::vector<QuickAction>& actions(const std::wstring&) const;
+    const QuickAction* find_action(const std::wstring&, const std::string&) const;
+    ActionSnapshot state(const std::wstring&, const QuickAction&, bool include_output = false) const;
+    GitStatus git_status(const std::wstring&);
+    static std::string key(const std::wstring&, const std::string&);
+    static std::string status_label(const ActionSnapshot&, bool managed);
+    slint::Image icon_image(const std::wstring&, bool& available);
+};

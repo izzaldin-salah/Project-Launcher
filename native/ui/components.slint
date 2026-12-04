@@ -1,0 +1,117 @@
+import { FolderIcon } from "icons.slint";
+import { Motion } from "motion.slint";
+
+export component ProjectMark inherits Rectangle {
+    in property <brush> mark-color: #4f46e5;
+    in property <string> initial: "A";
+    in property <string> tag: "TS";
+    in property <bool> small: false;
+    in property <image> custom_image;
+    in property <bool> has_icon: false;
+
+    width: small ? 36px : 44px;
+    height: small ? 36px : 44px;
+    background: mark-color;
+    border-radius: small ? 9px : 11px;
+
+    if !root.has_icon : FolderIcon {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: root.small ? 20px : 24px; height: self.width; color: #ffffff;
+    }
+    if root.has_icon : Image { width: 100%; height: 100%; source: root.custom_image; image-fit: contain; }
+
+    // Technology Tag Badge (bottom-right)
+    if root.tag != "" : Rectangle {
+        x: root.width - self.width + 5px;
+        y: root.height - self.height + 4px;
+        width: tag-text.preferred-width + 8px;
+        height: 16px;
+        background: #f4f3ef;
+        border-width: 2px;
+        border-color: #ffffff;
+        border-radius: 5px;
+
+        tag-text := Text {
+            text: root.tag;
+            color: #262429;
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component KbdBadge inherits Rectangle {
+    in property <string> text: "Ctrl K";
+    width: t.preferred-width + 12px;
+    height: 20px;
+    background: #f4f3ef;
+    border-width: 1px;
+    border-color: #dbd8d0;
+    border-radius: 5px;
+
+    t := Text {
+        text: root.text;
+        color: #5e5a52;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component ToggleSwitch inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: checked ? #4f46e5 : #c5c0b6;
+
+    animate background { duration: 200ms; enabled: Motion.enabled; easing: ease; }
+
+    thumb := Rectangle {
+        x: root.checked ? root.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: #ffffff;
+
+        animate x { duration: 200ms; enabled: Motion.enabled; easing: ease; }
+    }
+
+    TouchArea {
+        clicked => {
+            root.toggled(!root.checked);
+        }
+        mouse-cursor: pointer;
+    }
+}
+
+// Draw the rotating path directly: Slint's software renderer has no general
+// rotation transforms. animation-tick is only observed during a real refresh.
+export component RefreshIndicator inherits Rectangle {
+    in property <bool> running: false;
+    in property <brush> ink: #5e5a52;
+    width: 17px; height: 17px;
+    property <angle> angle: root.running && Motion.enabled ? mod(animation-tick(), 850ms) / 850ms * 360deg : 0deg;
+    property <angle> start: root.angle + 40deg;
+    property <angle> end: root.angle + 340deg;
+    property <float> end-x: 12 + 8 * Math.cos(root.end);
+    property <float> end-y: 12 + 8 * Math.sin(root.end);
+    Path {
+        width: parent.width; height: parent.height;
+        viewbox-width: 24; viewbox-height: 24;
+        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
+        commands: "M" + (12 + 8 * Math.cos(root.start)) + " " + (12 + 8 * Math.sin(root.start))
+            + " A8 8 0 1 1 " + root.end-x + " " + root.end-y
+            + " M" + (root.end-x + 4 * Math.sin(root.end) + 3 * Math.cos(root.end))
+            + " " + (root.end-y - 4 * Math.cos(root.end) + 3 * Math.sin(root.end))
+            + " L" + root.end-x + " " + root.end-y
+            + " L" + (root.end-x + 4 * Math.sin(root.end) - 3 * Math.cos(root.end))
+            + " " + (root.end-y - 4 * Math.cos(root.end) - 3 * Math.sin(root.end));
+    }
+}

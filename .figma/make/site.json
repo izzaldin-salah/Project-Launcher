@@ -1,0 +1,10 @@
+{
+  "description": "Find, organize, and launch local development projects from one place, with instant search, custom names, pinned favorites, and flexible IDE support.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

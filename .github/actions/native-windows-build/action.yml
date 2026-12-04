@@ -1,0 +1,76 @@
+name: Build and test native Windows app
+description: Sets up Slint C++ SDK 1.18.1 and MSYS2 UCRT64 toolchain, builds ProjectLauncher, and runs CTest.
+
+inputs:
+  build-directory:
+    description: CMake build directory relative to workspace root
+    required: false
+    default: native/build-ci
+
+outputs:
+  build-directory:
+    description: Configured CMake build directory
+    value: ${{ inputs.build-directory }}
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Slint C++ SDK 1.18.1
+      id: cache-slint
+      uses: actions/cache@v4
+      with:
+        path: C:\slint-sdk-1.18.1
+        key: ${{ runner.os }}-slint-cpp-1.18.1-win64-v1
+
+    - name: Install Slint C++ SDK 1.18.1
+      if: steps.cache-slint.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $installer = Join-Path $env:RUNNER_TEMP 'Slint-cpp-1.18.1-win64-MSVC-AMD64.exe'
+        Invoke-WebRequest -Uri 'https://github.com/slint-ui/slint/releases/download/v1.18.1/Slint-cpp-1.18.1-win64-MSVC-AMD64.exe' -OutFile $installer
+        $proc = Start-Process -FilePath $installer -ArgumentList '/S', '/D=C:\slint-sdk-1.18.1' -Wait -PassThru
+        if ($proc.ExitCode -ne 0) {
+          throw "Slint SDK installer failed with exit code $($proc.ExitCode)"
+        }
+        if (-not (Test-Path 'C:\slint-sdk-1.18.1\lib\cmake\Slint\SlintConfig.cmake')) {
+          throw 'SlintConfig.cmake not found after SDK installation'
+        }
+        Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+
+    - name: Setup MSYS2 UCRT64 toolchain
+      id: msys2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: false
+        path-type: minimal
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+
+    - name: Configure and build native targets
+      shell: pwsh
+      env:
+        UCRT64_BIN: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $env:PATH = "$env:UCRT64_BIN;$env:PATH"
+        cmake -S native -B "${{ inputs.build-directory }}" -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DCMAKE_CXX_COMPILER=g++.exe `
+          -DSlint_DIR="C:/slint-sdk-1.18.1/lib/cmake/Slint"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cmake --build "${{ inputs.build-directory }}" --parallel 2
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Run CTest suite
+      shell: pwsh
+      env:
+        UCRT64_BIN: ${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $env:PATH = "$env:UCRT64_BIN;$env:PATH"
+        ctest --test-dir "${{ inputs.build-directory }}" --output-on-failure
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
