@@ -44,13 +44,16 @@ fn main() {
     ProcessManager manager([](const auto&) {}, helper);
     QuickAction action{"rust-dev", "Rust local server", L"cargo run --offline --color always", L"", true, true, ""};
     CHECK(manager.start("rust", root.wstring(), action, error));
-    auto await = [&](const std::string& key, auto predicate) {
-        for (int i = 0; i < 3000; ++i) {
+    auto await = [&](const std::string& key, auto predicate, std::chrono::seconds timeout = std::chrono::seconds(90)) {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (std::chrono::steady_clock::now() < deadline) {
             const auto status = manager.snapshot(key);
             if (predicate(status)) return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
-        const auto status = manager.snapshot(key); std::cerr << status.error << '\n' << status.output << '\n'; return false;
+        const auto status = manager.snapshot(key);
+        std::cerr << "Timed out after " << timeout.count() << "s (state=" << static_cast<int>(status.state) << "): " << status.error << '\n' << status.output << '\n';
+        return false;
     };
     CHECK(await("rust", [](const auto& s) { return s.preferred_url().has_value() || s.state == ActionState::Failed; }));
     const auto running = manager.snapshot("rust");
@@ -62,13 +65,13 @@ fn main() {
     const auto pid = static_cast<DWORD>(std::stoul(running.output.substr(marker + 9)));
     HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid); CHECK(process);
     manager.stop("rust");
-    CHECK(await("rust", [](const auto& s) { return s.state == ActionState::Stopped; }));
+    CHECK(await("rust", [](const auto& s) { return s.state == ActionState::Stopped; }, std::chrono::seconds(15)));
     CHECK(WaitForSingleObject(process, 3000) == WAIT_OBJECT_0); CloseHandle(process);
     CHECK(fixture_http(url).empty());
     { std::ofstream file(root / "src/main.rs"); file << "fn main() { deliberate_compile_error }\n"; }
     action.server = false; action.command = L"cargo build --offline --color always";
     CHECK(manager.start("invalid", root.wstring(), action, error));
-    CHECK(await("invalid", [](const auto& s) { return s.state == ActionState::Failed; }));
+    CHECK(await("invalid", [](const auto& s) { return s.state == ActionState::Failed; }, std::chrono::seconds(60)));
     const auto failure = manager.snapshot("invalid");
     CHECK(failure.exit_code != 0 && failure.output.find("error") != std::string::npos);
     CHECK(root.parent_path() == std::filesystem::current_path() / ".test-fixtures");

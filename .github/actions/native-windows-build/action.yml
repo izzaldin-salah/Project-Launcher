@@ -73,4 +73,13 @@ runs:
         $ErrorActionPreference = 'Stop'
         $env:PATH = "$env:UCRT64_BIN;$env:PATH"
         ctest --test-dir "${{ inputs.build-directory }}" --output-on-failure
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+          $lastLog = Join-Path "${{ inputs.build-directory }}" 'Testing\Temporary\LastTest.log'
+          if (Test-Path $lastLog) {
+            @('### Failed CTest Log Tail', '```text') | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            Get-Content $lastLog -Tail 120 | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '```'
+          }
+          exit $code
+        }

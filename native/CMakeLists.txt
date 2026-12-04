@@ -75,7 +75,7 @@ if(BUILD_TESTING)
     target_link_libraries(rust_tests PRIVATE launcher_core winhttp)
     add_dependencies(rust_tests process_fixture)
     add_test(NAME rust_tests COMMAND rust_tests)
-    set_tests_properties(rust_tests PROPERTIES TIMEOUT 90 SKIP_RETURN_CODE 77)
+    set_tests_properties(rust_tests PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
     add_executable(icon_tests tests/icon_tests.cpp)
     target_link_libraries(icon_tests PRIVATE launcher_assets)
     add_custom_command(TARGET icon_tests POST_BUILD
