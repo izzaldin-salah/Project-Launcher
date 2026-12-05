@@ -1,0 +1,128 @@
+import { ProjectData, RunningProcessItem } from "components.slint";
+import { MaximizeIcon, ExternalLinkIcon, TerminalIcon } from "icons.slint";
+
+export component TrayOverlay inherits Rectangle {
+    in property <[ProjectData]> pinned_projects: [];
+    in property <[RunningProcessItem]> running_processes: [];
+
+    callback restore();
+    callback quick_open(string);
+
+    background: #111919;
+
+    // Centered Message
+    VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 - 40px;
+        width: min(520px, parent.width - 64px);
+        height: self.preferred-height;
+        spacing: 16px;
+
+        Text {
+            text: "Launchdeck is running in the system tray";
+            font-family: "Playfair Display";
+            font-size: 30px;
+            font-weight: 500;
+            color: #F4F5F4;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        Text {
+            text: "Disk watchers and " + root.running_processes.length + (root.running_processes.length == 1 ? " active dev server" : " active dev servers") + " stay alive in the background. Press Ctrl+Shift+P or click below to raise the window immediately.";
+            font-size: 14.5px;
+            color: #FFFFFFA6;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: rw-r.preferred-width;
+                height: 42px;
+                border-radius: 12px;
+                background: rw-t.has-hover ? #C8F752 : #B8F230;
+                rw-r := HorizontalLayout {
+                    padding-left: 20px; padding-right: 20px; spacing: 8px;
+                    MaximizeIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #111919; }
+                    Text { text: "Show Launchdeck Window"; font-size: 13.5px; font-weight: 600; color: #111919; vertical-alignment: center; }
+                }
+                rw-t := TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
+            }
+        }
+    }
+
+    // Bottom-Right System Tray Dock Card
+    Rectangle {
+        x: parent.width - self.width - 32px;
+        y: parent.height - self.height - 32px;
+        width: 340px;
+        height: dock-col.preferred-height;
+        background: #1B2625;
+        border-width: 1px;
+        border-color: #FFFFFF1F;
+        border-radius: 16px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: #00000055;
+
+        dock-col := VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: #B8F230; }
+                    Text { text: "Launchdeck Tray"; font-family: "Playfair Display"; font-size: 16px; color: #FFFFFF; }
+                }
+                Rectangle {
+                    width: res-t.preferred-width + 8px; height: 22px; background: transparent;
+                    res-t := Text { text: "Restore"; font-size: 12px; font-weight: 500; color: #B8F230; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
+                }
+            }
+
+            if root.pinned_projects.length > 0 : Rectangle {
+                height: 1px; background: #FFFFFF14;
+            }
+
+            if root.pinned_projects.length > 0 : VerticalLayout {
+                spacing: 4px;
+                for proj[idx] in root.pinned_projects : Rectangle {
+                    height: idx < 3 ? 30px : 0px;
+                    clip: true;
+                    background: transparent;
+                    if idx < 3 : Rectangle {
+                        width: parent.width;
+                        height: 30px; border-radius: 8px;
+                        background: qo-t.has-hover ? #FFFFFF14 : transparent;
+                        HorizontalLayout {
+                            padding-left: 10px; padding-right: 10px; alignment: space-between;
+                            Text { text: proj.name; font-size: 12.5px; color: #FFFFFFCC; vertical-alignment: center; overflow: elide; }
+                            ExternalLinkIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFF99; }
+                        }
+                        qo-t := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.quick_open(proj.path); root.restore(); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #FFFFFF14; }
+
+            HorizontalLayout {
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 6px;
+                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFF8C; }
+                    Text { text: root.running_processes.length + " running servers"; font-size: 11.5px; color: #FFFFFF8C; vertical-alignment: center; }
+                }
+                Text { text: "Ctrl+Shift+P"; font-family: "JetBrains Mono"; font-size: 11.5px; color: #FFFFFF8C; vertical-alignment: center; }
+            }
+        }
+    }
+}

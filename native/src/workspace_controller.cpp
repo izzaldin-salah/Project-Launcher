@@ -1,6 +1,9 @@
 #include "workspace_controller.hpp"
 #include "win32_utils.hpp"
+#include <nlohmann/json.hpp>
 #include <algorithm>
+#include <cctype>
+#include <fstream>
 
 namespace {
 std::string str(const slint::SharedString& value) { return std::string(value.data(), value.size()); }
@@ -8,6 +11,20 @@ template<class Map> auto association(Map& map, const std::wstring& path) {
     const auto exact = map.find(path);
     if (exact != map.end()) return exact;
     return std::find_if(map.begin(), map.end(), [&](const auto& entry) { return Win32Utils::same_path(entry.first, path); });
+}
+slint::Color parse_hex_color(const std::string& hex) {
+    unsigned r = 26, g = 36, b = 35;
+    if (hex.size() == 7 && hex[0] == '#') std::sscanf(hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
+    return slint::Color::from_rgb_uint8(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
+}
+std::string make_detected_id(const std::string& name) {
+    std::string id = "detected-";
+    for (unsigned char c : name) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') id += static_cast<char>(c);
+        else id += '-';
+    }
+    if (id.size() > 64) id.resize(64);
+    return id;
 }
 }
 WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> window, LauncherConfig& profile,
@@ -62,55 +79,104 @@ void WorkspaceController::update() {
         if (card_states[id] != signature) { card_states[id] = signature; cards_changed = true; }
     }
     if (cards_changed) hooks.refresh();
-    update_active_server();
+    refresh_running_processes();
     refresh_panel();
 }
-void WorkspaceController::update_active_server() {
-    bool any_running = false;
+void WorkspaceController::refresh_running_processes() {
+    std::vector<RunningProcessItem> items;
     for (const auto& project : projects.get_all_projects()) {
-        const auto& list = actions(project.wpath);
-        for (const auto& action : list) {
+        for (const auto& action : all_actions(project.wpath)) {
             const auto snapshot = state(project.wpath, action);
             if (!snapshot.active() || !action.managed) continue;
-            any_running = true;
-            const bool stopping = stopping_actions.contains(key(project.wpath, action.id));
-            app->set_active_server_running(true);
-            app->set_active_server_stopping(stopping);
-            app->set_active_server_project_name(project.name.c_str());
-            app->set_active_server_project_folder(project.folder.c_str());
-            const auto status = git_status(project.wpath);
-            app->set_active_server_git(status.label().c_str());
-            app->set_active_server_action_name(action.name.c_str());
-            app->set_active_server_command(Win32Utils::to_utf8(action.command).c_str());
+            RunningProcessItem row{};
+            row.project_path = project.path.c_str();
+            row.project_name = project.name.c_str();
+            row.action_id = action.id.c_str();
+            row.script_name = action.name.c_str();
+            row.command = Win32Utils::to_utf8(action.command).c_str();
+            if (snapshot.process_id) row.pid_label = ("PID " + std::to_string(snapshot.process_id)).c_str();
             const auto url = snapshot.preferred_url();
             const auto manual = action.manual_url.empty() ? std::optional<LocalUrl>{} : LocalUrlDetector::validate(action.manual_url);
-            app->set_active_server_url(url ? url->url.c_str() : (manual ? manual->url.c_str() : ""));
-            app->set_active_server_status(stopping ? "Stopping…" : status_label(snapshot, action.managed).c_str());
-            app->set_active_server_path(project.path.c_str());
-            app->set_active_server_action_id(action.id.c_str());
-            break;
+            row.url = url ? url->url.c_str() : (manual ? manual->url.c_str() : "");
+            items.push_back(std::move(row));
         }
-        if (any_running) break;
     }
-    if (!any_running) {
-        app->set_active_server_running(false);
-        app->set_active_server_stopping(false);
-        app->set_active_server_url("");
-        app->set_active_server_status("");
-        app->set_active_server_path("");
-        app->set_active_server_action_id("");
-    }
+    app->set_running_processes(std::make_shared<slint::VectorModel<RunningProcessItem>>(items));
 }
 std::wstring WorkspaceController::project_path() const { return Win32Utils::normalize_path(Win32Utils::to_wstring(str(app->get_workspace_path()))); }
-const std::vector<QuickAction>& WorkspaceController::actions(const std::wstring& path) const {
-    const auto found = association(config.project_actions, path);
-    static const std::vector<QuickAction> empty;
-    return found == config.project_actions.end() ? empty : found->second;
+std::vector<QuickAction> WorkspaceController::detect_project_scripts(const std::wstring& path) const {
+    std::vector<QuickAction> detected;
+    std::error_code ec;
+    const std::filesystem::path dir(path);
+    auto add_script = [&](const std::string& name, const std::string& raw_cmd) {
+        if (name.empty() || raw_cmd.empty()) return;
+        const auto id = make_detected_id(name);
+        if (std::any_of(detected.begin(), detected.end(), [&](const auto& existing) { return existing.id == id || existing.name == name; })) return;
+        QuickAction a{id, name, Win32Utils::to_wstring(raw_cmd), L"", true, true, ""};
+        if (a.valid()) detected.push_back(std::move(a));
+    };
+
+    const auto launch_cfg = dir / ".launchdeck.json";
+    if (std::filesystem::is_regular_file(launch_cfg, ec)) {
+        try {
+            std::ifstream in(launch_cfg, std::ios::binary);
+            const auto j = nlohmann::json::parse(in);
+            if (j.is_object() && j.contains("scripts") && j["scripts"].is_object()) {
+                for (const auto& [k, v] : j["scripts"].items()) {
+                    if (v.is_string()) add_script(k, v.get<std::string>());
+                }
+            }
+        } catch (...) {}
+    }
+    const auto pkg_file = dir / "package.json";
+    if (std::filesystem::is_regular_file(pkg_file, ec)) {
+        try {
+            std::ifstream in(pkg_file, std::ios::binary);
+            const auto j = nlohmann::json::parse(in);
+            if (j.is_object() && j.contains("scripts") && j["scripts"].is_object()) {
+                for (const auto& [k, v] : j["scripts"].items()) {
+                    if (v.is_string()) add_script(k, "npm run " + k);
+                }
+            }
+        } catch (...) {}
+    }
+    return detected;
 }
-const QuickAction* WorkspaceController::find_action(const std::wstring& path, const std::string& id) const {
-    const auto& list = actions(path);
-    const auto item = std::find_if(list.begin(), list.end(), [&](const auto& a) { return a.id == id; });
-    return item == list.end() ? nullptr : &*item;
+std::vector<QuickAction> WorkspaceController::all_actions(const std::wstring& path) const {
+    std::vector<QuickAction> combined;
+    const auto custom_it = association(config.project_actions, path);
+    if (custom_it != config.project_actions.end()) {
+        combined = custom_it->second;
+    }
+    const auto normalized = Win32Utils::normalize_path(path);
+    std::vector<QuickAction> det;
+    if (const auto cached = detected_actions_cache.find(normalized); cached != detected_actions_cache.end()) {
+        det = cached->second;
+    } else {
+        det = detect_project_scripts(normalized);
+    }
+    for (auto& script : det) {
+        if (std::none_of(combined.begin(), combined.end(), [&](const auto& c) { return c.id == script.id; })) {
+            combined.push_back(std::move(script));
+        }
+    }
+    return combined;
+}
+const QuickAction* WorkspaceController::find_action(const std::wstring& path, const std::string& id, bool* is_detected) const {
+    const auto custom_it = association(config.project_actions, path);
+    if (custom_it != config.project_actions.end()) {
+        for (const auto& a : custom_it->second) {
+            if (a.id == id) { if (is_detected) *is_detected = false; return &a; }
+        }
+    }
+    const auto normalized = Win32Utils::normalize_path(path);
+    const auto det_it = detected_actions_cache.find(normalized);
+    if (det_it != detected_actions_cache.end()) {
+        for (const auto& a : det_it->second) {
+            if (a.id == id) { if (is_detected) *is_detected = true; return &a; }
+        }
+    }
+    return nullptr;
 }
 std::string WorkspaceController::key(const std::wstring& path, const std::string& id) {
     auto normalized = Win32Utils::normalize_path(path);
@@ -160,68 +226,102 @@ GitStatus WorkspaceController::git_status(const std::wstring& project) {
 }
 void WorkspaceController::projects_changed() {
     std::set<std::wstring> paths, assigned;
+    detected_actions_cache.clear();
     for (const auto& project : projects.get_all_projects()) {
         paths.insert(project.wpath);
         const auto icon = association(config.project_icons, project.wpath);
         if (icon != config.project_icons.end()) assigned.insert(icon->second);
+        auto det = detect_project_scripts(project.wpath);
+        if (!det.empty()) detected_actions_cache[Win32Utils::normalize_path(project.wpath)] = std::move(det);
     }
     std::erase_if(git_view, [&](const auto& item) { return !paths.contains(item.first); });
     std::erase_if(git_requested, [&](const auto& item) { return !paths.contains(item); });
     std::erase_if(image_cache, [&](const auto& item) { return !assigned.contains(item.first); });
     std::erase_if(failed_icons, [&](const auto& item) { return !assigned.contains(item); });
-    if (app->get_workspace_open() && !paths.contains(project_path())) app->set_workspace_open(false);
+    if ((app->get_workspace_open() || str(app->get_active_section()) == "servers") && !paths.contains(project_path())) {
+        app->set_workspace_open(false);
+        app->set_workspace_path("");
+    }
+}
+void WorkspaceController::refresh_customize_image(const std::wstring& path) {
+    if (!Win32Utils::same_path(path, Win32Utils::to_wstring(str(app->get_customize_project_path())))) return;
+    const auto assigned = association(config.project_icons, path);
+    bool has_icon = false;
+    app->set_customize_custom_image(assigned == config.project_icons.end() ? slint::Image{} : icon_image(assigned->second, has_icon));
+    app->set_customize_has_image(has_icon);
 }
 void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
-    data.running = false; data.has_icon = false;
-    if (app->get_workspace_open() && Win32Utils::same_path(project.wpath, project_path())) {
+    data.running = false; data.has_icon = false; data.run_label = ""; data.running_action_id = "";
+    data.short_path = (project.name != project.folder ? project.folder : project.short_path).c_str();
+    data.description = project.description.c_str();
+    data.stacks_label = project.stacks_label.c_str();
+    const auto preset = association(config.project_presets, project.wpath);
+    if (preset != config.project_presets.end()) {
+        data.preset_icon = preset->second.icon.c_str();
+        if (!preset->second.color.empty()) data.color = parse_hex_color(preset->second.color);
+    }
+    if (Win32Utils::same_path(project.wpath, project_path())) {
         app->set_workspace_name(project.name.c_str()); app->set_workspace_folder(project.folder.c_str());
+        app->set_workspace_type(project.type.c_str()); app->set_workspace_color(data.color);
+        app->set_workspace_initial(project.initial.c_str()); app->set_workspace_preset_icon(data.preset_icon);
     }
     const auto status = git_status(project.wpath);
     data.git_label = status.label().c_str();
     data.git_is_repo = (status.state == GitState::Repository);
+    data.git_branch = status.branch.c_str();
+    data.git_changed_count = status.changed;
     data.git_changed = status.changed != 0;
+    data.git_dirty_text = status.state == GitState::Repository
+        ? (status.changed ? (std::to_string(status.changed) + (status.changed == 1 ? " uncommitted change" : " uncommitted changes")).c_str() : "Clean working tree")
+        : "";
     const auto assigned = association(config.project_icons, project.wpath);
     if (assigned != config.project_icons.end()) data.custom_icon = icon_image(assigned->second, data.has_icon);
-    const auto& list = actions(project.wpath);
+    const auto list = all_actions(project.wpath);
     if (!list.empty()) data.default_action_name = list.front().name.c_str();
     for (const auto& action : list) {
         const auto snapshot = state(project.wpath, action);
         if (!snapshot.active() || !action.managed) continue;
         data.running = true;
-        auto label = std::string(snapshot.state == ActionState::Starting ? "Starting" : "Running");
+        data.running_action_id = action.id.c_str();
         if (const auto url = snapshot.preferred_url()) {
-            auto host_port = url->url.substr(url->url.find("://") + 3);
-            for (const char* loop : {"localhost:", "127.0.0.1:", "[::1]:"}) {
-                const auto prefix = std::string_view(loop);
-                if (host_port.rfind(prefix, 0) == 0) {
-                    host_port = ":" + host_port.substr(prefix.size());
-                    break;
-                }
-            }
-            label += " " + host_port;
+            data.run_label = url->url.substr(url->url.find("://") + 3).c_str();
+        } else {
+            data.run_label = (action.name + " running").c_str();
         }
-        else label += " · " + action.name;
-        data.run_label = label.c_str(); break;
+        break;
     }
 }
 void WorkspaceController::interact(const std::wstring& path) { git->request(path, true); }
 void WorkspaceController::refresh_git_all() { for (const auto& project : projects.get_all_projects()) git->request(project.wpath, true); }
-void WorkspaceController::open_workspace(const std::wstring& path) {
+void WorkspaceController::open_workspace(const std::wstring& path, bool open_drawer) {
     const auto found = std::find_if(projects.get_all_projects().begin(), projects.get_all_projects().end(),
         [&](const auto& p) { return Win32Utils::same_path(p.wpath, path); });
     if (found == projects.get_all_projects().end()) { hooks.toast("This project is no longer available. Refresh the list.", true); return; }
     app->set_workspace_path(found->path.c_str());
     app->set_workspace_name(found->name.c_str()); app->set_workspace_folder(found->folder.c_str());
+    app->set_workspace_type(found->type.c_str());
+    const auto preset = association(config.project_presets, found->wpath);
+    app->set_workspace_color(parse_hex_color(preset != config.project_presets.end() && !preset->second.color.empty() ? preset->second.color : found->color));
+    app->set_workspace_initial(found->initial.c_str());
+    app->set_workspace_preset_icon(preset != config.project_presets.end() ? preset->second.icon.c_str() : "");
     app->set_selected_action_id(""); app->set_action_editor_open(false);
     app->set_selected_action_url("");
-    app->set_settings_open(false); app->set_workspace_open(true);
+    app->set_workspace_open(open_drawer);
     interact(found->wpath);
-    if (!actions(found->wpath).empty()) app->set_selected_action_id(actions(found->wpath).front().id.c_str());
+    const auto list = all_actions(found->wpath);
+    std::string initial_action;
+    for (const auto& a : list) {
+        if (state(found->wpath, a).active()) { initial_action = a.id; break; }
+    }
+    if (initial_action.empty() && !list.empty()) initial_action = list.front().id;
+    if (!initial_action.empty()) app->set_selected_action_id(initial_action.c_str());
     refresh_panel();
 }
 void WorkspaceController::refresh_panel() {
-    if (!app->get_workspace_open()) return;
+    const bool viewing_servers = str(app->get_active_section()) == "servers";
+    if (!app->get_workspace_open() && !viewing_servers) return;
     const auto path = project_path();
+    if (path.empty()) return;
     const auto status = git_status(path);
     app->set_workspace_git(status.label().c_str()); app->set_workspace_git_error(status.error.c_str());
     const auto assigned = association(config.project_icons, path);
@@ -236,11 +336,20 @@ void WorkspaceController::refresh_panel() {
     }
     app->set_workspace_icon_note(icon_note.c_str());
     std::vector<ActionData> rows;
-    for (const auto& action : actions(path)) {
+    const auto custom_it = association(config.project_actions, path);
+    const auto list = all_actions(path);
+    for (const auto& action : list) {
+        const bool is_custom = custom_it != config.project_actions.end() &&
+            std::any_of(custom_it->second.begin(), custom_it->second.end(), [&](const auto& c) { return c.id == action.id; });
         const auto snapshot = state(path, action);
-        ActionData row{}; row.id = action.id.c_str(); row.name = action.name.c_str(); row.command = Win32Utils::to_utf8(action.command).c_str();
-        row.active = snapshot.active(); row.managed = action.managed; row.stopping = stopping_actions.contains(key(path, action.id));
-        row.status = status_label(snapshot, action.managed).c_str(); rows.push_back(std::move(row));
+        ActionData row{}; row.id = action.id.c_str(); row.name = action.name.c_str();
+        row.command = Win32Utils::to_utf8(action.command).c_str();
+        row.active = snapshot.active(); row.managed = action.managed;
+        row.stopping = stopping_actions.contains(key(path, action.id));
+        row.detected = !is_custom;
+        row.status = status_label(snapshot, action.managed).c_str();
+        if (const auto url = snapshot.preferred_url()) row.url = url->url.c_str();
+        rows.push_back(std::move(row));
     }
     const auto old_rows = app->get_workspace_actions();
     bool rows_changed = !old_rows || old_rows->row_count() != rows.size();
@@ -248,16 +357,28 @@ void WorkspaceController::refresh_panel() {
         const auto previous = old_rows->row_data(i);
         const auto& row = rows[i];
         rows_changed = !previous || previous->id != row.id || previous->name != row.name || previous->command != row.command
-            || previous->status != row.status || previous->active != row.active || previous->managed != row.managed || previous->stopping != row.stopping;
+            || previous->status != row.status || previous->active != row.active || previous->managed != row.managed
+            || previous->stopping != row.stopping || previous->detected != row.detected || previous->url != row.url;
     }
     if (rows_changed) app->set_workspace_actions(std::make_shared<slint::VectorModel<ActionData>>(rows));
     const auto selected = find_action(path, str(app->get_selected_action_id()));
-    if (!selected) { app->set_selected_action_id(""); app->set_selected_action_command(""); return; }
+    if (!selected) {
+        app->set_selected_action_id(""); app->set_selected_action_name(""); app->set_selected_action_command("");
+        app->set_selected_action_status(""); app->set_selected_action_active(false);
+        app->set_selected_action_output(""); app->set_selected_action_note("");
+        app->set_action_urls(std::make_shared<slint::VectorModel<slint::SharedString>>());
+        app->set_action_url_index(-1); app->set_selected_action_url("");
+        return;
+    }
     const auto snapshot = state(path, *selected, true);
     app->set_selected_action_name(selected->name.c_str());
     app->set_selected_action_command(Win32Utils::to_utf8(selected->command).c_str());
     app->set_selected_action_status(status_label(snapshot, selected->managed).c_str());
-    const auto readable_output = Win32Utils::to_utf8(Win32Utils::to_wstring(snapshot.output));
+    app->set_selected_action_active(snapshot.active());
+    const auto action_key = key(path, selected->id);
+    const size_t offset = cleared_output_offsets.contains(action_key) && cleared_output_offsets[action_key] <= snapshot.output.size()
+        ? cleared_output_offsets[action_key] : 0;
+    const auto readable_output = Win32Utils::to_utf8(Win32Utils::to_wstring(snapshot.output.substr(offset)));
     app->set_selected_action_output(readable_output.c_str());
     auto note = snapshot.error;
     if (!selected->managed) note = "This action belongs to its terminal window. Stop it there; output is not captured.";

@@ -8,16 +8,20 @@
 
 struct ProjectItem {
     int id = 0;
-    std::string name;     // Display name (nickname if available, else folder name)
-    std::string folder;   // Original folder name
-    std::string path;     // Normalized full path (UTF-8)
-    std::wstring wpath;   // Normalized full path (UTF-16)
-    std::string type;     // Project type (e.g. "React", "C++", etc.)
-    std::string color;    // Hex color code
-    std::string initial;  // Capitalized initial letter
-    bool pinned = false;  // Working Now
-    std::string updated;  // Formatted relative time
-    std::string tag;      // Short tag badge ("TS", "JS", "C++", etc.)
+    std::string name;         // Display name (nickname if available, else folder name)
+    std::string folder;       // Original folder name
+    std::string path;         // Normalized full path (UTF-8)
+    std::string short_path;   // Compact display path (…/parent/folder)
+    std::wstring wpath;       // Normalized full path (UTF-16)
+    std::string type;         // Primary stack type (e.g. "React", "C++", etc.)
+    std::string stacks_label; // Multi-stack summary ("Next.js / React")
+    std::vector<std::string> stacks;
+    std::string description;  // Extracted manifest/package description
+    std::string color;        // Hex color code
+    std::string initial;      // Monogram initials ("AU", "CO")
+    bool pinned = false;      // Working Now
+    std::string updated;      // Formatted relative time
+    std::string tag;          // Short tag badge ("TS", "JS", "C++", etc.)
     std::filesystem::file_time_type last_write_time;
 };
 
@@ -30,7 +34,7 @@ public:
     std::string last_error;
     const std::vector<ProjectItem>& get_all_projects() const { return projects; }
 
-    std::vector<ProjectItem> filter(const std::string& query, const std::string& section) const;
+    std::vector<ProjectItem> filter(const std::string& query, const std::string& section, const std::string& stack_filter = "All") const;
 
     bool toggle_pin(const std::string& path_utf8);
     bool set_nickname(const std::string& path_utf8, const std::string& nickname_utf8);

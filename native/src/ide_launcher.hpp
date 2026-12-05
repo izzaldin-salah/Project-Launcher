@@ -22,5 +22,7 @@ public:
 private:
     static std::wstring find_vs_code();
     static std::wstring find_antigravity();
+    static std::wstring find_antigravity_ide();
     static std::wstring find_cursor();
+    static std::wstring find_zed();
 };

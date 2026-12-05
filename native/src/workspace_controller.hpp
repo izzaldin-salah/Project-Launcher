@@ -15,6 +15,7 @@ public:
     struct Hooks {
         std::function<bool(LauncherConfig)> save;
         std::function<void(std::string, bool)> toast;
+        std::function<void(std::string, std::string)> event;
         std::function<void()> refresh;
         std::function<bool(std::wstring&)> pick_folder, pick_executable, pick_image;
         std::function<bool(const std::wstring&)> copy, open_url;
@@ -22,9 +23,11 @@ public:
     WorkspaceController(slint::ComponentHandle<AppWindow>, LauncherConfig&, ProjectManager&, Hooks, std::wstring signal_helper = {});
     ~WorkspaceController();
     void fill(ProjectData&, const ProjectItem&);
+    void refresh_running_processes();
     void refresh_git_all();
     void projects_changed();
     void interact(const std::wstring& path);
+    void refresh_customize_image(const std::wstring& path);
 private:
     slint::ComponentHandle<AppWindow> app;
     LauncherConfig& config;
@@ -49,26 +52,28 @@ private:
     std::map<std::string, std::string> card_states;
     std::map<std::wstring, uint64_t> icon_generations;
     std::set<std::string> stopping_actions;
+    std::map<std::string, size_t> cleared_output_offsets;
+    std::map<std::wstring, std::vector<QuickAction>> detected_actions_cache;
     std::vector<LocalUrl> selected_urls;
     void schedule_update(bool metadata_changed = true);
     void update();
-    void update_active_server();
     void wire();
     void refresh_panel();
     void select_action(const std::string& id);
-    void open_workspace(const std::wstring&);
+    void open_workspace(const std::wstring&, bool open_drawer = true);
     void launch_terminal(const std::wstring&, const QuickAction* action = nullptr);
     void run_action(const std::wstring&, const std::string&);
     void stop_action(const std::wstring&, const std::string&);
     void edit_action(const std::string&);
     void save_action();
     void delete_action(const std::string&);
-    void change_icon();
-    void reset_icon();
+    void change_icon_for(const std::wstring&);
+    void reset_icon_for(const std::wstring&);
     void remove_unused_icon(const std::wstring&);
     std::wstring project_path() const;
-    const std::vector<QuickAction>& actions(const std::wstring&) const;
-    const QuickAction* find_action(const std::wstring&, const std::string&) const;
+    std::vector<QuickAction> all_actions(const std::wstring&) const;
+    std::vector<QuickAction> detect_project_scripts(const std::wstring&) const;
+    const QuickAction* find_action(const std::wstring&, const std::string&, bool* is_detected = nullptr) const;
     ActionSnapshot state(const std::wstring&, const QuickAction&, bool include_output = false) const;
     GitStatus git_status(const std::wstring&);
     static std::string key(const std::wstring&, const std::string&);

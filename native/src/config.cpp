@@ -76,6 +76,18 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
                 if (!path.empty()) config.project_icons[path] = Win32Utils::to_wstring(value.get<std::string>());
             }
         }
+        if (j.contains("project_presets") && j["project_presets"].is_object()) {
+            for (const auto& [key, value] : j["project_presets"].items()) {
+                if (!value.is_object()) continue;
+                const auto path = Win32Utils::normalize_path(Win32Utils::to_wstring(key));
+                if (path.empty()) continue;
+                CustomPresetIcon preset{
+                    value.contains("icon") && value["icon"].is_string() ? value["icon"].get<std::string>() : "folder",
+                    value.contains("color") && value["color"].is_string() ? value["color"].get<std::string>() : "#1A2423"
+                };
+                config.project_presets[path] = std::move(preset);
+            }
+        }
         if (j.contains("project_actions") && j["project_actions"].is_object()) {
             for (const auto& [key, values] : j["project_actions"].items()) {
                 if (!values.is_array()) continue;
@@ -120,7 +132,8 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
         }
         if (config.custom_editors.empty() && !config.custom_ide_path.empty()) {
             const bool builtin = config.default_ide == "Visual Studio Code" || config.default_ide == "Antigravity"
-                || config.default_ide == "Cursor" || config.default_ide == "System default";
+                || config.default_ide == "Antigravity IDE" || config.default_ide == "Cursor"
+                || config.default_ide == "Zed" || config.default_ide == "System default";
             config.custom_editors.push_back({builtin ? "Custom editor" : config.default_ide,
                 config.custom_ide_path, config.custom_ide_args});
         }
@@ -129,6 +142,44 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
     }
     return config;
 }
+std::string LauncherConfig::dump_json() const {
+    json j = {{"projects_root", Win32Utils::to_utf8(projects_root)}, {"default_ide", default_ide},
+        {"custom_ide_path", Win32Utils::to_utf8(custom_ide_path)}, {"custom_ide_args", Win32Utils::to_utf8(custom_ide_args)},
+        {"view_mode", view_mode}, {"startup", startup}, {"global_shortcut", global_shortcut},
+        {"minimize_to_tray", minimize_to_tray}, {"terminal_executable", Win32Utils::to_utf8(terminal_executable)},
+        {"terminal_arguments", Win32Utils::to_utf8(terminal_arguments)}};
+    j["project_icons"] = json::object();
+    for (const auto& [path, icon] : project_icons) j["project_icons"][Win32Utils::to_utf8(path)] = Win32Utils::to_utf8(icon);
+    j["project_presets"] = json::object();
+    for (const auto& [path, preset] : project_presets) {
+        j["project_presets"][Win32Utils::to_utf8(path)] = {{"icon", preset.icon}, {"color", preset.color}};
+    }
+    j["project_actions"] = json::object();
+    for (const auto& [path, actions] : project_actions) {
+        auto& values = j["project_actions"][Win32Utils::to_utf8(path)];
+        values = json::array();
+        if (actions.size() > 64) return {};
+        for (const auto& action : actions) {
+            if (!action.valid()) return {};
+            values.push_back({{"id", action.id}, {"name", action.name}, {"command", Win32Utils::to_utf8(action.command)},
+                {"working_directory", Win32Utils::to_utf8(action.working_directory)}, {"managed", action.managed},
+                {"server", action.server}, {"manual_url", action.manual_url}});
+        }
+    }
+    j["nicknames"] = json::object();
+    for (const auto& [path, name] : nicknames) j["nicknames"][Win32Utils::to_utf8(path)] = Win32Utils::to_utf8(name);
+    auto write_paths = [&](const char* key, const auto& paths) {
+        j[key] = json::array();
+        for (const auto& path : paths) j[key].push_back(Win32Utils::to_utf8(path));
+    };
+    write_paths("working_now", working_now);
+    write_paths("recent_projects", recent_projects);
+    write_paths("added_projects", added_projects);
+    j["custom_editors"] = json::array();
+    for (const auto& editor : custom_editors) j["custom_editors"].push_back({{"name", editor.name},
+        {"executable", Win32Utils::to_utf8(editor.executable)}, {"arguments", Win32Utils::to_utf8(editor.arguments)}});
+    return j.dump(2);
+}
 bool LauncherConfig::save() const {
     std::filesystem::path temporary;
     try {
@@ -136,42 +187,12 @@ bool LauncherConfig::save() const {
         std::error_code ec;
         if (!destination.parent_path().empty()) std::filesystem::create_directories(destination.parent_path(), ec);
         if (ec) return false;
-        json j = {{"projects_root", Win32Utils::to_utf8(projects_root)}, {"default_ide", default_ide},
-            {"custom_ide_path", Win32Utils::to_utf8(custom_ide_path)}, {"custom_ide_args", Win32Utils::to_utf8(custom_ide_args)},
-            {"view_mode", view_mode}, {"startup", startup}, {"global_shortcut", global_shortcut},
-            {"minimize_to_tray", minimize_to_tray}, {"terminal_executable", Win32Utils::to_utf8(terminal_executable)},
-            {"terminal_arguments", Win32Utils::to_utf8(terminal_arguments)}};
-        j["project_icons"] = json::object();
-        for (const auto& [path, icon] : project_icons) j["project_icons"][Win32Utils::to_utf8(path)] = Win32Utils::to_utf8(icon);
-        j["project_actions"] = json::object();
-        for (const auto& [path, actions] : project_actions) {
-            auto& values = j["project_actions"][Win32Utils::to_utf8(path)];
-            values = json::array();
-            if (actions.size() > 64) return false;
-            for (const auto& action : actions) {
-                if (!action.valid()) return false;
-                values.push_back({{"id", action.id}, {"name", action.name}, {"command", Win32Utils::to_utf8(action.command)},
-                    {"working_directory", Win32Utils::to_utf8(action.working_directory)}, {"managed", action.managed},
-                    {"server", action.server}, {"manual_url", action.manual_url}});
-            }
-        }
-        j["nicknames"] = json::object();
-        for (const auto& [path, name] : nicknames) j["nicknames"][Win32Utils::to_utf8(path)] = Win32Utils::to_utf8(name);
-        auto write_paths = [&](const char* key, const auto& paths) {
-            j[key] = json::array();
-            for (const auto& path : paths) j[key].push_back(Win32Utils::to_utf8(path));
-        };
-        write_paths("working_now", working_now);
-        write_paths("recent_projects", recent_projects);
-        write_paths("added_projects", added_projects);
-        j["custom_editors"] = json::array();
-        for (const auto& editor : custom_editors) j["custom_editors"].push_back({{"name", editor.name},
-            {"executable", Win32Utils::to_utf8(editor.executable)}, {"arguments", Win32Utils::to_utf8(editor.arguments)}});
+        const auto bytes = dump_json();
+        if (bytes.empty()) return false;
         temporary = destination;
         static std::atomic<unsigned long> sequence{0};
         temporary += L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-"
             + std::to_wstring(GetTickCount64()) + L"-" + std::to_wstring(sequence.fetch_add(1));
-        const auto bytes = j.dump(2);
         HANDLE output = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (output == INVALID_HANDLE_VALUE) return false;
         DWORD written = 0;
@@ -216,6 +237,21 @@ bool LauncherConfig::set_nickname(const std::wstring& path, const std::wstring& 
     if (!nickname.empty()) nicknames[Win32Utils::normalize_path(path)] = nickname;
     if (save()) return true;
     nicknames = previous;
+    return false;
+}
+bool LauncherConfig::set_project_preset(const std::wstring& path, const CustomPresetIcon& preset, bool clear) {
+    const auto previous = project_presets;
+    std::erase_if(project_presets, [&](const auto& entry) { return Win32Utils::same_path(entry.first, path); });
+    if (!clear && !preset.icon.empty()) project_presets[Win32Utils::normalize_path(path)] = preset;
+    if (save()) return true;
+    project_presets = previous;
+    return false;
+}
+bool LauncherConfig::remove_added_project(const std::wstring& path) {
+    const auto previous = added_projects;
+    std::erase_if(added_projects, [&](const auto& entry) { return Win32Utils::same_path(entry, path); });
+    if (save()) return true;
+    added_projects = previous;
     return false;
 }
 bool LauncherConfig::add_recent(const std::wstring& path) {

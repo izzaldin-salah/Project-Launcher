@@ -166,13 +166,16 @@ int main() {
         auto ides = IDELauncher::get_available_ides();
         TEST_ASSERT(!ides.empty(), "At least one IDE option returned");
 
-        bool has_vsc = false, has_ag = false, has_default = false;
+        bool has_vsc = false, has_ag = false, has_ag_ide = false, has_zed = false, has_default = false;
         for (const auto& ide : ides) {
             if (ide.name == "Visual Studio Code") has_vsc = true;
             if (ide.name == "Antigravity") has_ag = true;
+            if (ide.name == "Antigravity IDE") has_ag_ide = true;
+            if (ide.name == "Zed") has_zed = true;
             if (ide.name == "System default") has_default = true;
         }
-        TEST_ASSERT(has_vsc && has_ag && has_default, "VS Code, Antigravity, and System Default detected in IDE list");
+        TEST_ASSERT(has_vsc && has_ag && has_ag_ide && has_zed && has_default,
+            "VS Code, Antigravity, Antigravity IDE, Zed, and System Default detected in IDE list");
 
         // Test launch with invalid path
         std::string err;

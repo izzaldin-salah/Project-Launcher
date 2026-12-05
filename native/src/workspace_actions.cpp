@@ -49,9 +49,12 @@ void WorkspaceController::run_action(const std::wstring& project, const std::str
     const auto action_key = key(project, id);
     run_projects[action_key] = project;
     stopping_actions.erase(action_key);
+    cleared_output_offsets.erase(action_key);
     if (!processes->start(action_key, project, *action, error)) { hooks.toast(error, true); return; }
     if (Win32Utils::same_path(project, project_path())) app->set_selected_action_id(id.c_str());
-    update_active_server(); hooks.refresh(); refresh_panel();
+    if (hooks.event) hooks.event("Started \"" + action->name + "\"", Win32Utils::to_utf8(action->command));
+    hooks.toast("Started \"" + action->name + "\"", false);
+    refresh_running_processes(); hooks.refresh(); refresh_panel();
 }
 void WorkspaceController::stop_action(const std::wstring& path, const std::string& id) {
     const auto action = find_action(path, id);
@@ -59,11 +62,14 @@ void WorkspaceController::stop_action(const std::wstring& path, const std::strin
     const auto action_key = key(path, id);
     stopping_actions.insert(action_key);
     processes->stop(action_key);
-    update_active_server(); hooks.refresh(); refresh_panel();
+    if (hooks.event) hooks.event("Stopped \"" + action->name + "\"", Win32Utils::to_utf8(path));
+    hooks.toast("Server process stopped cleanly", false);
+    refresh_running_processes(); hooks.refresh(); refresh_panel();
 }
 void WorkspaceController::edit_action(const std::string& id) {
-    const auto action = id.empty() ? nullptr : find_action(project_path(), id);
-    if (!id.empty() && !action) return;
+    bool is_detected = false;
+    const auto action = id.empty() ? nullptr : find_action(project_path(), id, &is_detected);
+    if (!id.empty() && (!action || is_detected)) return;
     if (action && state(project_path(), *action).active()) { hooks.toast("Stop this action before editing it.", true); return; }
     app->set_draft_id(id.c_str()); app->set_draft_name(action ? action->name.c_str() : "");
     app->set_draft_command(action ? Win32Utils::to_utf8(action->command).c_str() : "");
@@ -76,8 +82,9 @@ void WorkspaceController::edit_action(const std::string& id) {
 void WorkspaceController::save_action() {
     const auto path = project_path();
     auto id = str(app->get_draft_id());
-    const auto previous = find_action(path, id);
-    if (!id.empty() && !previous) { hooks.toast("This action was removed. Add a new action.", true); return; }
+    bool is_detected = false;
+    const auto previous = find_action(path, id, &is_detected);
+    if (!id.empty() && (!previous || is_detected)) { hooks.toast("This action was removed or is read-only. Add a new action.", true); return; }
     if (previous && state(path, *previous).active()) { hooks.toast("Stop this action before editing it.", true); return; }
     if (id.empty()) id = new_id();
     QuickAction action{id, str(app->get_draft_name()), Win32Utils::to_wstring(str(app->get_draft_command())),
@@ -98,8 +105,9 @@ void WorkspaceController::save_action() {
 }
 void WorkspaceController::delete_action(const std::string& id) {
     const auto path = project_path();
-    const auto action = find_action(path, id);
-    if (!action) return;
+    bool is_detected = false;
+    const auto action = find_action(path, id, &is_detected);
+    if (!action || is_detected) return;
     if (state(path, *action).active()) { hooks.toast("Stop this action before deleting it.", true); return; }
     auto candidate = config;
     const auto found = association(candidate.project_actions, path);
@@ -107,7 +115,8 @@ void WorkspaceController::delete_action(const std::string& id) {
     std::erase_if(found->second, [&](const auto& a) { return a.id == id; });
     if (!hooks.save(std::move(candidate))) return;
     const auto removed_key = key(path, id);
-    run_projects.erase(removed_key); observed.erase(removed_key); card_states.erase(removed_key); terminal_states.erase(removed_key);
+    run_projects.erase(removed_key); observed.erase(removed_key); card_states.erase(removed_key);
+    terminal_states.erase(removed_key); cleared_output_offsets.erase(removed_key);
     if (str(app->get_selected_action_id()) == id) app->set_selected_action_id("");
     if (str(app->get_draft_id()) == id) app->set_action_editor_open(false);
     hooks.toast("Action removed", false); hooks.refresh(); refresh_panel();
@@ -118,8 +127,9 @@ void WorkspaceController::remove_unused_icon(const std::wstring& metadata) {
         return _wcsicmp(entry.second.c_str(), metadata.c_str()) == 0;
     })) { image_cache.erase(metadata); failed_icons.erase(metadata); icons->remove_managed(metadata); }
 }
-void WorkspaceController::change_icon() {
-    const auto path = project_path();
+void WorkspaceController::change_icon_for(const std::wstring& target_path) {
+    const auto path = Win32Utils::normalize_path(target_path);
+    if (path.empty()) return;
     std::wstring source;
     if (!hooks.pick_image(source)) return;
     const auto generation = ++icon_generations[path];
@@ -135,47 +145,58 @@ void WorkspaceController::change_icon() {
             if (old != candidate.project_icons.end()) { previous = old->second; candidate.project_icons.erase(old); }
             candidate.project_icons[path] = result.metadata;
             if (!hooks.save(std::move(candidate))) { remove_unused_icon(result.metadata); return; }
-            remove_unused_icon(previous); hooks.toast("Project icon updated", false); hooks.refresh(); refresh_panel();
+            remove_unused_icon(previous); hooks.toast("Project icon updated", false);
+            hooks.refresh(); refresh_panel(); refresh_customize_image(path);
         });
     });
 }
-void WorkspaceController::reset_icon() {
-    const auto path = project_path();
+void WorkspaceController::reset_icon_for(const std::wstring& target_path) {
+    const auto path = Win32Utils::normalize_path(target_path);
+    if (path.empty()) return;
     ++icon_generations[path];
     auto candidate = config;
     const auto found = association(candidate.project_icons, path);
     if (found == candidate.project_icons.end()) return;
     const auto previous = found->second; candidate.project_icons.erase(found);
     if (!hooks.save(std::move(candidate))) return;
-    remove_unused_icon(previous); hooks.toast("Default folder icon restored", false); hooks.refresh(); refresh_panel();
+    remove_unused_icon(previous); hooks.toast("Default folder icon restored", false);
+    hooks.refresh(); refresh_panel(); refresh_customize_image(path);
 }
 void WorkspaceController::wire() {
     app->on_open_terminal([this](slint::SharedString path) { launch_terminal(Win32Utils::to_wstring(str(path))); });
-    app->on_open_workspace([this](slint::SharedString path) { open_workspace(Win32Utils::to_wstring(str(path))); });
-    app->on_run_default_action([this](slint::SharedString value) {
-        const auto path = Win32Utils::to_wstring(str(value));
-        const auto& list = actions(path);
-        if (list.empty()) { open_workspace(path); edit_action(""); return; }
-        if (std::any_of(list.begin(), list.end(), [&](const auto& action) { return state(path, action).active(); })) { open_workspace(path); return; }
-        run_action(path, list.front().id);
+    app->on_open_workspace([this](slint::SharedString path) { open_workspace(Win32Utils::to_wstring(str(path)), true); });
+    app->on_close_workspace([this] { app->set_workspace_open(false); });
+    app->on_select_server_project([this](slint::SharedString path) { open_workspace(Win32Utils::to_wstring(str(path)), false); });
+    app->on_start_primary_script([this](slint::SharedString value) {
+        const auto path = Win32Utils::normalize_path(Win32Utils::to_wstring(str(value)));
+        const auto list = all_actions(path);
+        if (list.empty()) { open_workspace(path, true); edit_action(""); return; }
+        open_workspace(path, true);
+        if (!state(path, list.front()).active()) run_action(path, list.front().id);
     });
-    app->on_new_action([this] { edit_action(""); });
+    app->on_new_action([this] {
+        if (app->get_action_editor_open()) app->set_action_editor_open(false);
+        else edit_action("");
+    });
     app->on_edit_action([this](slint::SharedString id) { edit_action(str(id)); });
     app->on_select_action([this](slint::SharedString id) { select_action(str(id)); });
     app->on_save_action([this] { save_action(); });
     app->on_delete_action([this](slint::SharedString id) { delete_action(str(id)); });
     app->on_run_action([this](slint::SharedString id) { run_action(project_path(), str(id)); });
     app->on_stop_action([this](slint::SharedString value) {
-        const auto id = str(value);
-        auto path = project_path();
-        if (!app->get_workspace_open() || !find_action(path, id)) {
-            const auto fallback = Win32Utils::normalize_path(Win32Utils::to_wstring(str(app->get_active_server_path())));
-            if (!fallback.empty() && find_action(fallback, id)) path = fallback;
-        }
-        stop_action(path, id);
+        stop_action(project_path(), str(value));
     });
     app->on_stop_project_action([this](slint::SharedString project, slint::SharedString id) {
         stop_action(Win32Utils::normalize_path(Win32Utils::to_wstring(str(project))), str(id));
+    });
+    app->on_clear_action_logs([this] {
+        const auto path = project_path();
+        const auto id = str(app->get_selected_action_id());
+        const auto selected = find_action(path, id);
+        if (!selected) return;
+        const auto snap = state(path, *selected, true);
+        cleared_output_offsets[key(path, id)] = snap.output.size();
+        refresh_panel();
     });
     app->on_open_external_url([this](slint::SharedString value) {
         const auto url = LocalUrlDetector::validate(str(value));
@@ -187,33 +208,18 @@ void WorkspaceController::wire() {
         else hooks.toast("URL copied", false);
     });
     app->on_browse_action_directory([this] { std::wstring path; if (hooks.pick_folder(path)) app->set_draft_directory(Win32Utils::to_utf8(path).c_str()); });
-    app->on_change_project_icon([this] { change_icon(); }); app->on_reset_project_icon([this] { reset_icon(); });
+    app->on_choose_project_icon_for([this](slint::SharedString p) { change_icon_for(Win32Utils::to_wstring(str(p))); });
+    app->on_reset_project_icon_for([this](slint::SharedString p) { reset_icon_for(Win32Utils::to_wstring(str(p))); });
     app->on_refresh_project_git([this] { interact(project_path()); });
     app->on_select_action_url([this](int index) {
         if (index < 0 || static_cast<size_t>(index) >= selected_urls.size()) return;
         app->set_action_url_index(index); app->set_selected_action_url(selected_urls[index].url.c_str());
-    });
-    app->on_open_action_url([this] {
-        const auto url_str = str(app->get_selected_action_url());
-        if (app->get_workspace_open() && !find_action(project_path(), str(app->get_selected_action_id()))) return;
-        if (!app->get_workspace_open() && url_str.empty()) return;
-        const auto url = LocalUrlDetector::validate(url_str);
-        if (!url || !hooks.open_url(Win32Utils::to_wstring(url->url))) hooks.toast("The selected URL could not be opened.", true);
-    });
-    app->on_copy_action_url([this] {
-        const auto url_str = str(app->get_selected_action_url());
-        if (app->get_workspace_open() && !find_action(project_path(), str(app->get_selected_action_id()))) return;
-        if (!app->get_workspace_open() && url_str.empty()) return;
-        const auto url = LocalUrlDetector::validate(url_str);
-        if (!url || !hooks.copy(Win32Utils::to_wstring(url->url))) hooks.toast("The URL could not be copied.", true);
-        else hooks.toast("URL copied", false);
     });
     app->on_browse_terminal([this] { std::wstring path; if (hooks.pick_executable(path)) app->set_terminal_executable(Win32Utils::to_utf8(path).c_str()); });
     app->on_save_terminal([this] {
         auto candidate = config;
         candidate.terminal_executable = Win32Utils::to_wstring(str(app->get_terminal_executable()));
         candidate.terminal_arguments = Win32Utils::to_wstring(str(app->get_terminal_arguments()));
-        // Existence is checked on the terminal worker at launch; paths can be configured before installation.
         if (hooks.save(std::move(candidate))) hooks.toast("Terminal preference saved", false);
     });
     app->on_reset_terminal([this] {

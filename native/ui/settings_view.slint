@@ -1,0 +1,471 @@
+import { ScrollView } from "std-widgets.slint";
+import { EditorCardItem, DarkToggleSwitch } from "components.slint";
+import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, CopyIcon, DownloadIcon, MinimizeIcon } from "icons.slint";
+
+export component SettingsView inherits VerticalLayout {
+    in property <[EditorCardItem]> editor_cards: [];
+    in property <int> selected_editor_index: 0;
+    in property <string> default_ide: "Visual Studio Code";
+    in property <bool> custom_selected: false;
+    in-out property <string> custom_name: "";
+    in-out property <string> custom_executable: "";
+    in-out property <string> custom_arguments: "";
+
+    in property <bool> tray_enabled: true;
+    in property <bool> global_shortcut_enabled: true;
+    in property <bool> startup_enabled: false;
+    in-out property <string> terminal_executable: "";
+    in-out property <string> terminal_arguments: "";
+    in property <string> settings_file_path: "%LOCALAPPDATA%\\ProjectLauncher\\settings.json";
+    in property <string> settings_json_text: "";
+    in property <string> saved_notice: "";
+
+    property <bool> copied_json: false;
+
+    callback select_editor(int);
+    callback detect_editors();
+    callback browse_editor();
+    callback save_editor();
+    callback remove_editor();
+    callback tray_toggled(bool);
+    callback global_shortcut_toggled(bool);
+    callback startup_toggled(bool);
+    callback test_tray_mode();
+    callback browse_terminal();
+    callback save_terminal();
+    callback reset_terminal();
+    callback copy_settings_json();
+    callback export_settings_json();
+
+    spacing: 24px;
+
+    if root.saved_notice != "" : Rectangle {
+        min-height: 42px;
+        border-radius: 12px;
+        background: #F0FDF4;
+        border-width: 1px;
+        border-color: #BBF7D0;
+
+        HorizontalLayout {
+            padding-left: 16px; padding-right: 16px;
+            Text {
+                text: root.saved_notice;
+                font-size: 13px;
+                font-weight: 500;
+                color: #15803D;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // 1. Default Editor Card
+    Rectangle {
+        height: ed-card-col.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        ed-card-col := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 12px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 2px;
+                    Text {
+                        text: "Default editor for one-click launch";
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: #1A1D1F;
+                    }
+                    Text {
+                        text: "Choose which editor opens immediately when clicking any project card.";
+                        font-size: 13px;
+                        color: #7A8288;
+                    }
+                }
+
+                Rectangle {
+                    width: det-txt.preferred-width + 22px;
+                    height: 32px;
+                    border-radius: 8px;
+                    background: det-t.has-hover ? #F5F6F6 : #FFFFFF;
+                    border-width: 1px;
+                    border-color: #E2E4E5;
+                    det-txt := Text { text: "Detect editors"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                    det-t := TouchArea { mouse-cursor: pointer; clicked => { root.detect_editors(); } }
+                }
+            }
+
+            // 3-Column Selector Grid
+            VerticalLayout {
+                spacing: 12px;
+                property <int> rows: Math.ceil(root.editor_cards.length / 3);
+
+                for r in rows : HorizontalLayout {
+                    spacing: 12px;
+                    for c in 3 : Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        height: 82px;
+                        property <int> idx: r * 3 + c;
+                        if idx < root.editor_cards.length : Rectangle {
+                            property <EditorCardItem> card: root.editor_cards[idx];
+                            property <bool> is_sel: card.index == root.selected_editor_index;
+                            width: parent.width;
+                            height: 82px;
+                            border-radius: 12px;
+                            background: is_sel ? #FFFDF5 : #FFFFFF;
+                            border-width: 1px;
+                            border-color: is_sel ? #E5A910 : (ed-h.has-hover ? #D0D3D4 : #EAEBEB);
+
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text {
+                                        text: card.label + (card.available ? "" : " (missing)");
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        color: card.available ? #1A1D1F : #9CA3AF;
+                                        overflow: elide;
+                                    }
+
+                                    if is_sel : Rectangle {
+                                        width: 20px; height: 20px; border-radius: 10px; background: #E5A910;
+                                        CheckIcon { x: 4px; y: 4px; icon_size: 12px; stroke_w: 2.5px; icon_color: #FFFFFF; }
+                                    }
+                                }
+
+                                Text {
+                                    text: card.hint;
+                                    font-family: "JetBrains Mono";
+                                    font-size: 12px;
+                                    color: #7A8288;
+                                    overflow: elide;
+                                }
+                            }
+
+                            ed-h := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select_editor(card.index); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            // Custom Executable Path Row
+            VerticalLayout {
+                spacing: 8px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        width: 200px;
+                        spacing: 4px;
+                        Text { text: "Custom editor name"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
+                        Rectangle {
+                            height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                            border-color: cn-in.has-focus ? #1A2423 : #DCDFE0;
+                            if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "e.g. Zed"; font-size: 13px; color: #9CA3AF; vertical-alignment: center; }
+                            cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-size: 13px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        spacing: 4px;
+                        Text { text: "Custom executable path (.exe)"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
+                        Rectangle {
+                            height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                            border-color: ce-in.has-focus ? #1A2423 : #DCDFE0;
+                            if root.custom_executable == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "C:\\Program Files\\Zed\\zed.exe"; font-family: "JetBrains Mono"; font-size: 12.5px; color: #9CA3AF; vertical-alignment: center; }
+                            ce-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_executable; font-family: "JetBrains Mono"; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    Rectangle {
+                        horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: 12px;
+                        background: #FAFAFA; border-width: 1px; border-color: ca-in.has-focus ? #1A2423 : #DCDFE0;
+                        if root.custom_arguments == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "Optional arguments (e.g. --new-window {path})"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
+                        ca-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_arguments; font-family: "JetBrains Mono"; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                    }
+
+                    Rectangle {
+                        width: 82px; height: 40px; border-radius: 12px;
+                        background: be-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
+                        Text { text: "Browse…"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        be-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_editor(); } }
+                    }
+
+                    if root.custom_selected : Rectangle {
+                        width: 78px; height: 40px; border-radius: 12px;
+                        background: re-t.has-hover ? #FEE2E2 : #FEF2F2;
+                        Text { text: "Remove"; font-size: 12.5px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
+                        re-t := TouchArea { mouse-cursor: pointer; clicked => { root.remove_editor(); } }
+                    }
+
+                    Rectangle {
+                        width: uc-txt.preferred-width + 28px; height: 40px; border-radius: 12px;
+                        background: uc-t.has-hover ? #263433 : #1A2423;
+                        uc-txt := Text { text: "Use Custom .exe"; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                        uc-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_editor(); } }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Native Windows Integration Card
+    Rectangle {
+        height: nat-card-col.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        nat-card-col := VerticalLayout {
+            padding: 24px;
+            spacing: 0px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                MonitorIcon { y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: #1A2423; }
+                Text { text: "Native Windows integration"; font-size: 16px; font-weight: 600; color: #1A1D1F; }
+            }
+            VerticalLayout {
+                padding-top: 4px; padding-bottom: 18px;
+                Text {
+                    text: "Background system tray behavior, global show/focus hotkey, startup registration, and terminal preferences.";
+                    font-size: 13px; color: #7A8288; wrap: word-wrap;
+                }
+            }
+
+            // System Tray Background Mode
+            Rectangle {
+                min-height: 60px;
+                HorizontalLayout {
+                    padding-bottom: 14px; spacing: 16px; alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+                        Text { text: "System tray background mode"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                        Text { text: "Keep watched folders and managed dev servers running cleanly in the Windows notification tray when closed."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
+                        if root.tray_enabled : Rectangle {
+                            width: tt-r.preferred-width; height: 32px; border-radius: 8px;
+                            background: tt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
+                            tt-r := HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px; spacing: 6px;
+                                MinimizeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #1A1D1F; }
+                                Text { text: "Test Tray Mode"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            }
+                            tt-t := TouchArea { mouse-cursor: pointer; clicked => { root.test_tray_mode(); } }
+                        }
+                        DarkToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked: root.tray_enabled;
+                            toggled(val) => { root.tray_toggled(val); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            // Global Shortcut
+            Rectangle {
+                min-height: 68px;
+                HorizontalLayout {
+                    padding-top: 14px; padding-bottom: 14px; spacing: 16px; alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            KeyboardIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
+                            Text { text: "Global show & focus hotkey"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                        }
+                        Text { text: "Instantly raises Launchdeck from anywhere on Windows and focuses the search bar."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
+                        Rectangle {
+                            width: hk-txt.preferred-width + 20px; height: 30px; border-radius: 8px;
+                            background: #F4F5F5; border-width: 1px; border-color: #E2E4E5;
+                            hk-txt := Text { text: "Ctrl+Shift+P"; font-family: "JetBrains Mono"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        DarkToggleSwitch {
+                            y: (parent.height - self.height) / 2;
+                            checked: root.global_shortcut_enabled;
+                            toggled(val) => { root.global_shortcut_toggled(val); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            // Launch at Windows Startup
+            Rectangle {
+                min-height: 68px;
+                HorizontalLayout {
+                    padding-top: 14px; padding-bottom: 14px; spacing: 16px; alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PowerIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
+                            Text { text: "Launch at Windows startup"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                        }
+                        Text { text: "Start minimized to the system tray automatically when signing into Windows."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                    }
+                    DarkToggleSwitch {
+                        y: (parent.height - self.height) / 2;
+                        checked: root.startup_enabled;
+                        toggled(val) => { root.startup_toggled(val); }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            // Terminal Launcher Configuration
+            VerticalLayout {
+                padding-top: 16px;
+                spacing: 8px;
+                Text { text: "Terminal application (optional custom executable)"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: 10px;
+                        background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
+                        if root.terminal_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Automatic · Windows Terminal / PowerShell"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
+                        te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: "JetBrains Mono"; font-size: 12px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                    }
+                    Rectangle {
+                        width: 78px; height: 38px; border-radius: 10px;
+                        background: bt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
+                        Text { text: "Browse…"; font-size: 12.5px; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        bt-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_terminal(); } }
+                    }
+                    Rectangle {
+                        width: 96px; height: 38px; border-radius: 10px;
+                        background: rt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
+                        Text { text: "Automatic"; font-size: 12.5px; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        rt-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_terminal(); } }
+                    }
+                    Rectangle {
+                        width: 76px; height: 38px; border-radius: 10px;
+                        background: st-t.has-hover ? #263433 : #1A2423;
+                        Text { text: "Save"; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                        st-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_terminal(); } }
+                    }
+                }
+                Rectangle {
+                    height: 36px; border-radius: 10px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
+                    if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments template, e.g. --directory {path}"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
+                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: "JetBrains Mono"; font-size: 12px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                }
+            }
+        }
+    }
+
+    // 3. Persistent settings.json Viewer Card
+    Rectangle {
+        height: json-card-col.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        json-card-col := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 12px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+                    Text { text: "Persistent configuration"; font-size: 15px; font-weight: 600; color: #1A1D1F; }
+                    Text { text: root.settings_file_path; font-family: "JetBrains Mono"; font-size: 12px; color: #7A8288; overflow: elide; }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    y: (parent.height - self.height) / 2;
+                    height: 32px;
+
+                    Rectangle {
+                        width: cj-r.preferred-width; height: 32px; border-radius: 8px;
+                        background: cj-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
+                        cj-r := HorizontalLayout {
+                            padding-left: 12px; padding-right: 12px; spacing: 6px;
+                            if root.copied_json : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
+                            if !root.copied_json : CopyIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #1A1D1F; }
+                            Text { text: root.copied_json ? "Copied" : "Copy JSON"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                        }
+                        cj-t := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.copy_settings_json();
+                                root.copied_json = true;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: ex-r.preferred-width; height: 32px; border-radius: 8px;
+                        background: ex-t.has-hover ? #263433 : #1A2423;
+                        ex-r := HorizontalLayout {
+                            padding-left: 12px; padding-right: 12px; spacing: 6px;
+                            DownloadIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #FFFFFF; }
+                            Text { text: "Export settings.json"; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                        }
+                        ex-t := TouchArea { mouse-cursor: pointer; clicked => { root.export_settings_json(); } }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 220px;
+                border-radius: 12px;
+                background: #141D1D;
+                clip: true;
+
+                json-scroll := ScrollView {
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        width: json-scroll.visible-width;
+                        padding: 16px;
+                        Text {
+                            text: root.settings_json_text;
+                            font-family: "JetBrains Mono";
+                            font-size: 12px;
+                            color: #D8E2E1;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

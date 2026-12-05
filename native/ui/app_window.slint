@@ -1,1394 +1,1080 @@
-import { AppIcon, FolderIcon, PinIcon, ClockIcon, SettingsIcon, SearchIcon, PlusIcon, GridIcon, ListIcon, RefreshIcon, MoreIcon, CloseIcon, CheckIcon, ArrowIcon, ErrorIcon } from "icons.slint";
-import { ProjectMark, KbdBadge, ToggleSwitch, RefreshIndicator } from "components.slint";
-import { ProjectData, GridProjectCard, ListProjectCard } from "project_card.slint";
-import { SettingsScreen } from "settings_screen.slint";
-import { NicknameDialog } from "nickname_dialog.slint";
-import { ProjectWorkspace, ActionData } from "project_workspace.slint";
-import { RunningServerCard } from "running_server_card.slint";
-import { Motion } from "motion.slint";
-import "../assets/DMSans.ttf";
-import "../assets/Manrope.ttf";
 import { ScrollView } from "std-widgets.slint";
+import { Motion } from "motion.slint";
+import "../assets/PlayfairDisplay-Medium.ttf";
+import "../assets/PlayfairDisplay-SemiBold.ttf";
+import "../assets/PlusJakartaSans-Regular.ttf";
+import "../assets/PlusJakartaSans-Medium.ttf";
+import "../assets/PlusJakartaSans-SemiBold.ttf";
+import "../assets/PlusJakartaSans-Bold.ttf";
+import "../assets/JetBrainsMono-Regular.ttf";
+import "../assets/JetBrainsMono-Medium.ttf";
+
+import {
+    ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
+    ActivityEventData, StackNavItem, FilterChipItem, EditorCardItem
+} from "components.slint";
+import {
+    AppGridIcon, ListRowsIcon, RefreshIcon, FolderPlusIcon, SearchIcon,
+    CheckCircleIcon, CloseIcon
+} from "icons.slint";
+import { Sidebar } from "sidebar.slint";
+import { WorkingNowCard } from "working_now_card.slint";
+import { GridProjectCard, ListProjectRow } from "project_card.slint";
+import { DevServerBody, DevServerDrawer } from "dev_server_panel.slint";
+import { WatchFoldersView } from "watch_folders_view.slint";
+import { SettingsView } from "settings_view.slint";
+import { CustomizeModal } from "customize_modal.slint";
+import { ActivityPopover } from "activity_popover.slint";
+import { TrayOverlay } from "tray_overlay.slint";
+
+component HeaderToolbar inherits HorizontalLayout {
+    in-out property <string> view_mode: "grid";
+    in property <bool> is_refreshing: false;
+    callback view_mode_changed(string);
+    callback refresh_clicked();
+    callback add_folder_clicked();
+
+    height: 38px;
+    spacing: 8px;
+
+    // Grid | List Segmented Switcher
+    Rectangle {
+        width: seg-row.preferred-width;
+        height: 38px;
+        border-radius: 12px;
+        background: #EFEFEF;
+        border-width: 1px;
+        border-color: #E6E7E7;
+
+        seg-row := HorizontalLayout {
+            padding: 4px;
+            spacing: 2px;
+
+            Rectangle {
+                width: g-row.preferred-width;
+                height: 30px;
+                border-radius: 8px;
+                background: root.view_mode == "grid" ? #FFFFFF : transparent;
+                drop-shadow-offset-y: root.view_mode == "grid" ? 1px : 0px;
+                drop-shadow-blur: root.view_mode == "grid" ? 2px : 0px;
+                drop-shadow-color: #00000012;
+
+                g-row := HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px; spacing: 6px;
+                    AppGridIcon {
+                        y: (parent.height - self.height) / 2; icon_size: 14px;
+                        icon_color: root.view_mode == "grid" ? #1A1D1F : #6C737A;
+                    }
+                    Text {
+                        text: "Grid"; font-size: 12.5px; font-weight: 500;
+                        color: root.view_mode == "grid" ? #1A1D1F : #6C737A;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.view_mode = "grid"; root.view_mode_changed("grid"); }
+                }
+            }
+
+            Rectangle {
+                width: l-row.preferred-width;
+                height: 30px;
+                border-radius: 8px;
+                background: root.view_mode == "list" ? #FFFFFF : transparent;
+                drop-shadow-offset-y: root.view_mode == "list" ? 1px : 0px;
+                drop-shadow-blur: root.view_mode == "list" ? 2px : 0px;
+                drop-shadow-color: #00000012;
+
+                l-row := HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px; spacing: 6px;
+                    ListRowsIcon {
+                        y: (parent.height - self.height) / 2; icon_size: 14px;
+                        icon_color: root.view_mode == "list" ? #1A1D1F : #6C737A;
+                    }
+                    Text {
+                        text: "List"; font-size: 12.5px; font-weight: 500;
+                        color: root.view_mode == "list" ? #1A1D1F : #6C737A;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.view_mode = "list"; root.view_mode_changed("list"); }
+                }
+            }
+        }
+    }
+
+    // Rescan Button
+    Rectangle {
+        width: rsc-row.preferred-width;
+        height: 38px;
+        border-radius: 12px;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: root.is_refreshing ? #E5A910 : (rsc-t.has-hover ? #D0D3D4 : #EAEBEB);
+        clip: true;
+
+        rsc-row := HorizontalLayout {
+            padding-left: 14px; padding-right: 14px; spacing: 6px;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                background: transparent;
+
+                RefreshIcon {
+                    x: 0px; y: 0px;
+                    icon_size: 14px;
+                    icon_color: root.is_refreshing ? #E5A910 : #1A1D1F;
+                }
+                if root.is_refreshing && Motion.enabled : Rectangle {
+                    property <angle> spin_a: mod(animation-tick() / 1ms, 900) / 900 * 360deg;
+                    x: 5px + 5.5px * Math.cos(spin_a);
+                    y: 5px + 5.5px * Math.sin(spin_a);
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: #1A2423;
+                }
+            }
+            Text {
+                text: root.is_refreshing ? "Scanning…" : "Rescan";
+                font-size: 13px; font-weight: 500; color: #1A1D1F; vertical-alignment: center;
+            }
+        }
+        rsc-t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.refresh_clicked(); }
+        }
+    }
+
+    // Add Folder Button
+    Rectangle {
+        width: addf-row.preferred-width;
+        height: 38px;
+        border-radius: 12px;
+        background: addf-t.has-hover ? #263433 : #1A2423;
+
+        addf-row := HorizontalLayout {
+            padding-left: 14px; padding-right: 14px; spacing: 6px;
+            FolderPlusIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #FFFFFF; }
+            Text { text: "Add Folder"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+        }
+        addf-t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.add_folder_clicked(); }
+        }
+    }
+}
 
 export component AppWindow inherits Window {
     title: "Project Launcher";
     icon: @image-url("../../public/favicon.svg");
-    preferred-width: 1120px;
-    preferred-height: 760px;
+    preferred-width: 1280px;
+    preferred-height: 820px;
     min-width: 820px;
     min-height: 580px;
-    background: #f4f3ef;
-    default-font-family: "DM Sans";
+    background: #151F1E;
+    default-font-family: "Plus Jakarta Sans";
     in-out property <bool> motion_enabled <=> Motion.enabled;
-    forward-focus: search-input;
 
-    // Properties
-    in property <[ProjectData]> pinned_projects: [];
-    in property <[ProjectData]> other_projects: [];
-    in property <int> all_count: 0;
-    in property <int> pinned_count: 0;
-
-    in-out property <string> active_section: "all"; // "all", "pinned", "recent"
+    // Navigation & Filtering State
+    in-out property <string> active_section: "all"; // "all", "working", "servers", "folders", "settings"
+    in-out property <string> stack_filter: "All";   // "All", "Dirty", or stack name
     in-out property <string> view_mode: "grid";     // "grid", "list"
     in-out property <string> search_query: "";
 
+    // Workspace & Project Models
+    in property <[ProjectData]> visible_projects: [];
+    in property <[ProjectData]> working_projects: [];
+    in property <[StackNavItem]> stack_counts: [];
+    in property <[FilterChipItem]> filter_chips: [];
+    in property <[RunningProcessItem]> running_processes: [];
+    in property <[WatchedFolderData]> watched_folders: [];
+    in property <[ActivityEventData]> activity_events: [];
+    in property <int> all_count: 0;
+    in property <int> pinned_count: 0;
+    in property <int> dirty_count: 0;
+    in property <int> watched_folder_count: 1;
+
+    // Metadata / Profile Status
     in property <string> user_name: "Alex Doe";
     in property <string> user_initials: "AD";
     in property <string> watching_dir_display: "Documents\\PROJECTS";
     in property <string> watching_dir_name: "PROJECTS";
     in property <string> watching_dir_parent: "Documents";
-    in property <string> watching_dir_full: "C:\\Users\\Alex\\Documents\\PROJECTS";
-    in property <string> default_ide: "Visual Studio Code";
-    in property <[string]> editor_labels;
-    in property <int> editor_index: 0;
-    in property <bool> custom_selected: false;
-    in-out property <string> custom_name;
-    in-out property <string> custom_executable;
-    in-out property <string> custom_arguments;
+    in property <string> watching_dir_full: "";
     in property <bool> monitoring_active: false;
     in property <string> monitor_status: "Starting directory monitor…";
     in property <string> last_checked: "Not scanned yet";
+    in property <bool> is_refreshing: false;
 
-    in-out property <bool> settings_open: false;
-    in-out property <bool> workspace_open: false;
-    in-out property <string> workspace_path;
-    in-out property <string> workspace_name;
-    in-out property <string> workspace_folder;
-    in-out property <string> workspace_git;
-    in-out property <string> workspace_git_error;
-    in-out property <image> workspace_icon;
-    in-out property <bool> workspace_has_icon;
-    in-out property <bool> workspace_icon_assigned;
-    in-out property <string> workspace_icon_note;
-    in-out property <[ActionData]> workspace_actions;
-    in-out property <bool> action_editor_open;
-    in-out property <string> draft_id;
-    in-out property <string> draft_name;
-    in-out property <string> draft_command;
-    in-out property <string> draft_directory;
-    in-out property <string> draft_url;
-    in-out property <bool> draft_managed: true;
-    in-out property <bool> draft_server: true;
-    in-out property <string> selected_action_id;
-    in-out property <string> selected_action_name;
-    in-out property <string> selected_action_command;
-    in-out property <string> selected_action_status;
-    in-out property <string> selected_action_output;
-    in-out property <string> selected_action_note;
-    in-out property <[string]> action_urls;
-    in-out property <int> action_url_index: -1;
-    in-out property <string> selected_action_url;
-    in-out property <bool> active_server_running: false;
-    in-out property <bool> active_server_stopping: false;
-    in-out property <string> active_server_project_name;
-    in-out property <string> active_server_project_folder;
-    in-out property <string> active_server_git;
-    in-out property <string> active_server_action_name;
-    in-out property <string> active_server_command;
-    in-out property <string> active_server_url;
-    in-out property <string> active_server_status;
-    in-out property <string> active_server_path;
-    in-out property <string> active_server_action_id;
-    in-out property <string> terminal_executable;
-    in-out property <string> terminal_arguments;
+    // Editor & Windows Integration State
+    in property <string> default_ide: "Visual Studio Code";
+    in property <string> short_editor_label: "VS Code";
+    in property <[EditorCardItem]> editor_cards: [];
+    in property <[string]> editor_labels: [];
+    in property <int> editor_index: 0;
+    in property <bool> custom_selected: false;
+    in-out property <string> custom_name: "";
+    in-out property <string> custom_executable: "";
+    in-out property <string> custom_arguments: "";
+    in-out property <string> terminal_executable: "";
+    in-out property <string> terminal_arguments: "";
     in-out property <bool> startup_enabled: false;
     in-out property <bool> global_shortcut_enabled: true;
     in-out property <bool> tray_enabled: true;
+    in property <string> settings_file_path: "%LOCALAPPDATA%\\ProjectLauncher\\settings.json";
+    in property <string> settings_json_text: "";
+    in-out property <string> settings_saved_notice: "";
 
-    in-out property <bool> is_refreshing: false;
-    in-out property <string> toast_message: "";
-    in-out property <string> toast_type: ""; // "copied", "launching"
-    in-out property <bool> toast_visible: false;
+    // Drawer / Active Dev Server Panel State
+    in-out property <bool> workspace_open: false;
+    in-out property <string> workspace_path: "";
+    in-out property <string> workspace_name: "";
+    in-out property <string> workspace_folder: "";
+    in-out property <string> workspace_type: "";
+    in-out property <color> workspace_color: #1A2423;
+    in-out property <string> workspace_initial: "PR";
+    in-out property <string> workspace_preset_icon: "";
+    in-out property <string> workspace_git: "";
+    in-out property <string> workspace_git_error: "";
+    in-out property <image> workspace_icon;
+    in-out property <bool> workspace_has_icon: false;
+    in-out property <bool> workspace_icon_assigned: false;
+    in-out property <string> workspace_icon_note: "";
+    in-out property <[ActionData]> workspace_actions: [];
+    in-out property <bool> action_editor_open: false;
+    in-out property <string> draft_id: "";
+    in-out property <string> draft_name: "";
+    in-out property <string> draft_command: "";
+    in-out property <string> draft_directory: "";
+    in-out property <string> draft_url: "";
+    in-out property <bool> draft_managed: true;
+    in-out property <bool> draft_server: true;
+    in-out property <string> selected_action_id: "";
+    in-out property <string> selected_action_name: "";
+    in-out property <string> selected_action_command: "";
+    in-out property <string> selected_action_status: "";
+    in-out property <bool> selected_action_active: false;
+    in-out property <string> selected_action_output: "";
+    in-out property <string> selected_action_note: "";
+    in-out property <[string]> action_urls: [];
+    in-out property <int> action_url_index: -1;
+    in-out property <string> selected_action_url: "";
 
-    in-out property <bool> nickname_modal_open: false;
-    in-out property <string> nickname_project_path: "";
-    in-out property <string> nickname_project_folder: "";
-    in-out property <string> nickname_input_val: "";
+    // Popovers, Modals, Overlays & Toast
+    in-out property <bool> activity_open: false;
+    in-out property <bool> customize_modal_open: false;
+    in-out property <string> customize_project_path: "";
+    in-out property <string> customize_project_folder: "";
+    in-out property <string> customize_nickname_val: "";
+    in-out property <string> customize_preset_icon: "folder";
+    in-out property <string> customize_custom_symbol: "";
+    in-out property <color> customize_color: #1A2423;
+    in-out property <string> customize_color_hex: "#1A2423";
+    in property <image> customize_custom_image;
+    in property <bool> customize_has_image: false;
+    in-out property <bool> tray_overlay_open: false;
 
     in-out property <string> copied_project_path: "";
     in-out property <string> launched_project_path: "";
+    in-out property <string> toast_message: "";
+    in-out property <string> toast_detail: "";
+    in-out property <string> toast_type: "";
+    in-out property <bool> toast_visible: false;
 
-    // Callbacks to C++
+    // C++ Callbacks
     callback search_changed(string);
     callback section_changed(string);
+    callback stack_filter_changed(string);
     callback view_mode_changed(string);
     callback toggle_pin(string);
     callback copy_path(string);
     callback open_project(string);
-    callback open_folder(string);
+    callback open_terminal(string);
     callback refresh_clicked();
     callback change_projects_directory();
-    callback default_ide_changed(string);
-    callback startup_toggled(bool);
-    callback global_shortcut_toggled(bool);
-    callback tray_toggled(bool);
-    callback open_nickname_editor(string, string, string);
-    callback save_nickname(string, string);
     callback add_project_clicked();
+    callback add_folder_path(string);
+    callback remove_folder_path(string);
+    callback create_sample_project(string, string);
     callback editor_selection_changed(int);
     callback browse_editor();
     callback save_editor();
     callback remove_editor();
     callback detect_editors();
-    callback open_terminal(string);
+    callback startup_toggled(bool);
+    callback global_shortcut_toggled(bool);
+    callback tray_toggled(bool);
+    callback minimize_to_tray_requested();
+    callback browse_terminal();
+    callback save_terminal();
+    callback reset_terminal();
+    callback copy_settings_json();
+    callback export_settings_json();
+    callback open_customize_modal(string);
+    callback save_customization(string, string, string, string);
+    callback reset_customization(string);
+    callback choose_project_icon_for(string);
+    callback reset_project_icon_for(string);
     callback open_workspace(string);
-    callback run_default_action(string);
-    callback new_action(); callback edit_action(string); callback delete_action(string);
-    callback select_action(string); callback save_action(); callback browse_action_directory();
-    callback run_action(string); callback stop_action(string);
+    callback close_workspace();
+    callback select_server_project(string);
+    callback start_primary_script(string);
     callback stop_project_action(string, string);
+    callback new_action();
+    callback edit_action(string);
+    callback delete_action(string);
+    callback select_action(string);
+    callback save_action();
+    callback browse_action_directory();
+    callback run_action(string);
+    callback stop_action(string);
+    callback clear_action_logs();
+    callback select_action_url(int);
     callback open_external_url(string);
     callback copy_external_url(string);
-    callback change_project_icon(); callback reset_project_icon(); callback refresh_project_git();
-    callback select_action_url(int); callback open_action_url(); callback copy_action_url();
-    callback browse_terminal(); callback save_terminal(); callback reset_terminal();
+    callback refresh_project_git();
 
-    // Responsive grid column calculation
-    property <length> main_padding: max(34px, min(root.width * 0.05, 76px));
-    property <length> avail_content_width: root.width - 248px - root.main_padding * 2 - 12px;
-    property <int> cols: root.avail_content_width >= 626px ? 3 : (root.avail_content_width >= 413px ? 2 : 1);
-    property <length> grid_card_w: max(200px, (avail_content_width - (cols - 1) * 13px) / cols);
+    // Dynamic responsive grid columns matching 1160px container
+    property <length> canvas_width: root.width - 268px;
+    property <length> page_pad_x: root.canvas_width < 720px ? 24px : 44px;
+    property <int> grid_cols: root.canvas_width >= 960px ? 3 : (root.canvas_width >= 600px ? 2 : 1);
 
-    FocusScope {
-        width: 100%; height: 100%;
-        forward-focus: search-input;
-        capture-key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                root.settings_open = false;
-                root.workspace_open = false;
-                root.nickname_modal_open = false;
-                search-input.focus();
-                return accept;
-            }
-            if (event.modifiers.control && (event.text == "k" || event.text == "K")) {
-                if (!root.settings_open && !root.nickname_modal_open && !root.workspace_open) { search-input.focus(); }
-                return accept;
-            }
-            if (event.modifiers.control && event.text == ",") {
-                root.nickname_modal_open = false;
-                root.settings_open = !root.settings_open;
-                root.workspace_open = false;
-                return accept;
-            }
-            return reject;
-        }
-    // Root Shell Layout: Sidebar + Main
-    HorizontalLayout {
-        x: 0;
-        y: 0;
+    // Header copy per section
+    property <string> header_title:
+        root.active_section == "working" ? "Working Now" :
+        root.active_section == "servers" ? "Dev Servers" :
+        root.active_section == "folders" ? "Watch Folders" :
+        root.active_section == "settings" ? "Preferences" :
+        "Project Launcher";
+
+    property <string> header_subtitle:
+        root.active_section == "working" ? "Pinned workspaces ready for one-click editor launch and dev servers" :
+        root.active_section == "servers" ? "Run workspace scripts, stream console logs, and open detected localhost URLs" :
+        root.active_section == "folders" ? "Directories monitored automatically for new projects and manifest changes" :
+        root.active_section == "settings" ? "Default editor, Windows system tray integration, and persisted configuration" :
+        "Auto-discovered repositories with live tech stacks and Git status";
+
+    forward-focus: key-handler;
+
+    key-handler := FocusScope {
         width: parent.width;
         height: parent.height;
 
-        // 1. SIDEBAR (Width 248px, background #eae8e2, border-right #dbd8d0)
-        Rectangle {
-            width: 248px;
-            background: #eae8e2;
-
-            Rectangle {
-                x: parent.width - 1px;
-                y: 0;
-                width: 1px;
-                height: parent.height;
-                background: #dbd8d0;
+        key-pressed(event) => {
+            if (event.modifiers.control && !event.modifiers.shift && (event.text == "k" || event.text == "K")) {
+                root.tray_overlay_open = false;
+                if (root.active_section != "all" && root.active_section != "working") {
+                    root.active_section = "all";
+                    root.section_changed("all");
+                }
+                sidebar.focus_search();
+                return accept;
             }
-
-            VerticalLayout {
-                padding-top: 27px;
-                padding-bottom: 18px;
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 0px;
-
-                // Brand Header
-                HorizontalLayout {
-                    padding-left: 10px;
-                    padding-bottom: 28px;
-                    spacing: 11px;
-                    alignment: start;
-
-                    Rectangle {
-                        width: 34px;
-                        height: 34px;
-                        background: #242327;
-                        border-radius: 10px;
-                        drop-shadow-offset-y: 4px;
-                        drop-shadow-blur: 10px;
-                        drop-shadow-color: #22222222;
-
-                        AppIcon {
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            color: #ffffff;
-                        }
-                    }
-
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 2px;
-                        Text {
-                            text: "Project Launcher";
-                            font-family: "Manrope";
-                            font-size: 14px;
-                            font-weight: 700;
-                            color: #242327;
-                        }
-                        Text {
-                            text: "Local workspace";
-                            font-size: 11px;
-                            color: #5e5a54;
-                        }
-                    }
-                }
-
-                // Primary Navigation
-                VerticalLayout {
-                    spacing: 3px;
-
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-bottom: 6px;
-                        Text {
-                            text: "WORKSPACE";
-                            font-size: 11px;
-                            font-weight: 700;
-                            color: #5e5a54;
-                            letter-spacing: 0.8px;
-                        }
-                    }
-
-                    // Nav Item: All Projects
-                    nav-all := Rectangle {
-                        animate background { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-                        height: 36px;
-                        border-radius: 9px;
-                        background: !root.settings_open && root.active_section == "all" ? #ffffff : (nav-all-touch.has-hover ? #e4e3e0 : transparent);
-                        drop-shadow-offset-y: !root.settings_open && root.active_section == "all" ? 1px : 0px;
-                        drop-shadow-blur: !root.settings_open && root.active_section == "all" ? 3px : 0px;
-                        drop-shadow-color: #2b29230e;
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 11px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 11px;
-                                alignment: center;
-                                FolderIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    color: !root.settings_open && root.active_section == "all" ? #242327 : #56534e;
-                                }
-                                Text {
-                                    text: "All projects";
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    color: !root.settings_open && root.active_section == "all" ? #242327 : #56534e;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            Rectangle {
-                                width: badge-all.preferred-width + 12px;
-                                height: 21px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 6px;
-                                background: !root.settings_open && root.active_section == "all" ? #efefed : #e5e4e1;
-
-                                badge-all := Text {
-                                    text: root.all_count;
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    color: #4a4742;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                            }
-                        }
-
-                        nav-all-touch := TouchArea {
-                            clicked => {
-                                root.settings_open = false;
-                                root.active_section = "all";
-                                root.section_changed("all");
-                            }
-                            mouse-cursor: pointer;
-                        }
-                    }
-
-                    // Nav Item: Working Now
-                    nav-pinned := Rectangle {
-                        animate background { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-                        height: 36px;
-                        border-radius: 9px;
-                        background: !root.settings_open && root.active_section == "pinned" ? #ffffff : (nav-pinned-touch.has-hover ? #e4e3e0 : transparent);
-                        drop-shadow-offset-y: !root.settings_open && root.active_section == "pinned" ? 1px : 0px;
-                        drop-shadow-blur: !root.settings_open && root.active_section == "pinned" ? 3px : 0px;
-                        drop-shadow-color: #2b29230e;
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 11px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 11px;
-                                alignment: center;
-                                PinIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    color: !root.settings_open && root.active_section == "pinned" ? #242327 : #56534e;
-                                }
-                                Text {
-                                    text: "Working now";
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    color: !root.settings_open && root.active_section == "pinned" ? #242327 : #56534e;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            Rectangle {
-                                width: badge-pinned.preferred-width + 12px;
-                                height: 21px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 6px;
-                                background: !root.settings_open && root.active_section == "pinned" ? #efefed : #e5e4e1;
-
-                                badge-pinned := Text {
-                                    text: root.pinned_count;
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    color: #4a4742;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-                            }
-                        }
-
-                        nav-pinned-touch := TouchArea {
-                            clicked => {
-                                root.settings_open = false;
-                                root.active_section = "pinned";
-                                root.section_changed("pinned");
-                            }
-                            mouse-cursor: pointer;
-                        }
-                    }
-
-                    // Nav Item: Recently Opened
-                    nav-recent := Rectangle {
-                        animate background { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-                        height: 36px;
-                        border-radius: 9px;
-                        background: !root.settings_open && root.active_section == "recent" ? #ffffff : (nav-recent-touch.has-hover ? #e4e3e0 : transparent);
-                        drop-shadow-offset-y: !root.settings_open && root.active_section == "recent" ? 1px : 0px;
-                        drop-shadow-blur: !root.settings_open && root.active_section == "recent" ? 3px : 0px;
-                        drop-shadow-color: #2b29230e;
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 11px;
-                            alignment: start;
-
-                            ClockIcon {
-                                y: (parent.height - self.height) / 2;
-                                color: !root.settings_open && root.active_section == "recent" ? #242327 : #56534e;
-                            }
-                            Text {
-                                text: "Recently opened";
-                                font-size: 13px;
-                                font-weight: 600;
-                                color: !root.settings_open && root.active_section == "recent" ? #242327 : #56534e;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        nav-recent-touch := TouchArea {
-                            clicked => {
-                                root.settings_open = false;
-                                root.active_section = "recent";
-                                root.section_changed("recent");
-                            }
-                            mouse-cursor: pointer;
-                        }
-                    }
-                }
-
-                // Projects Directory Source Block
-                VerticalLayout {
-                    padding-top: 26px;
-                    spacing: 6px;
-
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        Text {
-                            text: "PROJECTS DIRECTORY";
-                            font-size: 11px;
-                            font-weight: 700;
-                            color: #5e5a54;
-                            letter-spacing: 0.8px;
-                        }
-                    }
-
-                    source-btn := Rectangle {
-                        height: 48px;
-                        border-radius: 9px;
-                        background: source-touch.has-hover ? #e4e3e0 : transparent;
-
-                        HorizontalLayout {
-                            padding-left: 9px;
-                            padding-right: 9px;
-                            spacing: 9px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 9px;
-                                alignment: center;
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-
-                                Rectangle {
-                                    width: 32px;
-                                    height: 32px;
-                                    y: (parent.height - self.height) / 2;
-                                    border-radius: 8px;
-                                    background: #dddcd8;
-
-                                    FolderIcon {
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                        color: #56534e;
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    alignment: center;
-                                    spacing: 1px;
-                                    Text {
-                                        text: root.watching_dir_name;
-                                        font-size: 12px;
-                                        font-weight: 700;
-                                        color: #2f2d31;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        text: root.watching_dir_parent;
-                                        font-size: 11px;
-                                        color: #5e5a54;
-                                        overflow: elide;
-                                    }
-                                }
-                            }
-
-                            MoreIcon {
-                                y: (parent.height - self.height) / 2;
-                                color: #56534e;
-                            }
-                        }
-
-                        source-touch := TouchArea {
-                            clicked => { root.change_projects_directory(); }
-                            mouse-cursor: pointer;
-                        }
-                    }
-                }
-
-                // Spacer pushing bottom content down
-                Rectangle {
-                    vertical-stretch: 1;
-                }
-
-                // Sidebar Bottom (Settings + Profile)
-                VerticalLayout {
-                    spacing: 13px;
-
-                    // Settings Button
-                    settings-btn := Rectangle {
-                        animate background { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-                        height: 36px;
-                        border-radius: 9px;
-                        background: root.settings_open ? #ffffff : (settings-touch.has-hover ? #e4e3e0 : transparent);
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 11px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 11px;
-                                alignment: center;
-                                SettingsIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    color: root.settings_open ? #242327 : #56534e;
-                                }
-                                Text {
-                                    text: "Settings";
-                                    font-size: 13px;
-                                    font-weight: 600;
-                                    color: root.settings_open ? #242327 : #56534e;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            Text {
-                                text: "Ctrl ,";
-                                font-size: 11px;
-                                color: #5e5a54;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        settings-touch := TouchArea {
-                            clicked => { root.workspace_open = false; root.settings_open = true; }
-                            mouse-cursor: pointer;
-                        }
-                    }
-
-                    // User Profile Card
-                    Rectangle {
-                        height: 52px;
-
-                        Rectangle {
-                            x: 0;
-                            y: 0;
-                            width: parent.width;
-                            height: 1px;
-                            background: #d9d8d5;
-                        }
-
-                        HorizontalLayout {
-                            x: 0px;
-                            y: 14px;
-                            width: parent.width;
-                            height: 38px;
-                            padding-left: 7px;
-                            padding-right: 7px;
-                            spacing: 9px;
-                            alignment: space-between;
-
-                            HorizontalLayout {
-                                spacing: 9px;
-                                alignment: center;
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-
-                                // Avatar circle
-                                Rectangle {
-                                    width: 32px;
-                                    height: 32px;
-                                    y: (parent.height - self.height) / 2;
-                                    border-radius: 16px;
-                                    background: #d5d1ca;
-
-                                    Text {
-                                        text: root.user_initials;
-                                        font-size: 11px;
-                                        font-weight: 700;
-                                        color: #36332f;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                    }
-                                }
-
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    alignment: center;
-                                    spacing: 1px;
-                                    Text {
-                                        text: root.user_name;
-                                        font-size: 12px;
-                                        font-weight: 700;
-                                        color: #242327;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        text: root.all_count + " local projects";
-                                        font-size: 11px;
-                                        color: #5e5a54;
-                                        overflow: elide;
-                                    }
-                                }
-                            }
-
-                            // Green status dot
-                            Rectangle {
-                                width: 7px;
-                                height: 7px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 3.5px;
-                                background: #4b946a;
-                                drop-shadow-blur: 4px;
-                                drop-shadow-color: #d9e8de;
-                            }
-                        }
-                    }
-                }
+            if (event.modifiers.control && event.text == ",") {
+                root.workspace_open = false;
+                root.active_section = "settings";
+                root.section_changed("settings");
+                return accept;
             }
+            if (event.modifiers.control && event.modifiers.shift && (event.text == "p" || event.text == "P")) {
+                if (root.tray_overlay_open) {
+                    root.tray_overlay_open = false;
+                } else {
+                    root.minimize_to_tray_requested();
+                }
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                if (root.tray_overlay_open) { root.tray_overlay_open = false; return accept; }
+                if (root.customize_modal_open) { root.customize_modal_open = false; return accept; }
+                if (root.activity_open) { root.activity_open = false; return accept; }
+                if (root.workspace_open) {
+                    root.workspace_open = false;
+                    root.close_workspace();
+                    return accept;
+                }
+                return reject;
+            }
+            return reject;
         }
 
-        // 2. MAIN WORKSPACE AREA
-        Rectangle {
-            horizontal-stretch: 1;
-            background: #f4f3ef;
+        HorizontalLayout {
+            spacing: 0px;
 
-            VerticalLayout {
-                padding-top: 53px;
-                padding-left: root.main_padding;
-                padding-right: root.main_padding;
-                padding-bottom: 18px;
-                spacing: 0px;
+            // Left Dark Spruce Sidebar (268px)
+            sidebar := Sidebar {
+                active_section: root.active_section;
+                active_stack: root.stack_filter;
+                search_query <=> root.search_query;
+                all_count: root.all_count;
+                pinned_count: root.pinned_count;
+                running_count: root.running_processes.length;
+                watched_folder_count: root.watched_folder_count;
+                recent_event_count: root.activity_events.length;
+                tray_enabled: root.tray_enabled;
+                stack_counts: root.stack_counts;
 
-                // Workspace Header
-                Rectangle {
-                    height: 120px;
-
-                    VerticalLayout {
-                        x: 0px;
-                        y: 6px;
-                        width: parent.width - 130px;
-                        height: 76px;
-                        spacing: 8px;
-                        alignment: start;
-                        Text {
-                            text: !root.settings_open && root.active_section == "pinned" ? "Working now" :
-                                  !root.settings_open && root.active_section == "recent" ? "Recently opened" :
-                                  "Good morning, " + root.user_name + ".";
-                            height: 36px;
-                            min-width: 0px;
-                            overflow: elide;
-                            font-size: 28px;
-                            font-family: "Manrope";
-                            font-weight: 700;
-                            color: #232226;
-                        }
-                        Text {
-                            text: !root.settings_open && root.active_section == "all" ?
-                                  "Pick up where you left off or start something new." :
-                                  "Your projects, ready when you are.";
-                            height: 18px;
-                            min-width: 0px;
-                            overflow: elide;
-                            font-size: 13px;
-                            color: #5e5a54;
-                        }
+                select_section(sec) => {
+                    root.activity_open = false;
+                    root.workspace_open = false;
+                    root.active_section = sec;
+                    if (sec == "all") {
+                        root.stack_filter = "All";
+                        root.stack_filter_changed("All");
                     }
-
-                    // Add Project Button
-                    add-btn := Rectangle {
-                        x: parent.width - self.width;
-                        y: add-touch.has-hover && Motion.enabled ? 7px : 8px;
-                        animate y, background { duration: 200ms; enabled: Motion.enabled; easing: ease; }
-                        width: 116px;
-                        height: 38px;
-                        border-radius: 9px;
-                        background: add-touch.has-hover ? #454249 : #2e2c31;
-                        drop-shadow-offset-y: 4px;
-                        drop-shadow-blur: 12px;
-                        drop-shadow-color: #17161a20;
-
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: 8px;
-                            PlusIcon {
-                                y: (parent.height - self.height) / 2;
-                                color: #ffffff;
-                            }
-                            Text {
-                                text: "Add project";
-                                font-size: 12px;
-                                font-weight: 600;
-                                color: #ffffff;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        add-touch := TouchArea {
-                            clicked => { root.add_project_clicked(); }
-                            mouse-cursor: pointer;
-                        }
+                    root.section_changed(sec);
+                    if (sec == "servers" && root.workspace_path == "" && root.visible_projects.length > 0) {
+                        root.select_server_project(root.visible_projects[0].path);
                     }
                 }
 
-                // Toolbar (Search + Refresh + View Toggle)
-                HorizontalLayout {
-                    padding-bottom: 21px;
-                    spacing: 10px;
-                    alignment: space-between;
-
-                    // Search input box
-                    search-box := Rectangle {
-                        width: max(180px, min(500px, root.avail_content_width - 125px));
-                        height: 42px;
-                        background: #ffffff;
-                        border-width: 1px;
-                        border-color: search-input.has-focus ? #4f46e5 : #d6d3cb;
-                        border-radius: 10px;
-                        drop-shadow-offset-y: 2px;
-                        drop-shadow-blur: 7px;
-                        drop-shadow-color: #24211a0e;
-
-                        // Search Icon
-                        SearchIcon {
-                            x: 14px;
-                            y: (parent.height - self.height) / 2;
-                            color: search-input.has-focus ? #4f46e5 : #5e5a52;
-                        }
-
-                        // Placeholder
-                        if root.search_query == "" && !search-input.has-focus : Text {
-                            x: 42px;
-                            y: 0;
-                            width: parent.width - 42px - 76px;
-                            height: parent.height;
-                            text: "Search projects by name or folder…";
-                            font-size: 12px;
-                            color: #68645b;
-                            vertical-alignment: center;
-                        }
-
-                        // Main Text Input (full 42px height click target)
-                        search-input := TextInput {
-                            x: 42px;
-                            y: 0;
-                            width: parent.width - 42px - (root.search_query != "" ? 104px : 76px);
-                            height: parent.height;
-                            text <=> root.search_query;
-                            font-size: 12px;
-                            color: #1c1b1e;
-                            vertical-alignment: center;
-                            single-line: true;
-                            edited => { root.search_changed(self.text); }
-                        }
-
-                        // Clear Search button
-                        if root.search_query != "" : Rectangle {
-                            x: parent.width - 96px;
-                            y: (parent.height - self.height) / 2;
-                            width: 24px;
-                            height: 24px;
-                            border-radius: 6px;
-                            background: clear-search-touch.has-hover ? #eae8e2 : transparent;
-
-                            CloseIcon {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                width: 13px;
-                                height: 13px;
-                                color: clear-search-touch.has-hover ? #1c1b1e : #5e5a52;
-                            }
-
-                            clear-search-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.search_query = "";
-                                    root.search_changed("");
-                                    search-input.focus();
-                                }
-                            }
-                        }
-
-                        // Ctrl+K Badge
-                        KbdBadge {
-                            x: parent.width - self.width - 12px;
-                            y: (parent.height - self.height) / 2;
-                            text: "Ctrl K";
-                        }
-
-                        // Left icon touch area to focus search
-                        TouchArea {
-                            x: 0;
-                            y: 0;
-                            width: 42px;
-                            height: parent.height;
-                            clicked => { search-input.focus(); }
-                        }
-
-                        // Right badge touch area to focus search
-                        TouchArea {
-                            x: parent.width - 68px;
-                            y: 0;
-                            width: 68px;
-                            height: parent.height;
-                            clicked => { search-input.focus(); }
-                        }
-                    }
-
-                    HorizontalLayout {
-                        spacing: 8px;
-
-                        // Refresh button
-                        ref-btn := Rectangle {
-                            width: 37px;
-                            height: 37px;
-                            border-radius: 8px;
-                            background: ref-touch.has-hover ? #dfdcd4 : #eae8e2;
-                            border-width: 1px;
-                            border-color: #d6d3cb;
-
-                            RefreshIndicator {
-                                running: root.is_refreshing;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                ink: ref-touch.has-hover ? #1c1b1e : #5e5a52;
-                            }
-
-                            ref-touch := TouchArea {
-                                clicked => { root.refresh_clicked(); }
-                                mouse-cursor: pointer;
-                            }
-                        }
-
-                        // View Toggle (Grid / List)
-                        Rectangle {
-                            height: 37px;
-                            width: 68px;
-                            border-radius: 8px;
-                            background: #eae8e2;
-                            border-width: 1px;
-                            border-color: #d6d3cb;
-
-                            HorizontalLayout {
-                                padding: 3px;
-                                spacing: 2px;
-
-                                // Grid button
-                                grid-btn := Rectangle {
-                                    width: 29px;
-                                    height: 29px;
-                                    border-radius: 5px;
-                                    background: root.view_mode == "grid" ? #ffffff : transparent;
-                                    drop-shadow-offset-y: root.view_mode == "grid" ? 1px : 0px;
-                                    drop-shadow-blur: root.view_mode == "grid" ? 3px : 0px;
-                                    drop-shadow-color: #2b29231a;
-
-                                    GridIcon {
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                        color: root.view_mode == "grid" ? #242327 : #66625c;
-                                    }
-
-                                    TouchArea {
-                                        clicked => {
-                                            root.view_mode = "grid";
-                                            root.view_mode_changed("grid");
-                                        }
-                                        mouse-cursor: pointer;
-                                    }
-                                }
-
-                                // List button
-                                list-btn := Rectangle {
-                                    width: 29px;
-                                    height: 29px;
-                                    border-radius: 5px;
-                                    background: root.view_mode == "list" ? #ffffff : transparent;
-                                    drop-shadow-offset-y: root.view_mode == "list" ? 1px : 0px;
-                                    drop-shadow-blur: root.view_mode == "list" ? 3px : 0px;
-                                    drop-shadow-color: #2b29231a;
-
-                                    ListIcon {
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                        color: root.view_mode == "list" ? #242327 : #66625c;
-                                    }
-
-                                    TouchArea {
-                                        clicked => {
-                                            root.view_mode = "list";
-                                            root.view_mode_changed("list");
-                                        }
-                                        mouse-cursor: pointer;
-                                    }
-                                }
-                            }
-                        }
-                    }
+                select_stack(st) => {
+                    root.activity_open = false;
+                    root.workspace_open = false;
+                    root.active_section = "all";
+                    root.stack_filter = root.stack_filter == st ? "All" : st;
+                    root.section_changed("all");
+                    root.stack_filter_changed(root.stack_filter);
                 }
 
-                // Scrollable Projects Viewport
-                scroll-viewport := ScrollView {
-                    vertical-stretch: 1;
-                    min-height: 0px;
-                    max-height: 100000px;
+                search_changed(q) => {
+                    if (root.active_section != "all" && root.active_section != "working") {
+                        root.active_section = "all";
+                        root.section_changed("all");
+                    }
+                    root.search_changed(q);
+                }
+
+                toggle_activity_popover => {
+                    root.activity_open = !root.activity_open;
+                }
+
+                minimize_to_tray => {
+                    root.minimize_to_tray_requested();
+                }
+            }
+
+            // Right Main Alabaster Canvas with 26px Rounded Top-Left Curve
+            main-host := Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                background: #FAFAFA;
+
+                main-scroll := ScrollView {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
                     horizontal-scrollbar-policy: always-off;
 
-                    // Content layout inside flickable
                     VerticalLayout {
-                        spacing: 28px;
-                        padding-right: 14px;
-                        padding-bottom: 20px;
+                        width: main-scroll.visible-width;
+                        padding-left: root.page_pad_x;
+                        padding-right: root.page_pad_x;
+                        padding-top: 34px;
+                        padding-bottom: 56px;
+                        spacing: 26px;
 
-                        // Active Running Server Banner
-                        if root.active_server_running && !root.workspace_open : VerticalLayout {
-                            spacing: 12px;
-                            RunningServerCard {
-                                project_name: root.active_server_project_name;
-                                project_folder: root.active_server_project_folder;
-                                git_label: root.active_server_git;
-                                action_name: root.active_server_action_name;
-                                action_command: root.active_server_command;
-                                status_text: root.active_server_status;
-                                is_running: root.active_server_status == "Running";
-                                is_starting: root.active_server_status == "Starting…";
-                                is_stopping: root.active_server_stopping;
-                                url: root.active_server_url;
-                                caption: "";
-                                clickable_header: true;
-                                browser_enabled: root.active_server_url != "";
-                                open_browser => {
-                                    root.open_external_url(root.active_server_url);
-                                }
-                                stop_server => {
-                                    root.stop_project_action(root.active_server_path, root.active_server_action_id);
-                                }
-                                copy_url => {
-                                    root.copy_external_url(root.active_server_url);
-                                }
-                                card_clicked => {
-                                    root.open_workspace(root.active_server_path);
-                                }
-                            }
-                        }
-
-                        // 1. Working Now Section (Pinned)
-                        if root.pinned_projects.length > 0 : VerticalLayout {
-                            spacing: 14px;
-
-                            // Heading
-                            HorizontalLayout {
-                                alignment: space-between;
-                                height: 21px;
-
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: center;
-
-                                    Rectangle {
-                                        width: 7px;
-                                        height: 7px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: 3.5px;
-                                        background: #4b946a;
-                                        drop-shadow-blur: 3px;
-                                        drop-shadow-color: #d9e8de;
-                                    }
-                                    Text {
-                                        text: "Working now";
-                                        font-family: "Manrope";
-                                        font-size: 14px;
-                                        font-weight: 700;
-                                        color: #242327;
-                                        letter-spacing: -0.1px;
-                                        vertical-alignment: center;
-                                    }
-                                    Rectangle {
-                                        width: pin-count-t.preferred-width + 12px;
-                                        height: 21px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: 6px;
-                                        background: #e9e8e5;
-
-                                        pin-count-t := Text {
-                                            text: root.pinned_projects.length;
-                                            font-size: 11px;
-                                            font-weight: 700;
-                                            color: #4a4742;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    text: "Pinned for quick access";
-                                    font-size: 11px;
-                                    color: #5e5a54;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            // Cards (Grid or List)
-                            if root.view_mode == "grid" : Rectangle {
-                                height: ceil(root.pinned_projects.length / root.cols) * (205px + 13px);
-
-                                for p[idx] in root.pinned_projects : GridProjectCard {
-                                    x: mod(idx, root.cols) * (root.grid_card_w + 13px);
-                                    y: floor(idx / root.cols) * (205px + 13px);
-                                    width: root.grid_card_w;
-                                    project: p;
-                                    is_copied: root.copied_project_path == p.path;
-                                    is_launched: root.launched_project_path == p.path;
-                                    toggle_pin => { root.toggle_pin(p.path); }
-                                    copy_path => { root.copy_path(p.path); }
-                                    open_project => { root.open_project(p.path); }
-                                    open_more => { root.open_nickname_editor(p.path, p.folder, p.name); }
-                                    open_terminal => { root.open_terminal(p.path); }
-                                    run_action => { root.run_default_action(p.path); }
-                                    open_actions => { root.open_workspace(p.path); }
-                                }
-                            }
-
-                            if root.view_mode == "list" : VerticalLayout {
-                                spacing: 7px;
-                                for p in root.pinned_projects : ListProjectCard {
-                                    project: p;
-                                    is_copied: root.copied_project_path == p.path;
-                                    is_launched: root.launched_project_path == p.path;
-                                    toggle_pin => { root.toggle_pin(p.path); }
-                                    copy_path => { root.copy_path(p.path); }
-                                    open_project => { root.open_project(p.path); }
-                                    open_more => { root.open_nickname_editor(p.path, p.folder, p.name); }
-                                    open_terminal => { root.open_terminal(p.path); }
-                                    run_action => { root.run_default_action(p.path); }
-                                    open_actions => { root.open_workspace(p.path); }
-                                }
-                            }
-                        }
-
-                        // 2. All / Other Projects Section
-                        if root.other_projects.length > 0 : VerticalLayout {
-                            spacing: 14px;
-
-                            // Heading
-                            HorizontalLayout {
-                                alignment: space-between;
-                                height: 21px;
-
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: center;
-
-                                    Text {
-                                        text: !root.settings_open && root.active_section == "recent" ? "Recent projects" : "All projects";
-                                        font-family: "Manrope";
-                                        font-size: 14px;
-                                        font-weight: 700;
-                                        color: #242327;
-                                        letter-spacing: -0.1px;
-                                        vertical-alignment: center;
-                                    }
-                                    Rectangle {
-                                        width: other-count-t.preferred-width + 12px;
-                                        height: 21px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: 6px;
-                                        background: #e9e8e5;
-
-                                        other-count-t := Text {
-                                            text: root.other_projects.length;
-                                            font-size: 11px;
-                                            font-weight: 700;
-                                            color: #4a4742;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    text: "Updated automatically from your projects directory";
-                                    font-size: 11px;
-                                    color: #5e5a54;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            // Cards (Grid or List)
-                            if root.view_mode == "grid" : Rectangle {
-                                height: ceil(root.other_projects.length / root.cols) * (205px + 13px);
-
-                                for p[idx] in root.other_projects : GridProjectCard {
-                                    x: mod(idx, root.cols) * (root.grid_card_w + 13px);
-                                    y: floor(idx / root.cols) * (205px + 13px);
-                                    width: root.grid_card_w;
-                                    project: p;
-                                    is_copied: root.copied_project_path == p.path;
-                                    is_launched: root.launched_project_path == p.path;
-                                    toggle_pin => { root.toggle_pin(p.path); }
-                                    copy_path => { root.copy_path(p.path); }
-                                    open_project => { root.open_project(p.path); }
-                                    open_more => { root.open_nickname_editor(p.path, p.folder, p.name); }
-                                    open_terminal => { root.open_terminal(p.path); }
-                                    run_action => { root.run_default_action(p.path); }
-                                    open_actions => { root.open_workspace(p.path); }
-                                }
-                            }
-
-                            if root.view_mode == "list" : VerticalLayout {
-                                spacing: 7px;
-                                for p in root.other_projects : ListProjectCard {
-                                    project: p;
-                                    is_copied: root.copied_project_path == p.path;
-                                    is_launched: root.launched_project_path == p.path;
-                                    toggle_pin => { root.toggle_pin(p.path); }
-                                    copy_path => { root.copy_path(p.path); }
-                                    open_project => { root.open_project(p.path); }
-                                    open_more => { root.open_nickname_editor(p.path, p.folder, p.name); }
-                                    open_terminal => { root.open_terminal(p.path); }
-                                    run_action => { root.run_default_action(p.path); }
-                                    open_actions => { root.open_workspace(p.path); }
-                                }
-                            }
-                        }
-
-                        // 3. Empty State (When no projects match)
-                        if root.pinned_projects.length == 0 && root.other_projects.length == 0 : VerticalLayout {
-                            padding-top: 40px;
-                            alignment: center;
-                            spacing: 12px;
-
-                            Rectangle {
-                                width: 54px;
-                                height: 54px;
-                                border-radius: 14px;
-                                background: #e8e7e4;
-
-                                SearchIcon {
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    width: 24px;
-                                    height: 24px;
-                                    color: #5e5a54;
-                                }
-                            }
-
-                            Text {
-                                text: "No projects found";
-                                font-family: "Manrope";
-                                font-size: 16px;
-                                font-weight: 700;
-                                color: #242327;
-                                horizontal-alignment: center;
-                            }
-
-                            Text {
-                                text: "Try another search or add a project directory.";
-                                font-size: 12px;
-                                color: #5e5a54;
-                                horizontal-alignment: center;
-                            }
-
-                            Rectangle {
-                                width: 104px;
-                                height: 34px;
-                                border-radius: 7px;
-                                background: #343137;
-
-                                Text {
-                                    text: "Clear search";
-                                    font-size: 12px;
-                                    font-weight: 600;
-                                    color: #ffffff;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                }
-
-                                TouchArea {
-                                    clicked => {
-                                        root.search_query = "";
-                                        root.search_changed("");
-                                    }
-                                    mouse-cursor: pointer;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Footer (Watching directory + Last checked)
-                Rectangle {
-                    height: 32px;
-
-                    Rectangle {
-                        x: 0;
-                        y: 0;
-                        width: parent.width;
-                        height: 1px;
-                        background: #e3e1de;
-                    }
-
-                    HorizontalLayout {
-                        x: 0px;
-                        y: 10px;
-                        width: parent.width;
-                        height: 22px;
-                        alignment: space-between;
-                        spacing: 10px;
-
+                        // Constrained max 1160px center column
                         HorizontalLayout {
-                            spacing: 7px;
                             alignment: center;
-                            min-width: 0px;
-                            horizontal-stretch: 1;
 
-                            Rectangle {
-                                width: 6px;
-                                height: 6px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 3px;
-                                background: root.monitoring_active ? #4b946a : #d97706;
-                            }
-                            Text {
-                                text: root.monitoring_active ? "Watching " + root.watching_dir_full : root.monitor_status;
-                                min-width: 0px;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                                font-size: 11px;
-                                color: #5e5a54;
-                                vertical-alignment: center;
+                            VerticalLayout {
+                                width: min(1160px, max(200px, main-scroll.visible-width - root.page_pad_x * 2));
+                                spacing: 26px;
+
+                                // Editorial Serif Page Header (wraps toolbar below title when canvas < 680px)
+                                VerticalLayout {
+                                    spacing: 12px;
+
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        spacing: 16px;
+
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            spacing: 4px;
+
+                                            Text {
+                                                text: root.header_title;
+                                                font-family: "Playfair Display";
+                                                font-size: root.canvas_width < 760px ? 34px : 40px;
+                                                font-weight: 500;
+                                                letter-spacing: -0.8px;
+                                                color: #1A1D1F;
+                                                overflow: elide;
+                                            }
+
+                                            Text {
+                                                text: root.header_subtitle;
+                                                font-size: 15px;
+                                                color: #7A8288;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+
+                                        if root.canvas_width >= 680px && (root.active_section == "all" || root.active_section == "working") : HeaderToolbar {
+                                            y: (parent.height - self.height) / 2;
+                                            view_mode <=> root.view_mode;
+                                            is_refreshing: root.is_refreshing;
+                                            view_mode_changed(m) => { root.view_mode_changed(m); }
+                                            refresh_clicked => { root.refresh_clicked(); }
+                                            add_folder_clicked => {
+                                                root.active_section = "folders";
+                                                root.section_changed("folders");
+                                            }
+                                        }
+                                    }
+
+                                    if root.canvas_width < 680px && (root.active_section == "all" || root.active_section == "working") : HorizontalLayout {
+                                        alignment: start;
+                                        HeaderToolbar {
+                                            view_mode <=> root.view_mode;
+                                            is_refreshing: root.is_refreshing;
+                                            view_mode_changed(m) => { root.view_mode_changed(m); }
+                                            refresh_clicked => { root.refresh_clicked(); }
+                                            add_folder_clicked => {
+                                                root.active_section = "folders";
+                                                root.section_changed("folders");
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // ALL & WORKING NOW SECTIONS
+                                if root.active_section == "all" || root.active_section == "working" : VerticalLayout {
+                                    spacing: 24px;
+
+                                    // Working Now Spotlight Card
+                                    if root.active_section == "all" && root.search_query == "" && root.stack_filter == "All" : WorkingNowCard {
+                                        pinned_projects: root.working_projects;
+                                        editor_label: root.short_editor_label;
+                                        open_editor(p) => { root.open_project(p); }
+                                        start_primary_script(p) => { root.start_primary_script(p); }
+                                        stop_project_server(p, id) => { root.stop_project_action(p, id); }
+                                        open_console(p) => { root.open_workspace(p); }
+                                        toggle_pin(p) => { root.toggle_pin(p); }
+                                    }
+
+                                    // Filter Chip Toolbar ("All" amber gold + stack dots + Dirty Git, cleanly wrapping across rows)
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        alignment: space-between;
+
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            spacing: 8px;
+                                            property <int> chip_cols: root.canvas_width >= 960px ? 8 : (root.canvas_width >= 720px ? 6 : 4);
+                                            property <int> chip_rows: Math.max(1, Math.ceil(root.filter_chips.length / chip_cols));
+
+                                            for r in chip_rows : HorizontalLayout {
+                                                spacing: 8px;
+                                                alignment: start;
+
+                                                for c in chip_cols : Rectangle {
+                                                    property <int> idx: r * chip_cols + c;
+                                                    property <bool> present: idx < root.filter_chips.length;
+                                                    property <string> cid: present ? root.filter_chips[idx].id : "";
+                                                    property <bool> is_act: present && root.stack_filter == cid;
+                                                    width: present ? ch-row.preferred-width : 0px;
+                                                    height: 36px;
+                                                    visible: present;
+                                                    border-radius: 12px;
+                                                    background: is_act ? #E5A910 : #FFFFFF;
+                                                    border-width: is_act ? 0px : 1px;
+                                                    border-color: ch-h.has-hover ? #D0D3D4 : #EAEBEB;
+
+                                                    ch-row := HorizontalLayout {
+                                                        padding-left: cid == "All" ? 16px : 13px;
+                                                        padding-right: cid == "All" ? 16px : 13px;
+                                                        spacing: 7px;
+                                                        if present && root.filter_chips[idx].show_dot : Rectangle {
+                                                            width: 8px; height: 8px; y: (parent.height - self.height) / 2;
+                                                            border-radius: 4px;
+                                                            background: is_act ? #FFFFFF : root.filter_chips[idx].dot_color;
+                                                        }
+                                                        Text {
+                                                            text: present ? root.filter_chips[idx].name : "";
+                                                            font-size: 13.5px; font-weight: 500;
+                                                            color: is_act ? #FFFFFF : #1A1D1F; vertical-alignment: center;
+                                                        }
+                                                    }
+                                                    ch-h := TouchArea {
+                                                        enabled: present;
+                                                        mouse-cursor: pointer;
+                                                        clicked => {
+                                                            if (present) {
+                                                                root.stack_filter = (cid == "All" || is_act) ? "All" : cid;
+                                                                root.stack_filter_changed(root.stack_filter);
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if root.search_query != "" || root.stack_filter != "All" : Text {
+                                            text: "Showing " + root.visible_projects.length + " of " + root.all_count;
+                                            font-size: 12.5px;
+                                            color: #7A8288;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    // Empty State
+                                    if root.visible_projects.length == 0 : Rectangle {
+                                        height: emp-col.preferred-height;
+                                        background: #FFFFFF;
+                                        border-width: 1px;
+                                        border-color: #EAEBEB;
+                                        border-radius: 16px;
+
+                                        emp-col := VerticalLayout {
+                                            padding: 40px;
+                                            spacing: 12px;
+                                            alignment: center;
+
+                                            Text {
+                                                text: root.active_section == "working" ? "No pinned workspaces yet" : "No matching projects found";
+                                                font-family: "Playfair Display";
+                                                font-size: 22px;
+                                                color: #1A1D1F;
+                                                horizontal-alignment: center;
+                                            }
+                                            Text {
+                                                text: root.active_section == "working"
+                                                    ? "Click the pin icon on any project card in All Projects to keep it pinned under Working now."
+                                                    : "Try clearing your search query, switching back to All stacks, or adding a folder under Watch Folders.";
+                                                font-size: 13.5px;
+                                                color: #7A8288;
+                                                horizontal-alignment: center;
+                                                wrap: word-wrap;
+                                            }
+                                            HorizontalLayout {
+                                                alignment: center;
+                                                padding-top: 4px;
+                                                Rectangle {
+                                                    width: emp-t.preferred-width + 32px; height: 36px; border-radius: 12px;
+                                                    background: emp-h.has-hover ? #263433 : #1A2423;
+                                                    emp-t := Text {
+                                                        text: root.active_section == "working" ? "Browse All Projects" : "Reset Filters";
+                                                        font-size: 13px; font-weight: 500; color: #FFFFFF;
+                                                        horizontal-alignment: center; vertical-alignment: center;
+                                                    }
+                                                    emp-h := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => {
+                                                            root.search_query = "";
+                                                            root.search_changed("");
+                                                            root.stack_filter = "All";
+                                                            root.stack_filter_changed("All");
+                                                            if (root.active_section == "working") {
+                                                                root.active_section = "all";
+                                                                root.section_changed("all");
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // List Layout Container
+                                    if root.visible_projects.length > 0 && root.view_mode == "list" : Rectangle {
+                                        height: list-col.preferred-height;
+                                        background: #FFFFFF;
+                                        border-width: 1px;
+                                        border-color: #EAEBEB;
+                                        border-radius: 16px;
+                                        clip: true;
+
+                                        list-col := VerticalLayout {
+                                            spacing: 0px;
+
+                                            Rectangle {
+                                                height: 44px;
+                                                background: #FFFFFF;
+                                                Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F0F1F1; }
+
+                                                HorizontalLayout {
+                                                    padding-left: 20px; padding-right: 20px; alignment: space-between;
+                                                    Text { text: "Project"; font-size: 12.5px; font-weight: 500; color: #7A8288; vertical-alignment: center; }
+                                                    Text { text: "Actions"; font-size: 12.5px; font-weight: 500; color: #7A8288; vertical-alignment: center; }
+                                                }
+                                            }
+
+                                            for proj[idx] in root.visible_projects : ListProjectRow {
+                                                project: proj;
+                                                editor_label: root.short_editor_label;
+                                                is_copied: root.copied_project_path == proj.path;
+                                                show_divider: idx > 0;
+                                                open_editor => { root.open_project(proj.path); }
+                                                open_terminal => { root.open_terminal(proj.path); }
+                                                copy_path => { root.copy_path(proj.path); }
+                                                toggle_pin => { root.toggle_pin(proj.path); }
+                                                customize => { root.open_customize_modal(proj.path); }
+                                                open_actions => { root.open_workspace(proj.path); }
+                                            }
+                                        }
+                                    }
+
+                                    // Responsive 1 / 2 / 3 Column Grid (direct GridProjectCard slots guarantee real per-row preferred-height)
+                                    if root.visible_projects.length > 0 && root.view_mode != "list" : VerticalLayout {
+                                        spacing: 16px;
+                                        property <int> row_count: Math.ceil(root.visible_projects.length / root.grid_cols);
+
+                                        for r in row_count : HorizontalLayout {
+                                            spacing: 16px;
+                                            for c in root.grid_cols : GridProjectCard {
+                                                property <int> idx: r * root.grid_cols + c;
+                                                property <bool> present: idx < root.visible_projects.length;
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                preferred-width: 0px;
+                                                empty_slot: !present;
+                                                project: present ? root.visible_projects[idx] : { id: -1, name: "", folder: "" };
+                                                editor_label: root.short_editor_label;
+                                                is_copied: present && root.copied_project_path == root.visible_projects[idx].path;
+                                                open_editor => { if (present) { root.open_project(root.visible_projects[idx].path); } }
+                                                open_terminal => { if (present) { root.open_terminal(root.visible_projects[idx].path); } }
+                                                copy_path => { if (present) { root.copy_path(root.visible_projects[idx].path); } }
+                                                toggle_pin => { if (present) { root.toggle_pin(root.visible_projects[idx].path); } }
+                                                customize => { if (present) { root.open_customize_modal(root.visible_projects[idx].path); } }
+                                                open_actions => { if (present) { root.open_workspace(root.visible_projects[idx].path); } }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // DEV SERVERS FULL PAGE
+                                if root.active_section == "servers" : DevServerBody {
+                                    is_drawer: false;
+                                    projects: root.visible_projects;
+                                    running_processes: root.running_processes;
+                                    project_path: root.workspace_path;
+                                    project_name: root.workspace_name;
+                                    project_type: root.workspace_type;
+                                    project_color: root.workspace_color;
+                                    project_initial: root.workspace_initial;
+                                    project_preset_icon: root.workspace_preset_icon;
+                                    project_icon: root.workspace_icon;
+                                    project_has_icon: root.workspace_has_icon;
+                                    git_label: root.workspace_git;
+                                    actions: root.workspace_actions;
+                                    editor_open <=> root.action_editor_open;
+                                    draft_id <=> root.draft_id;
+                                    draft_name <=> root.draft_name;
+                                    draft_command <=> root.draft_command;
+                                    draft_directory <=> root.draft_directory;
+                                    draft_url <=> root.draft_url;
+                                    draft_managed <=> root.draft_managed;
+                                    draft_server <=> root.draft_server;
+                                    selected_action_id: root.selected_action_id;
+                                    selected_action_name: root.selected_action_name;
+                                    selected_action_command: root.selected_action_command;
+                                    selected_action_status: root.selected_action_status;
+                                    selected_action_active: root.selected_action_active;
+                                    selected_action_output: root.selected_action_output;
+                                    selected_action_note: root.selected_action_note;
+                                    selected_action_url: root.selected_action_url;
+                                    action_urls: root.action_urls;
+                                    action_url_index <=> root.action_url_index;
+
+                                    select_project(p) => { root.select_server_project(p); }
+                                    new_action => { root.new_action(); }
+                                    edit_action(id) => { root.edit_action(id); }
+                                    delete_action(id) => { root.delete_action(id); }
+                                    select_action(id) => { root.select_action(id); }
+                                    save_action => { root.save_action(); }
+                                    browse_directory => { root.browse_action_directory(); }
+                                    run_action(id) => { root.run_action(id); }
+                                    stop_action(id) => { root.stop_action(id); }
+                                    stop_project_action(p, id) => { root.stop_project_action(p, id); }
+                                    open_browser(u) => { root.open_external_url(u); }
+                                    copy_url(u) => { root.copy_external_url(u); }
+                                    clear_logs => { root.clear_action_logs(); }
+                                    url_selected(i) => { root.select_action_url(i); }
+                                    refresh_git => { root.refresh_project_git(); }
+                                }
+
+                                // WATCH FOLDERS FULL PAGE
+                                if root.active_section == "folders" : WatchFoldersView {
+                                    watched_folders: root.watched_folders;
+                                    activity_events: root.activity_events;
+                                    is_refreshing: root.is_refreshing;
+                                    rescan => { root.refresh_clicked(); }
+                                    change_primary_root => { root.change_projects_directory(); }
+                                    browse_add_folder => { root.add_project_clicked(); }
+                                    add_folder_path(p) => { root.add_folder_path(p); }
+                                    remove_folder(p) => { root.remove_folder_path(p); }
+                                    create_sample_project(n, s) => { root.create_sample_project(n, s); }
+                                }
+
+                                // PREFERENCES / SETTINGS FULL PAGE
+                                if root.active_section == "settings" : SettingsView {
+                                    editor_cards: root.editor_cards;
+                                    selected_editor_index: root.editor_index;
+                                    default_ide: root.default_ide;
+                                    custom_selected: root.custom_selected;
+                                    custom_name <=> root.custom_name;
+                                    custom_executable <=> root.custom_executable;
+                                    custom_arguments <=> root.custom_arguments;
+                                    tray_enabled: root.tray_enabled;
+                                    global_shortcut_enabled: root.global_shortcut_enabled;
+                                    startup_enabled: root.startup_enabled;
+                                    terminal_executable <=> root.terminal_executable;
+                                    terminal_arguments <=> root.terminal_arguments;
+                                    settings_file_path: root.settings_file_path;
+                                    settings_json_text: root.settings_json_text;
+                                    saved_notice: root.settings_saved_notice;
+
+                                    select_editor(i) => { root.editor_selection_changed(i); }
+                                    detect_editors => { root.detect_editors(); }
+                                    browse_editor => { root.browse_editor(); }
+                                    save_editor => { root.save_editor(); }
+                                    remove_editor => { root.remove_editor(); }
+                                    tray_toggled(v) => { root.tray_toggled(v); }
+                                    global_shortcut_toggled(v) => { root.global_shortcut_toggled(v); }
+                                    startup_toggled(v) => { root.startup_toggled(v); }
+                                    test_tray_mode => { root.minimize_to_tray_requested(); }
+                                    browse_terminal => { root.browse_terminal(); }
+                                    save_terminal => { root.save_terminal(); }
+                                    reset_terminal => { root.reset_terminal(); }
+                                    copy_settings_json => { root.copy_settings_json(); }
+                                    export_settings_json => { root.export_settings_json(); }
+                                }
                             }
                         }
-
-                        Text {
-                            text: root.last_checked;
-                            font-size: 11px;
-                            color: #5e5a54;
-                            vertical-alignment: center;
-                        }
+                        Rectangle { vertical-stretch: 1; min-height: 0px; background: transparent; }
                     }
+                }
+
+                // Crisp 26px top-left concave corner over ScrollView matching Sidebar top #1A2423
+                Path {
+                    x: 0px;
+                    y: 0px;
+                    width: 26px;
+                    height: 26px;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: 26;
+                    viewbox-height: 26;
+                    fill: #1A2423;
+                    commands: "M 0 0 L 26 0 A 26 26 0 0 0 0 26 Z";
                 }
             }
         }
-    }
 
-    // Modal Overlays
-    if root.workspace_open : ProjectWorkspace {
-        x: 248px; width: parent.width - 248px; height: 100%;
-        project_name: root.workspace_name; project_folder: root.workspace_folder; project_path: root.workspace_path;
-        git_label: root.workspace_git; git_error: root.workspace_git_error;
-        custom_icon: root.workspace_icon; has_icon: root.workspace_has_icon;
-        icon_assigned: root.workspace_icon_assigned; icon_note: root.workspace_icon_note; actions: root.workspace_actions;
-        editor_open <=> root.action_editor_open; draft_id <=> root.draft_id;
-        draft_name <=> root.draft_name; draft_command <=> root.draft_command;
-        draft_directory <=> root.draft_directory; draft_url <=> root.draft_url;
-        draft_managed <=> root.draft_managed; draft_server <=> root.draft_server;
-        selected_id: root.selected_action_id; selected_name: root.selected_action_name;
-        selected_command: root.selected_action_command;
-        selected_status: root.selected_action_status; selected_output: root.selected_action_output; selected_note: root.selected_action_note;
-        urls: root.action_urls; url_index: root.action_url_index; selected_url: root.selected_action_url;
-        close_screen => { root.workspace_open = false; search-input.focus(); }
-        open_ide => { root.open_project(root.workspace_path); }
-        open_terminal => { root.open_terminal(root.workspace_path); }
-        nickname => { root.open_nickname_editor(root.workspace_path, root.workspace_folder, root.workspace_name); }
-        change_icon => { root.change_project_icon(); } reset_icon => { root.reset_project_icon(); }
-        refresh_git => { root.refresh_project_git(); }
-        new_action => { root.new_action(); } edit_action(id) => { root.edit_action(id); }
-        delete_action(id) => { root.delete_action(id); } select_action(id) => { root.select_action(id); }
-        save_action => { root.save_action(); } browse_directory => { root.browse_action_directory(); }
-        run_action(id) => { root.run_action(id); } stop_action(id) => { root.stop_action(id); }
-        select_url(index) => { root.select_action_url(index); }
-        open_url => { root.open_action_url(); } copy_url => { root.copy_action_url(); }
-    }
-    if root.settings_open : SettingsScreen {
-        x: 248px;
-        width: parent.width - 248px;
-        height: 100%;
-        editor_labels: root.editor_labels;
-        editor_index: root.editor_index;
-        custom_selected: root.custom_selected;
-        custom_name <=> root.custom_name;
-        custom_executable <=> root.custom_executable;
-        custom_arguments <=> root.custom_arguments;
-        terminal_executable <=> root.terminal_executable;
-        terminal_arguments <=> root.terminal_arguments;
-        watching_dir_display: root.watching_dir_display;
-        watching_dir_full: root.watching_dir_full;
-        startup_enabled: root.startup_enabled;
-        global_shortcut_enabled: root.global_shortcut_enabled;
-        tray_enabled: root.tray_enabled;
+        // Slide-Over Quick Actions & Dev Server Drawer (max 640px right panel)
+        if root.workspace_open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #00000059;
 
-        close_screen => { root.settings_open = false; search-input.focus(); }
-        change_directory => { root.change_projects_directory(); }
-        select_editor(index) => { root.editor_selection_changed(index); }
-        browse_editor => { root.browse_editor(); }
-        save_editor => { root.save_editor(); }
-        remove_editor => { root.remove_editor(); }
-        detect_editors => { root.detect_editors(); }
-        browse_terminal => { root.browse_terminal(); }
-        save_terminal => { root.save_terminal(); }
-        reset_terminal => { root.reset_terminal(); }
-        toggle_startup(val) => { root.startup_toggled(val); }
-        toggle_global_shortcut(val) => { root.global_shortcut_toggled(val); }
-        toggle_tray(val) => { root.tray_toggled(val); }
-    }
-
-    nickname-dialog := NicknameDialog {
-        opened: root.nickname_modal_open;
-        width: 100%;
-        height: 100%;
-        project_folder: root.nickname_project_folder;
-        nickname_value: root.nickname_input_val;
-
-        close_modal => { root.nickname_modal_open = false; search-input.focus(); }
-        save_nickname(val) => {
-            root.nickname_modal_open = false;
-            root.save_nickname(root.nickname_project_path, val);
-            search-input.focus();
-        }
-    }
-
-    // Toast Notification Banner (Bottom-Center)
-    Rectangle {
-        visible: root.toast_visible || self.opacity > 0.001;
-        opacity: root.toast_visible ? 1 : 0;
-        animate opacity { duration: 220ms; enabled: Motion.enabled; easing: ease; }
-        x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 28px + (root.toast_visible || !Motion.enabled ? 0px : 8px);
-        animate y { duration: 220ms; enabled: Motion.enabled; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        width: max(120px, toast-row.preferred-width);
-        height: 40px;
-        background: root.toast_type == "error" ? #3b1f22 : #302e33;
-        border-width: 1px;
-        border-color: root.toast_type == "error" ? #7f2e35 : #444148;
-        border-radius: 9px;
-        drop-shadow-offset-y: 10px;
-        drop-shadow-blur: 30px;
-        drop-shadow-color: #17151a40;
-
-        toast-row := HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 8px;
-            alignment: center;
-
-            if root.toast_type == "copied" : CheckIcon {
-                width: 15px;
-                height: 15px;
-                color: #4ade80;
-                y: (parent.height - self.height) / 2;
+            TouchArea {
+                clicked => {
+                    root.workspace_open = false;
+                    root.close_workspace();
+                }
             }
 
-            if root.toast_type == "error" : ErrorIcon {
-                width: 15px;
-                height: 15px;
-                color: #fca5a5;
-                y: (parent.height - self.height) / 2;
-            }
+            Rectangle {
+                x: parent.width - self.width;
+                y: 0px;
+                width: min(640px, parent.width - 60px);
+                height: parent.height;
+                background: #FAFAFA;
+                border-width: 1px;
+                border-color: #EAEBEB;
+                drop-shadow-offset-x: -8px;
+                drop-shadow-blur: 32px;
+                drop-shadow-color: #00000033;
 
-            if root.toast_type == "launching" : Rectangle {
-                width: 12px;
-                height: 12px;
-                border-radius: 6px;
-                border-width: 2px;
-                border-color: #ffffff;
-                y: (parent.height - self.height) / 2;
-            }
+                TouchArea {}
 
-            toast-txt := Text {
-                text: root.toast_message;
-                font-size: 12px;
-                font-weight: 500;
-                color: #ffffff;
-                vertical-alignment: center;
+                DevServerDrawer {
+                    width: parent.width;
+                    height: parent.height;
+                    project_path: root.workspace_path;
+                    project_name: root.workspace_name;
+                    project_type: root.workspace_type;
+                    project_color: root.workspace_color;
+                    project_initial: root.workspace_initial;
+                    project_preset_icon: root.workspace_preset_icon;
+                    project_icon: root.workspace_icon;
+                    project_has_icon: root.workspace_has_icon;
+                    git_label: root.workspace_git;
+                    actions: root.workspace_actions;
+                    editor_open <=> root.action_editor_open;
+                    draft_id <=> root.draft_id;
+                    draft_name <=> root.draft_name;
+                    draft_command <=> root.draft_command;
+                    draft_directory <=> root.draft_directory;
+                    draft_url <=> root.draft_url;
+                    draft_managed <=> root.draft_managed;
+                    draft_server <=> root.draft_server;
+                    selected_action_id: root.selected_action_id;
+                    selected_action_name: root.selected_action_name;
+                    selected_action_command: root.selected_action_command;
+                    selected_action_status: root.selected_action_status;
+                    selected_action_active: root.selected_action_active;
+                    selected_action_output: root.selected_action_output;
+                    selected_action_note: root.selected_action_note;
+                    selected_action_url: root.selected_action_url;
+                    action_urls: root.action_urls;
+                    action_url_index <=> root.action_url_index;
+
+                    close_drawer => {
+                        root.workspace_open = false;
+                        root.close_workspace();
+                    }
+                    new_action => { root.new_action(); }
+                    edit_action(id) => { root.edit_action(id); }
+                    delete_action(id) => { root.delete_action(id); }
+                    select_action(id) => { root.select_action(id); }
+                    save_action => { root.save_action(); }
+                    browse_directory => { root.browse_action_directory(); }
+                    run_action(id) => { root.run_action(id); }
+                    stop_action(id) => { root.stop_action(id); }
+                    stop_project_action(p, id) => { root.stop_project_action(p, id); }
+                    open_browser(u) => { root.open_external_url(u); }
+                    copy_url(u) => { root.copy_external_url(u); }
+                    clear_logs => { root.clear_action_logs(); }
+                    url_selected(i) => { root.select_action_url(i); }
+                    refresh_git => { root.refresh_project_git(); }
+                }
             }
         }
-    }
+
+        // Bell Activity Popover
+        if root.activity_open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+
+            TouchArea {
+                clicked => { root.activity_open = false; }
+            }
+
+            ActivityPopover {
+                x: 284px;
+                y: 64px;
+                running_processes: root.running_processes;
+                activity_events: root.activity_events;
+
+                close => { root.activity_open = false; }
+                inspect_server(p) => {
+                    root.activity_open = false;
+                    root.open_workspace(p);
+                }
+                stop_server(p, id) => {
+                    root.stop_project_action(p, id);
+                }
+            }
+        }
+
+        // Customize Project Modal (animated dim scrim + modal card)
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #00000073;
+            opacity: root.customize_modal_open ? 1.0 : 0.0;
+            visible: root.customize_modal_open || self.opacity > 0.0;
+            animate opacity { duration: 150ms; enabled: Motion.enabled; easing: ease-out; }
+
+            if root.customize_modal_open : CustomizeModal {
+                width: parent.width;
+                height: parent.height;
+                project_path: root.customize_project_path;
+                folder_name: root.customize_project_folder;
+                nickname_val <=> root.customize_nickname_val;
+                selected_icon <=> root.customize_preset_icon;
+                custom_symbol <=> root.customize_custom_symbol;
+                selected_color <=> root.customize_color;
+                selected_color_hex <=> root.customize_color_hex;
+                custom_image: root.customize_custom_image;
+                has_image: root.customize_has_image;
+
+                close => { root.customize_modal_open = false; }
+                save(p, nick, ic, col) => {
+                    root.customize_modal_open = false;
+                    root.save_customization(p, nick, ic, col);
+                }
+                reset => {
+                    root.customize_modal_open = false;
+                    root.reset_customization(root.customize_project_path);
+                }
+                choose_image_file => { root.choose_project_icon_for(root.customize_project_path); }
+                reset_image_file => { root.reset_project_icon_for(root.customize_project_path); }
+            }
+        }
+
+        // Simulated System Tray Overlay
+        if root.tray_overlay_open : TrayOverlay {
+            width: parent.width;
+            height: parent.height;
+            pinned_projects: root.working_projects;
+            running_processes: root.running_processes;
+            restore => { root.tray_overlay_open = false; }
+            quick_open(p) => { root.open_project(p); }
+        }
+
+        // Action Confirmation Toast (#16201F w/ #B8F230 checkmark)
+        if root.toast_visible : Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 24px;
+            width: min(460px, max(260px, toast-row.preferred-width));
+            height: toast-row.preferred-height;
+            border-radius: 12px;
+            background: #16201F;
+            border-width: 1px;
+            border-color: root.toast_type == "error" ? #FCA5A5 : #FFFFFF1F;
+            drop-shadow-offset-y: 10px;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000040;
+
+            toast-row := HorizontalLayout {
+                padding-left: 16px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px;
+                spacing: 10px;
+
+                CheckCircleIcon {
+                    y: 2px;
+                    icon_size: 16px;
+                    icon_color: root.toast_type == "error" ? #FCA5A5 : #B8F230;
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1; min-width: 0px; spacing: 2px;
+                    Text {
+                        text: root.toast_message;
+                        font-size: 13px;
+                        font-weight: 500;
+                        color: #FFFFFF;
+                        wrap: word-wrap;
+                    }
+                    if root.toast_detail != "" : Text {
+                        text: root.toast_detail;
+                        font-family: "JetBrains Mono";
+                        font-size: 11.5px;
+                        color: #FFFFFFA6;
+                        overflow: elide;
+                    }
+                }
+
+                Rectangle {
+                    width: 22px; height: 22px; border-radius: 6px;
+                    background: t-cl.has-hover ? #FFFFFF14 : transparent;
+                    CloseIcon { x: 4px; y: 4px; icon_size: 14px; icon_color: t-cl.has-hover ? #FFFFFF : #FFFFFF80; }
+                    t-cl := TouchArea { mouse-cursor: pointer; clicked => { root.toast_visible = false; } }
+                }
+            }
+        }
     }
 }
-

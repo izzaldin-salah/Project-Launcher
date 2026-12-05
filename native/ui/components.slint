@@ -1,117 +1,214 @@
-import { FolderIcon } from "icons.slint";
 import { Motion } from "motion.slint";
+import {
+    FolderCodeIcon, GlobeIcon, CpuIcon, LayersIcon, RocketIcon, TerminalIcon,
+    DatabaseIcon, BoxIcon, ShieldIcon, FlameIcon, CompassIcon, Code2Icon, SmartphoneIcon
+} from "icons.slint";
 
-export component ProjectMark inherits Rectangle {
-    in property <brush> mark-color: #4f46e5;
-    in property <string> initial: "A";
-    in property <string> tag: "TS";
-    in property <bool> small: false;
-    in property <image> custom_image;
-    in property <bool> has_icon: false;
+export struct ProjectData {
+    id: int,
+    name: string,
+    folder: string,
+    short_path: string,
+    path: string,
+    description: string,
+    project_type: string,
+    stacks_label: string,
+    color: color,
+    initial: string,
+    preset_icon: string,
+    pinned: bool,
+    updated: string,
+    tag: string,
+    custom_icon: image,
+    has_icon: bool,
+    git_label: string,
+    git_branch: string,
+    git_dirty_text: string,
+    git_changed_count: int,
+    git_changed: bool,
+    git_is_repo: bool,
+    running: bool,
+    run_label: string,
+    running_action_id: string,
+    default_action_name: string,
+}
 
-    width: small ? 36px : 44px;
-    height: small ? 36px : 44px;
-    background: mark-color;
-    border-radius: small ? 9px : 11px;
+export struct ActionData {
+    id: string,
+    name: string,
+    command: string,
+    status: string,
+    active: bool,
+    managed: bool,
+    stopping: bool,
+    detected: bool,
+    url: string,
+}
 
-    if !root.has_icon : FolderIcon {
-        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-        width: root.small ? 20px : 24px; height: self.width; color: #ffffff;
+export struct RunningProcessItem {
+    project_path: string,
+    project_name: string,
+    action_id: string,
+    script_name: string,
+    pid_label: string,
+    url: string,
+    command: string,
+}
+
+export struct WatchedFolderData {
+    path: string,
+    is_primary: bool,
+    exists: bool,
+    project_count: int,
+}
+
+export struct ActivityEventData {
+    label: string,
+    detail: string,
+    timestamp: string,
+}
+
+export struct StackNavItem {
+    name: string,
+    count: int,
+}
+
+export struct FilterChipItem {
+    id: string,
+    name: string,
+    dot_color: color,
+    show_dot: bool,
+}
+
+export struct EditorCardItem {
+    index: int,
+    label: string,
+    hint: string,
+    available: bool,
+    is_custom: bool,
+}
+
+export component StackOutlineIcon inherits Rectangle {
+    in property <string> stack;
+    in property <brush> icon_color: #FFFFFFA6;
+    width: 16px;
+    height: 16px;
+    background: transparent;
+
+    if root.stack == "React" || root.stack == "Next.js" : GlobeIcon {
+        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
     }
-    if root.has_icon : Image { width: 100%; height: 100%; source: root.custom_image; image-fit: contain; }
-
-    // Technology Tag Badge (bottom-right)
-    if root.tag != "" : Rectangle {
-        x: root.width - self.width + 5px;
-        y: root.height - self.height + 4px;
-        width: tag-text.preferred-width + 8px;
-        height: 16px;
-        background: #f4f3ef;
-        border-width: 2px;
-        border-color: #ffffff;
-        border-radius: 5px;
-
-        tag-text := Text {
-            text: root.tag;
-            color: #262429;
-            font-size: 11px;
-            font-weight: 700;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+    if root.stack == "Rust" || root.stack == "C++" : CpuIcon {
+        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
+    }
+    if root.stack == "Flutter" : SmartphoneIcon {
+        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
+    }
+    if root.stack != "React" && root.stack != "Next.js" && root.stack != "Rust" && root.stack != "C++" && root.stack != "Flutter" : Code2Icon {
+        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
     }
 }
 
-export component KbdBadge inherits Rectangle {
-    in property <string> text: "Ctrl K";
-    width: t.preferred-width + 12px;
-    height: 20px;
-    background: #f4f3ef;
-    border-width: 1px;
-    border-color: #dbd8d0;
-    border-radius: 5px;
+export component PresetGlyph inherits Rectangle {
+    in property <string> icon_id;
+    in property <brush> glyph_color;
+    in property <length> glyph_size: 18px;
+    width: root.glyph_size;
+    height: root.glyph_size;
+    background: transparent;
 
-    t := Text {
-        text: root.text;
-        color: #5e5a52;
-        font-size: 11px;
+    if root.icon_id == "folder" : FolderCodeIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "globe" : GlobeIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "cpu" : CpuIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "layers" : LayersIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "rocket" : RocketIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "terminal" : TerminalIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "database" : DatabaseIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "box" : BoxIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "shield" : ShieldIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "flame" : FlameIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "compass" : CompassIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "code" : Code2Icon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+}
+
+export component ProjectIconView inherits Rectangle {
+    in property <color> accent: #1A2423;
+    in property <string> initial: "PR";
+    in property <string> preset_icon: "";
+    in property <image> custom_image;
+    in property <bool> has_icon: false;
+    in property <string> size_mode: "md"; // "sm" (32), "md" (40), "lg" (48)
+
+    width: root.size_mode == "sm" ? 32px : (root.size_mode == "lg" ? 48px : 40px);
+    height: root.width;
+    border-radius: root.size_mode == "sm" ? 8px : 12px;
+    border-width: 1px;
+    border-color: #0000000F;
+    background: root.has_icon ? #FFFFFF : root.accent.with-alpha(0.08);
+    clip: true;
+
+    property <bool> is_builtin_preset:
+        root.preset_icon == "folder" || root.preset_icon == "globe" || root.preset_icon == "cpu" ||
+        root.preset_icon == "layers" || root.preset_icon == "rocket" || root.preset_icon == "terminal" ||
+        root.preset_icon == "database" || root.preset_icon == "box" || root.preset_icon == "shield" ||
+        root.preset_icon == "flame" || root.preset_icon == "compass" || root.preset_icon == "code";
+
+    if root.has_icon : Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.custom_image;
+        image-fit: cover;
+    }
+
+    if !root.has_icon && root.is_builtin_preset : PresetGlyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon_id: root.preset_icon;
+        glyph_color: root.accent;
+        glyph_size: root.size_mode == "sm" ? 15px : (root.size_mode == "lg" ? 22px : 18px);
+    }
+
+    if !root.has_icon && !root.is_builtin_preset : Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.preset_icon != "" ? root.preset_icon : root.initial;
+        color: root.accent;
+        font-family: root.preset_icon != "" ? "Plus Jakarta Sans" : "JetBrains Mono";
+        font-size: root.size_mode == "sm" ? 12px : (root.size_mode == "lg" ? 16px : 13.5px);
         font-weight: 600;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
 }
 
-export component ToggleSwitch inherits Rectangle {
-    in property <bool> checked: false;
+export component DarkToggleSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
     callback toggled(bool);
 
-    width: 38px;
-    height: 22px;
-    border-radius: 11px;
-    background: checked ? #4f46e5 : #c5c0b6;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? #1A2423 : #D1D5DB;
+    animate background { duration: 160ms; enabled: Motion.enabled; easing: ease; }
 
-    animate background { duration: 200ms; enabled: Motion.enabled; easing: ease; }
-
-    thumb := Rectangle {
-        x: root.checked ? root.width - self.width - 3px : 3px;
-        y: 3px;
-        width: 16px;
-        height: 16px;
-        border-radius: 8px;
-        background: #ffffff;
-
-        animate x { duration: 200ms; enabled: Motion.enabled; easing: ease; }
+    Rectangle {
+        x: root.checked ? 22px : 2px;
+        y: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #FFFFFF;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-blur: 2px;
+        drop-shadow-color: #0000001A;
+        animate x { duration: 160ms; enabled: Motion.enabled; easing: ease; }
     }
 
     TouchArea {
-        clicked => {
-            root.toggled(!root.checked);
-        }
         mouse-cursor: pointer;
-    }
-}
-
-// Draw the rotating path directly: Slint's software renderer has no general
-// rotation transforms. animation-tick is only observed during a real refresh.
-export component RefreshIndicator inherits Rectangle {
-    in property <bool> running: false;
-    in property <brush> ink: #5e5a52;
-    width: 17px; height: 17px;
-    property <angle> angle: root.running && Motion.enabled ? mod(animation-tick(), 850ms) / 850ms * 360deg : 0deg;
-    property <angle> start: root.angle + 40deg;
-    property <angle> end: root.angle + 340deg;
-    property <float> end-x: 12 + 8 * Math.cos(root.end);
-    property <float> end-y: 12 + 8 * Math.sin(root.end);
-    Path {
-        width: parent.width; height: parent.height;
-        viewbox-width: 24; viewbox-height: 24;
-        stroke: root.ink; stroke-width: 1.8px; fill: transparent;
-        commands: "M" + (12 + 8 * Math.cos(root.start)) + " " + (12 + 8 * Math.sin(root.start))
-            + " A8 8 0 1 1 " + root.end-x + " " + root.end-y
-            + " M" + (root.end-x + 4 * Math.sin(root.end) + 3 * Math.cos(root.end))
-            + " " + (root.end-y - 4 * Math.cos(root.end) + 3 * Math.sin(root.end))
-            + " L" + root.end-x + " " + root.end-y
-            + " L" + (root.end-x + 4 * Math.sin(root.end) - 3 * Math.cos(root.end))
-            + " " + (root.end-y - 4 * Math.cos(root.end) - 3 * Math.sin(root.end));
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
     }
 }

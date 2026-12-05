@@ -1,0 +1,119 @@
+import { ScrollView } from "std-widgets.slint";
+import { RunningProcessItem, ActivityEventData } from "components.slint";
+import { CloseIcon, TerminalIcon } from "icons.slint";
+
+export component ActivityPopover inherits Rectangle {
+    in property <[RunningProcessItem]> running_processes: [];
+    in property <[ActivityEventData]> activity_events: [];
+
+    callback close();
+    callback inspect_server(string);
+    callback stop_server(string, string);
+
+    width: 360px;
+    height: 46px + pop-scroll.height;
+    background: #FFFFFF;
+    border-width: 1px;
+    border-color: #EAEBEB;
+    border-radius: 16px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-blur: 28px;
+    drop-shadow-color: #00000024;
+    clip: true;
+
+    TouchArea {}
+
+    VerticalLayout {
+        // Header
+        Rectangle {
+            height: 46px;
+            background: #FFFFFF;
+            Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F1F2F2; }
+
+            HorizontalLayout {
+                padding-left: 16px; padding-right: 12px; alignment: space-between;
+                Text { text: "Running Servers & Activity"; font-size: 14px; font-weight: 600; color: #1A1D1F; vertical-alignment: center; }
+                Rectangle {
+                    width: 28px; height: 28px; y: (parent.height - self.height) / 2; border-radius: 8px;
+                    background: cl-t.has-hover ? #F3F4F4 : transparent;
+                    CloseIcon { x: 6px; y: 6px; icon_size: 15px; icon_color: #6C737A; }
+                    cl-t := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+                }
+            }
+        }
+
+        pop-scroll := ScrollView {
+            width: 360px;
+            height: min(390px, max(96px, pop-body.preferred-height));
+            horizontal-scrollbar-policy: always-off;
+
+            pop-body := VerticalLayout {
+                width: pop-scroll.visible-width;
+
+                if root.running_processes.length > 0 : Rectangle {
+                    height: act-srv-col.preferred-height;
+                    background: #FAFDF7;
+                    act-srv-col := VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text {
+                            text: "ACTIVE DEV SERVERS (" + root.running_processes.length + ")";
+                            font-size: 11.5px; font-weight: 600; color: #15803D; letter-spacing: 0.6px;
+                        }
+                        for proc in root.running_processes : HorizontalLayout {
+                            height: 28px;
+                            alignment: space-between;
+                            spacing: 8px;
+
+                            Rectangle {
+                                horizontal-stretch: 1; min-width: 0px; background: transparent;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
+                                    Text { text: proc.project_name; font-size: 13px; font-weight: 500; color: pt-h.has-hover ? #2563EB : #1A1D1F; vertical-alignment: center; overflow: elide; }
+                                    Text { text: proc.script_name; font-family: "JetBrains Mono"; font-size: 11.5px; color: #7A8288; vertical-alignment: center; }
+                                }
+                                pt-h := TouchArea { mouse-cursor: pointer; clicked => { root.inspect_server(proc.project_path); } }
+                            }
+
+                            Rectangle {
+                                width: 26px; height: 26px; border-radius: 7px;
+                                background: st-t.has-hover ? #FEF2F2 : transparent;
+                                Rectangle { x: 8px; y: 8px; width: 10px; height: 10px; border-radius: 2px; background: #DC2626; }
+                                st-t := TouchArea { mouse-cursor: pointer; clicked => { root.stop_server(proc.project_path, proc.action_id); } }
+                            }
+                        }
+                    }
+                    Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F2F3F3; }
+                }
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    Text {
+                        text: "RECENT EVENTS";
+                        font-size: 11.5px; font-weight: 600; color: #7A8288; letter-spacing: 0.6px;
+                    }
+
+                    if root.activity_events.length == 0 : Text {
+                        text: "Watching disk folders for project changes.";
+                        font-size: 13px; color: #7A8288; wrap: word-wrap;
+                    }
+
+                    for evt[idx] in root.activity_events : Rectangle {
+                        height: idx < 8 ? 38px : 0px;
+                        clip: true;
+                        background: transparent;
+                        if idx < 8 : VerticalLayout {
+                            width: parent.width;
+                            spacing: 1px;
+                            Text { text: evt.label; font-size: 12.5px; font-weight: 500; color: #1A1D1F; overflow: elide; }
+                            Text { text: evt.detail; font-size: 12px; color: #7A8288; overflow: elide; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

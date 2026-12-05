@@ -1,0 +1,383 @@
+import { ComboBox } from "std-widgets.slint";
+import { WatchedFolderData, ActivityEventData } from "components.slint";
+import { RefreshIcon, FolderSearchIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "icons.slint";
+
+export component WatchFoldersView inherits VerticalLayout {
+    in property <[WatchedFolderData]> watched_folders: [];
+    in property <[ActivityEventData]> activity_events: [];
+    in property <bool> is_refreshing: false;
+    in-out property <string> folder_input: "";
+    in-out property <string> sample_name: "";
+    in-out property <int> sample_stack_index: 2; // "Rust" default
+
+    callback rescan();
+    callback change_primary_root();
+    callback browse_add_folder();
+    callback add_folder_path(string);
+    callback remove_folder(string);
+    callback create_sample_project(string, string);
+
+    property <[string]> stack_choices: ["React", "Next.js", "Rust", "Go", "Python", "C++", "Flutter"];
+
+    spacing: 24px;
+
+    // 1. Watched Directories Card
+    Rectangle {
+        height: wf-c1.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        wf-c1 := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 16px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 2px;
+                    Text {
+                        text: "Watched directories";
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: #1A1D1F;
+                    }
+                    Text {
+                        text: "Changes on disk trigger automatic re-indexing of tech stacks and live Git branch status.";
+                        font-size: 13px;
+                        color: #7A8288;
+                        wrap: word-wrap;
+                    }
+                }
+
+                Rectangle {
+                    width: rs-row.preferred-width;
+                    height: 36px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 12px;
+                    background: rs-touch.has-hover ? #263433 : #1A2423;
+                    rs-row := HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px; spacing: 8px;
+                        RefreshIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #FFFFFF; }
+                        Text { text: root.is_refreshing ? "Scanning…" : "Rescan Now"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                    }
+                    rs-touch := TouchArea { mouse-cursor: pointer; clicked => { root.rescan(); } }
+                }
+            }
+
+            // Directory List
+            VerticalLayout {
+                spacing: 0px;
+                for folder[fidx] in root.watched_folders : Rectangle {
+                    height: max(64px, wf-row.preferred-height);
+                    background: transparent;
+                    if fidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #F1F2F2; }
+
+                    wf-row := HorizontalLayout {
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            spacing: 12px;
+
+                            Rectangle {
+                                width: 36px;
+                                height: 36px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 10px;
+                                background: #F4F5F5;
+                                FolderSearchIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: #1A2423; }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                spacing: 2px;
+                                alignment: center;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text {
+                                        text: folder.path;
+                                        font-family: "JetBrains Mono";
+                                        font-size: 13.5px;
+                                        font-weight: 600;
+                                        color: #1A1D1F;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: folder.is_primary ? "· Primary PROJECTS root" : "· Extra folder";
+                                        font-size: 12px;
+                                        color: #7A8288;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                Text {
+                                    text: (folder.exists ? "Active disk watcher" : "Folder missing on disk") + " · " + folder.project_count + (folder.project_count == 1 ? " project discovered" : " projects discovered");
+                                    font-size: 12.5px;
+                                    color: #7A8288;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            y: (parent.height - self.height) / 2;
+                            height: 30px;
+                            if folder.is_primary : Rectangle {
+                                width: ch-txt.preferred-width + 20px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: ch-t.has-hover ? #F5F6F6 : #FFFFFF;
+                                border-width: 1px;
+                                border-color: #E2E4E5;
+                                ch-txt := Text { text: "Change root…"; font-size: 12px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                ch-t := TouchArea { mouse-cursor: pointer; clicked => { root.change_primary_root(); } }
+                            }
+
+                            if !folder.is_primary : Rectangle {
+                                width: rm-r.preferred-width;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: rm-t.has-hover ? #FEF2F2 : transparent;
+                                rm-r := HorizontalLayout {
+                                    padding-left: 10px; padding-right: 10px; spacing: 6px;
+                                    TrashIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #DC2626; }
+                                    Text { text: "Remove"; font-size: 12.5px; color: #DC2626; vertical-alignment: center; }
+                                }
+                                rm-t := TouchArea { mouse-cursor: pointer; clicked => { root.remove_folder(folder.path); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Divider + Add Extra Folder Form
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            VerticalLayout {
+                spacing: 10px;
+
+                Text {
+                    text: "Add extra folder to watch";
+                    font-size: 13px;
+                    font-weight: 500;
+                    color: #1A1D1F;
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: #FAFAFA;
+                        border-width: 1px;
+                        border-color: fp-in.has-focus ? #1A2423 : #DCDFE0;
+
+                        if root.folder_input == "" : Text {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text: "Enter a folder path on disk, or click Browse…";
+                            font-size: 13px; color: #9CA3AF; vertical-alignment: center;
+                        }
+                        fp-in := TextInput {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text <=> root.folder_input; font-family: "JetBrains Mono"; font-size: 13px;
+                            color: #1A1D1F; vertical-alignment: center; single-line: true;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 84px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: bf-t.has-hover ? #F5F6F6 : #FFFFFF;
+                        border-width: 1px;
+                        border-color: #E2E4E5;
+                        Text { text: "Browse…"; font-size: 13px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        bf-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_add_folder(); } }
+                    }
+
+                    Rectangle {
+                        width: af-r.preferred-width;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: af-t.has-hover ? #D39A0D : #E5A910;
+                        af-r := HorizontalLayout {
+                            padding-left: 16px; padding-right: 16px; spacing: 6px;
+                            FolderPlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
+                            Text { text: "Add Folder"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                        }
+                        af-t := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                if root.folder_input != "" {
+                                    root.add_folder_path(root.folder_input);
+                                    root.folder_input = "";
+                                } else {
+                                    root.browse_add_folder();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Scaffold New Project Card
+    Rectangle {
+        height: wf-c2.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        wf-c2 := VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Scaffold new project in PROJECTS directory";
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: #1A1D1F;
+                }
+                Text {
+                    text: "Creates a real project folder with its stack manifest on disk so the watcher discovers it automatically.";
+                    font-size: 13px;
+                    color: #7A8288;
+                    wrap: word-wrap;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                VerticalLayout {
+                    horizontal-stretch: 2;
+                    min-width: 0px;
+                    spacing: 4px;
+                    Text { text: "Folder name"; font-size: 12.5px; font-weight: 500; color: #4B5563; }
+                    Rectangle {
+                        height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                        border-color: sp-in.has-focus ? #1A2423 : #DCDFE0;
+                        if root.sample_name == "" : Text {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text: "e.g. vector-indexer"; font-size: 13px; color: #9CA3AF; vertical-alignment: center;
+                        }
+                        sp-in := TextInput {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text <=> root.sample_name; font-family: "JetBrains Mono"; font-size: 13px;
+                            color: #1A1D1F; vertical-alignment: center; single-line: true;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 140px;
+                    spacing: 4px;
+                    Text { text: "Tech stack"; font-size: 12.5px; font-weight: 500; color: #4B5563; }
+                    ComboBox {
+                        height: 40px;
+                        model: root.stack_choices;
+                        current-index <=> root.sample_stack_index;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                Rectangle {
+                    width: cr-p.preferred-width;
+                    height: 36px;
+                    border-radius: 12px;
+                    background: crp-t.has-hover ? #263433 : #1A2423;
+                    cr-p := HorizontalLayout {
+                        padding-left: 16px; padding-right: 16px; spacing: 6px;
+                        PlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
+                        Text { text: "Create & Auto-Discover"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                    }
+                    crp-t := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.create_sample_project(root.sample_name, root.stack_choices[root.sample_stack_index]);
+                            root.sample_name = "";
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Recent Watcher & Launch Activity Card
+    Rectangle {
+        height: wf-c3.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+
+        wf-c3 := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+
+            Text {
+                text: "Recent watcher & launch activity";
+                font-size: 16px;
+                font-weight: 600;
+                color: #1A1D1F;
+            }
+
+            if root.activity_events.length == 0 : Text {
+                text: "No filesystem events recorded yet. Add a folder or create a project to see live discovery updates.";
+                font-size: 13.5px;
+                color: #7A8288;
+                wrap: word-wrap;
+            }
+
+            if root.activity_events.length > 0 : VerticalLayout {
+                spacing: 0px;
+                for evt[eidx] in root.activity_events : Rectangle {
+                    height: eidx < 12 ? 38px : 0px;
+                    clip: true;
+                    background: transparent;
+                    if eidx < 12 : Rectangle {
+                        width: parent.width;
+                        height: 38px;
+                        background: transparent;
+                        if eidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #F2F3F3; }
+
+                        HorizontalLayout {
+                            padding-top: 8px; padding-bottom: 8px; spacing: 12px; alignment: space-between;
+                            HorizontalLayout {
+                                horizontal-stretch: 1; min-width: 0px; spacing: 8px;
+                                Text { text: evt.label; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                                Text { horizontal-stretch: 1; min-width: 0px; text: evt.detail; font-size: 13px; color: #7A8288; overflow: elide; }
+                            }
+                            Text {
+                                text: evt.timestamp; font-family: "JetBrains Mono"; font-size: 12px;
+                                color: #9CA3AF; vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

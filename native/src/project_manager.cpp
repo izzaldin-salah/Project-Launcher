@@ -1,21 +1,106 @@
 #include "project_manager.hpp"
 #include "win32_utils.hpp"
+#include <nlohmann/json.hpp>
+#include <windows.h>
 #include <fstream>
 #include <algorithm>
 #include <cctype>
+#include <cwctype>
 
 namespace {
-    const std::vector<std::string> PALETTE = {
-        "#7c6cf2", "#1ba78a", "#e68b42", "#3f9f79",
-        "#3f8bd8", "#d5678b", "#9b65ce", "#e05638",
-        "#2a9d8f", "#d97706", "#2563eb", "#7c3aed"
+std::string stack_color_for(const std::string& stack, size_t hash_val) {
+    if (stack == "React") return "#2563EB";
+    if (stack == "Next.js") return "#1A1D1F";
+    if (stack == "Rust") return "#D97706";
+    if (stack == "Go") return "#0891B2";
+    if (stack == "Python") return "#16A34A";
+    if (stack == "C++") return "#7C3AED";
+    if (stack == "Flutter") return "#0284C7";
+    if (stack == "TypeScript") return "#3B82F6";
+    if (stack == "Node.js") return "#15803D";
+    if (stack == "Vue") return "#3F9F79";
+    if (stack == "Astro") return "#D5678B";
+    if (stack == "Angular") return "#DC2626";
+    static const std::vector<std::string> palette = {
+        "#1A2423", "#2563EB", "#D97706", "#0891B2", "#16A34A", "#7C3AED", "#0F766E"
     };
+    return palette[hash_val % palette.size()];
+}
 
-    size_t hash_str(const std::string& str) {
-        size_t h = 5381;
-        for (char c : str) h = ((h << 5) + h) + static_cast<unsigned char>(c);
-        return h;
+size_t hash_str(const std::string& str) {
+    size_t h = 5381;
+    for (char c : str) h = ((h << 5) + h) + static_cast<unsigned char>(c);
+    return h;
+}
+
+std::string two_char_monogram(const std::string& utf8_name) {
+    const std::wstring wide = Win32Utils::to_wstring(utf8_name);
+    std::wstring out;
+    for (wchar_t ch : wide) {
+        if (out.size() >= 2) break;
+        if (iswalnum(ch)) out += static_cast<wchar_t>(towupper(ch));
     }
+    if (out.empty()) return Win32Utils::first_character(utf8_name);
+    return Win32Utils::to_utf8(out);
+}
+
+std::string make_short_path(const std::filesystem::path& p, size_t max_len = 34) {
+    const auto utf8 = Win32Utils::to_utf8(p.wstring());
+    if (utf8.size() <= max_len) return utf8;
+    const auto folder = p.filename().wstring();
+    const auto parent = p.parent_path().filename().wstring();
+    if (parent.empty() || folder.empty()) return utf8;
+    return "\xE2\x80\xA6/" + Win32Utils::to_utf8(parent) + "/" + Win32Utils::to_utf8(folder);
+}
+
+std::string read_text_head(const std::filesystem::path& file_path, size_t limit = 64 * 1024) {
+    std::ifstream in(file_path, std::ios::binary);
+    if (!in) return {};
+    std::string content(limit, '\0');
+    in.read(content.data(), static_cast<std::streamsize>(content.size()));
+    content.resize(static_cast<size_t>(in.gcount()));
+    return content;
+}
+
+std::string extract_manifest_description(const std::filesystem::path& dir_path, const nlohmann::json* pkg) {
+    std::error_code ec;
+    if (pkg && pkg->contains("description") && (*pkg)["description"].is_string()) {
+        const auto desc = (*pkg)["description"].get<std::string>();
+        if (!desc.empty()) return desc;
+    }
+    const auto launchdeck = dir_path / ".launchdeck.json";
+    if (std::filesystem::is_regular_file(launchdeck, ec)) {
+        try {
+            const auto j = nlohmann::json::parse(read_text_head(launchdeck));
+            if (j.is_object() && j.contains("description") && j["description"].is_string()) {
+                const auto desc = j["description"].get<std::string>();
+                if (!desc.empty()) return desc;
+            }
+        } catch (...) {}
+    }
+    for (const char* name : {"Cargo.toml", "pyproject.toml", "pubspec.yaml"}) {
+        const auto manifest = dir_path / name;
+        if (!std::filesystem::is_regular_file(manifest, ec)) continue;
+        const auto raw = read_text_head(manifest, 16 * 1024);
+        size_t pos = 0;
+        while (pos < raw.size()) {
+            const size_t eol = raw.find('\n', pos);
+            std::string line = raw.substr(pos, eol == std::string::npos ? eol : eol - pos);
+            pos = eol == std::string::npos ? raw.size() : eol + 1;
+            const auto first = line.find_first_not_of(" \t\r");
+            if (first == std::string::npos) continue;
+            line.erase(0, first);
+            if (line.rfind("description", 0) != 0) continue;
+            const auto sep = line.find_first_of(":=", 11);
+            if (sep == std::string::npos) continue;
+            std::string val = line.substr(sep + 1);
+            const auto s = val.find_first_not_of(" \t\"'");
+            const auto e = val.find_last_not_of(" \t\r\n\"'");
+            if (s != std::string::npos && e >= s) return val.substr(s, e - s + 1);
+        }
+    }
+    return "Local project workspace";
+}
 }
 
 ProjectManager::ProjectManager(LauncherConfig& cfg, bool scan_immediately) : config(cfg) {
@@ -43,6 +128,7 @@ void ProjectManager::scan_projects() {
             return Win32Utils::same_path(existing.wpath, item.wpath);
         })) return;
         item.path = Win32Utils::to_utf8(item.wpath);
+        item.short_path = make_short_path(item.wpath);
 
         // Nickname check
         std::wstring nick = config.get_nickname(item.wpath);
@@ -85,66 +171,95 @@ void ProjectManager::replace_projects(std::vector<ProjectItem> items) {
     for (auto& item : projects) {
         const auto nick = config.get_nickname(item.wpath);
         item.name = nick.empty() ? item.folder : Win32Utils::to_utf8(nick);
-        item.initial = Win32Utils::first_character(item.name);
+        item.initial = two_char_monogram(item.name);
         item.pinned = config.is_working_now(item.wpath);
     }
 }
 
 void ProjectManager::analyze_project(ProjectItem& item, const std::filesystem::path& dir_path) {
     std::error_code ec;
-
-    // Initial
-    item.initial = Win32Utils::first_character(item.name);
-
-    // Color
-    size_t idx = hash_str(item.folder) % PALETTE.size();
-    item.color = PALETTE[idx];
-
-    // Default tag and type
+    item.initial = two_char_monogram(item.name);
+    item.stacks.clear();
     item.type = "Folder";
     item.tag = "DIR";
 
-    // Check project markers
+    nlohmann::json parsed_pkg;
+    const nlohmann::json* pkg_ptr = nullptr;
+    auto add_stack = [&](const std::string& s) {
+        if (std::find(item.stacks.begin(), item.stacks.end(), s) == item.stacks.end()) item.stacks.push_back(s);
+    };
+
     if (std::filesystem::exists(dir_path / "package.json", ec)) {
+        std::string content = read_text_head(dir_path / "package.json", 128 * 1024);
+        try {
+            parsed_pkg = nlohmann::json::parse(content);
+            if (parsed_pkg.is_object()) pkg_ptr = &parsed_pkg;
+        } catch (...) {}
+
+        auto has_dep = [&](const std::string& name) {
+            if (pkg_ptr) {
+                for (const char* sec : {"dependencies", "devDependencies"}) {
+                    if (pkg_ptr->contains(sec) && (*pkg_ptr)[sec].is_object() && (*pkg_ptr)[sec].contains(name)) return true;
+                }
+            }
+            return content.find("\"" + name + "\"") != std::string::npos;
+        };
+
+        const bool has_next = has_dep("next") || std::filesystem::exists(dir_path / "next.config.js", ec)
+            || std::filesystem::exists(dir_path / "next.config.mjs", ec) || std::filesystem::exists(dir_path / "next.config.ts", ec);
+        const bool has_react = has_dep("react") || has_dep("react-dom");
+        const bool has_ts = std::filesystem::exists(dir_path / "tsconfig.json", ec) || has_dep("typescript");
+
+        if (has_next) add_stack("Next.js");
+        if (has_dep("react-native")) add_stack("React Native");
+        if (has_react) add_stack("React");
+        if (has_dep("vue")) add_stack("Vue");
+        if (has_dep("astro")) add_stack("Astro");
+        if (content.find("\"@angular") != std::string::npos) add_stack("Angular");
+        if (has_ts) add_stack("TypeScript");
+        if (!has_next && !has_react) add_stack("Node.js");
+
         item.type = "Node.js";
-        item.tag = "JS";
-
-        if (std::filesystem::exists(dir_path / "tsconfig.json", ec)) {
-            item.tag = "TS";
-        }
-
-        // Scan package.json for known frameworks
-        std::ifstream f(dir_path / "package.json");
-        if (f.is_open()) {
-            std::string content(128 * 1024, '\0');
-            f.read(content.data(), static_cast<std::streamsize>(content.size()));
-            content.resize(static_cast<size_t>(f.gcount()));
-            if (content.find("\"next\"") != std::string::npos) item.type = "Next.js";
-            else if (content.find("\"react-native\"") != std::string::npos) item.type = "React Native";
-            else if (content.find("\"react\"") != std::string::npos) item.type = "React";
-            else if (content.find("\"vue\"") != std::string::npos) { item.type = "Vue"; item.tag = "V"; }
-            else if (content.find("\"astro\"") != std::string::npos) { item.type = "Astro"; item.tag = "MD"; }
-            else if (content.find("\"@angular") != std::string::npos) { item.type = "Angular"; item.tag = "NG"; }
-            else if (content.find("\"vite\"") != std::string::npos) item.type = "Vite";
-            else if (content.find("\"electron\"") != std::string::npos) item.type = "Electron";
-        }
-    } else if (std::filesystem::exists(dir_path / "CMakeLists.txt", ec)) {
-        item.type = "C++";
-        item.tag = "C++";
-    } else if (std::filesystem::exists(dir_path / "Cargo.toml", ec)) {
-        item.type = "Rust";
-        item.tag = "RS";
-    } else if (std::filesystem::exists(dir_path / "go.mod", ec)) {
-        item.type = "Go";
-        item.tag = "GO";
-    } else if (std::filesystem::exists(dir_path / "requirements.txt", ec) ||
-               std::filesystem::exists(dir_path / "pyproject.toml", ec)) {
-        item.type = "Python";
-        item.tag = "PY";
-    } else if (std::filesystem::exists(dir_path / "pubspec.yaml", ec)) {
-        item.type = "Flutter";
-        item.tag = "Dart";
+        item.tag = has_ts ? "TS" : "JS";
+        if (has_next) item.type = "Next.js";
+        else if (has_dep("react-native")) item.type = "React Native";
+        else if (has_react) item.type = "React";
+        else if (has_dep("vue")) { item.type = "Vue"; item.tag = "V"; }
+        else if (has_dep("astro")) { item.type = "Astro"; item.tag = "MD"; }
+        else if (content.find("\"@angular") != std::string::npos) { item.type = "Angular"; item.tag = "NG"; }
+        else if (has_dep("vite")) item.type = "Vite";
+        else if (has_dep("electron")) item.type = "Electron";
     }
+    if (std::filesystem::exists(dir_path / "Cargo.toml", ec)) {
+        add_stack("Rust");
+        if (item.type == "Folder") { item.type = "Rust"; item.tag = "RS"; }
+    }
+    if (std::filesystem::exists(dir_path / "go.mod", ec)) {
+        add_stack("Go");
+        if (item.type == "Folder") { item.type = "Go"; item.tag = "GO"; }
+    }
+    if (std::filesystem::exists(dir_path / "requirements.txt", ec) ||
+        std::filesystem::exists(dir_path / "pyproject.toml", ec)) {
+        add_stack("Python");
+        if (item.type == "Folder") { item.type = "Python"; item.tag = "PY"; }
+    }
+    if (std::filesystem::exists(dir_path / "CMakeLists.txt", ec)) {
+        add_stack("C++");
+        if (item.type == "Folder") { item.type = "C++"; item.tag = "C++"; }
+    }
+    if (std::filesystem::exists(dir_path / "pubspec.yaml", ec)) {
+        add_stack("Flutter");
+        if (item.type == "Folder") { item.type = "Flutter"; item.tag = "Dart"; }
+    }
+
+    if (item.stacks.empty()) {
+        item.stacks_label = item.type;
+    } else {
+        item.stacks_label = item.stacks[0];
+        if (item.stacks.size() > 1) item.stacks_label += " / " + item.stacks[1];
+    }
+    item.color = stack_color_for(item.type, hash_str(item.folder));
+    item.description = extract_manifest_description(dir_path, pkg_ptr);
 }
 
 std::string ProjectManager::determine_relative_time(std::filesystem::file_time_type ftime) {
@@ -177,34 +292,35 @@ std::string ProjectManager::determine_relative_time(std::filesystem::file_time_t
     }
 }
 
-std::vector<ProjectItem> ProjectManager::filter(const std::string& query, const std::string& section) const {
+std::vector<ProjectItem> ProjectManager::filter(const std::string& query, const std::string& section, const std::string& stack_filter) const {
     std::string q = query;
     const auto first = q.find_first_not_of(" \t\r\n"), last = q.find_last_not_of(" \t\r\n");
     q = first == std::string::npos ? "" : q.substr(first, last - first + 1);
     std::vector<ProjectItem> result;
 
     for (const auto& item : projects) {
-        // Section check
-        if (section == "pinned" && !item.pinned) continue;
+        if ((section == "pinned" || section == "working") && !item.pinned) continue;
         if (section == "recent") {
-            // Check if in config.recent_projects
             bool is_recent = false;
             for (const auto& rp : config.recent_projects) {
-                if (Win32Utils::same_path(rp, item.wpath)) {
-                    is_recent = true;
-                    break;
-                }
+                if (Win32Utils::same_path(rp, item.wpath)) { is_recent = true; break; }
             }
             if (!is_recent) continue;
         }
+        if (!stack_filter.empty() && stack_filter != "All" && stack_filter != "Dirty") {
+            const bool matches_stack = item.type == stack_filter
+                || std::find(item.stacks.begin(), item.stacks.end(), stack_filter) != item.stacks.end();
+            if (!matches_stack) continue;
+        }
 
-        // Search query check
         if (!q.empty()) {
-            if (!Win32Utils::contains_ignore_case(item.name, q)
-                && !Win32Utils::contains_ignore_case(item.folder, q)
-                && !Win32Utils::contains_ignore_case(item.type, q)) {
-                continue;
-            }
+            const bool match = Win32Utils::contains_ignore_case(item.name, q)
+                || Win32Utils::contains_ignore_case(item.folder, q)
+                || Win32Utils::contains_ignore_case(item.type, q)
+                || Win32Utils::contains_ignore_case(item.stacks_label, q)
+                || Win32Utils::contains_ignore_case(item.description, q)
+                || Win32Utils::contains_ignore_case(item.path, q);
+            if (!match) continue;
         }
 
         result.push_back(item);
@@ -218,7 +334,11 @@ std::vector<ProjectItem> ProjectManager::filter(const std::string& query, const 
         };
         std::stable_sort(result.begin(), result.end(), [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
     } else {
-        std::sort(result.begin(), result.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
+        std::sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
+            if (a.pinned != b.pinned) return a.pinned > b.pinned;
+            const auto wa = Win32Utils::to_wstring(a.name), wb = Win32Utils::to_wstring(b.name);
+            return CompareStringOrdinal(wa.c_str(), -1, wb.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+        });
     }
     return result;
 }
@@ -248,7 +368,7 @@ bool ProjectManager::set_nickname(const std::string& path_utf8, const std::strin
         if (_wcsicmp(item.wpath.c_str(), wpath.c_str()) == 0) {
             item.name = nickname_utf8.empty() ? item.folder : nickname_utf8;
             if (!item.name.empty()) {
-                item.initial = Win32Utils::first_character(item.name);
+                item.initial = two_char_monogram(item.name);
             }
             break;
         }

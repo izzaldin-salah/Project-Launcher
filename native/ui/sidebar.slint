@@ -1,0 +1,521 @@
+import { Motion } from "motion.slint";
+import { ScrollView } from "std-widgets.slint";
+import { StackNavItem, StackOutlineIcon } from "components.slint";
+import {
+    BellIcon, SearchIcon, CloseIcon, AppGridIcon, PinIcon, TerminalIcon,
+    FolderSearchIcon, SlidersIcon, ChevronDownIcon, ChevronRightIcon, MinimizeIcon
+} from "icons.slint";
+
+component PrimaryNavRow inherits Rectangle {
+    in property <string> label;
+    in property <int> count: 0;
+    in property <bool> active: false;
+    in property <bool> lime_badge: false;
+    callback clicked();
+
+    height: 40px;
+    border-radius: 12px;
+    background: root.active ? #FFFFFF2E : (touch.has-hover ? #FFFFFF12 : transparent);
+    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 12px;
+
+            Rectangle {
+                width: 17px;
+                height: 17px;
+                y: (parent.height - self.height) / 2;
+                @children
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.label;
+                color: root.active || touch.has-hover ? #FFFFFF : #FFFFFFC7;
+                font-size: 14px;
+                font-weight: root.active ? 500 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        if root.count > 0 : Rectangle {
+            width: max(22px, badge-txt.preferred-width + 12px);
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            background: root.lime_badge ? #B8F230 : #FFFFFF1A;
+
+            badge-txt := Text {
+                text: root.count;
+                color: root.lime_badge ? #111919 : #FFFFFFBF;
+                font-size: 11.5px;
+                font-weight: root.lime_badge ? 600 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <string> active_section: "all";
+    in property <string> active_stack: "All";
+    in-out property <string> search_query: "";
+    in property <int> all_count: 0;
+    in property <int> pinned_count: 0;
+    in property <int> running_count: 0;
+    in property <int> watched_folder_count: 1;
+    in property <int> recent_event_count: 0;
+    in property <bool> tray_enabled: true;
+    in property <[StackNavItem]> stack_counts: [];
+
+    in-out property <bool> stacks_open: true;
+
+    callback select_section(string);
+    callback select_stack(string);
+    callback search_changed(string);
+    callback toggle_activity_popover();
+    callback minimize_to_tray();
+
+    public function focus_search() {
+        sidebar-search.focus();
+    }
+
+    property <int> bell_count: root.running_count > 0 ? root.running_count : root.recent_event_count;
+
+    width: 268px;
+    background: @linear-gradient(180deg, #1A2423 0%, #151F1E 50%, #111919 100%);
+
+    VerticalLayout {
+        // Brand Header + Notification Bell
+        HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 16px;
+            padding-top: 22px;
+            padding-bottom: 16px;
+            alignment: space-between;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 32px;
+                background: transparent;
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Launchdeck";
+                    font-family: "Playfair Display";
+                    font-size: 25px;
+                    font-weight: 500;
+                    letter-spacing: -0.25px;
+                    color: brand-touch.has-hover ? #FFFFFF : #F4F5F4;
+                    vertical-alignment: center;
+                }
+
+                brand-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.select_section("all"); }
+                }
+            }
+
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                background: bell-touch.has-hover ? #FFFFFF14 : transparent;
+
+                BellIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon_size: 19px;
+                    stroke_w: 1.7px;
+                    icon_color: bell-touch.has-hover ? #FFFFFF : #FFFFFFCC;
+                }
+
+                if root.bell_count > 0 : Rectangle {
+                    x: parent.width - self.width + 2px;
+                    y: -2px;
+                    width: max(20px, bell-cnt.preferred-width + 8px);
+                    height: 20px;
+                    border-radius: 10px;
+                    background: #B8F230;
+                    drop-shadow-offset-y: 1px;
+                    drop-shadow-blur: 3px;
+                    drop-shadow-color: #00000033;
+
+                    bell-cnt := Text {
+                        text: root.bell_count > 99 ? "99+" : root.bell_count;
+                        color: #111919;
+                        font-size: 11px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                bell-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle_activity_popover(); }
+                }
+            }
+        }
+
+        // Dark Search Bar
+        Rectangle {
+            height: 58px;
+            background: transparent;
+
+            search-pill := Rectangle {
+                x: 16px;
+                y: 0px;
+                width: parent.width - 32px;
+                height: 42px;
+                border-radius: 12px;
+                background: sidebar-search.has-focus ? #FFFFFF17 : #FFFFFF0F;
+                border-width: 1px;
+                border-color: sidebar-search.has-focus ? #FFFFFF4D : (search-hover.has-hover ? #FFFFFF29 : #FFFFFF1A);
+                animate background, border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                search-hover := TouchArea {
+                    clicked => { sidebar-search.focus(); }
+                }
+
+                SearchIcon {
+                    x: 12px;
+                    y: (parent.height - self.height) / 2;
+                    icon_size: 15px;
+                    stroke_w: 1.8px;
+                    icon_color: #FFFFFF8C;
+                }
+
+                if root.search_query == "" : Text {
+                    x: 37px;
+                    y: 0px;
+                    width: parent.width - 88px;
+                    height: parent.height;
+                    text: "Search";
+                    color: #FFFFFF8C;
+                    font-size: 13.5px;
+                    vertical-alignment: center;
+                }
+
+                sidebar-search := TextInput {
+                    x: 37px;
+                    y: 0px;
+                    width: parent.width - (root.search_query != "" ? 68px : 88px);
+                    height: parent.height;
+                    text <=> root.search_query;
+                    color: #FFFFFF;
+                    font-size: 13.5px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.search_changed(self.text); }
+                }
+
+                if root.search_query != "" : Rectangle {
+                    x: parent.width - 30px;
+                    y: (parent.height - self.height) / 2;
+                    width: 22px;
+                    height: 22px;
+                    border-radius: 6px;
+                    background: clr-touch.has-hover ? #FFFFFF1A : transparent;
+
+                    CloseIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 14px;
+                        icon_color: clr-touch.has-hover ? #FFFFFF : #FFFFFF99;
+                    }
+
+                    clr-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.search_query = "";
+                            root.search_changed("");
+                            sidebar-search.focus();
+                        }
+                    }
+                }
+
+                if root.search_query == "" : Rectangle {
+                    x: parent.width - self.width - 10px;
+                    y: (parent.height - self.height) / 2;
+                    width: kbd-txt.preferred-width + 12px;
+                    height: 22px;
+                    border-radius: 6px;
+                    background: #FFFFFF1A;
+
+                    kbd-txt := Text {
+                        text: "Ctrl K";
+                        color: #FFFFFFBF;
+                        font-size: 11px;
+                        font-weight: 500;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Scrollable Nav + Stacks
+        ScrollView {
+            vertical-stretch: 1;
+            min-height: 0px;
+            horizontal-scrollbar-policy: always-off;
+
+            VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 4px;
+
+                PrimaryNavRow {
+                    label: "All Projects";
+                    count: root.all_count;
+                    active: root.active_section == "all" && root.active_stack == "All";
+                    clicked => { root.select_section("all"); }
+                    AppGridIcon {
+                        icon_size: 17px;
+                        stroke_w: 1.75px;
+                        icon_color: (root.active_section == "all" && root.active_stack == "All") ? #FFFFFF : #FFFFFFB3;
+                    }
+                }
+
+                PrimaryNavRow {
+                    label: "Working Now";
+                    count: root.pinned_count;
+                    active: root.active_section == "working";
+                    clicked => { root.select_section("working"); }
+                    PinIcon {
+                        icon_size: 17px;
+                        stroke_w: 1.75px;
+                        icon_color: root.active_section == "working" ? #FFFFFF : #FFFFFFB3;
+                    }
+                }
+
+                PrimaryNavRow {
+                    label: "Dev Servers";
+                    count: root.running_count;
+                    lime_badge: root.running_count > 0;
+                    active: root.active_section == "servers";
+                    clicked => { root.select_section("servers"); }
+                    TerminalIcon {
+                        icon_size: 17px;
+                        stroke_w: 1.75px;
+                        icon_color: root.active_section == "servers" ? #FFFFFF : #FFFFFFB3;
+                    }
+                }
+
+                PrimaryNavRow {
+                    label: "Watch Folders";
+                    count: root.watched_folder_count;
+                    active: root.active_section == "folders";
+                    clicked => { root.select_section("folders"); }
+                    FolderSearchIcon {
+                        icon_size: 17px;
+                        stroke_w: 1.75px;
+                        icon_color: root.active_section == "folders" ? #FFFFFF : #FFFFFFB3;
+                    }
+                }
+
+                PrimaryNavRow {
+                    label: "Settings";
+                    count: 0;
+                    active: root.active_section == "settings";
+                    clicked => { root.select_section("settings"); }
+                    SlidersIcon {
+                        icon_size: 17px;
+                        stroke_w: 1.75px;
+                        icon_color: root.active_section == "settings" ? #FFFFFF : #FFFFFFB3;
+                    }
+                }
+
+                // Divider
+                Rectangle {
+                    height: 37px;
+                    background: transparent;
+                    Rectangle {
+                        x: 0px;
+                        y: 18px;
+                        width: parent.width;
+                        height: 1px;
+                        background: #FFFFFF14;
+                    }
+                }
+
+                // Collapsible STACKS Section
+                Rectangle {
+                    height: 28px;
+                    background: transparent;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        alignment: space-between;
+
+                        Text {
+                            text: "STACKS";
+                            color: stack-hdr-touch.has-hover ? #FFFFFFD9 : #FFFFFF99;
+                            font-size: 11px;
+                            font-weight: 600;
+                            letter-spacing: 0.99px;
+                            vertical-alignment: center;
+                        }
+
+                        if root.stacks_open : ChevronDownIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 14px;
+                            icon_color: #FFFFFF99;
+                        }
+                        if !root.stacks_open : ChevronRightIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 14px;
+                            icon_color: #FFFFFF99;
+                        }
+                    }
+
+                    stack-hdr-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.stacks_open = !root.stacks_open; }
+                    }
+                }
+
+                if root.stacks_open : VerticalLayout {
+                    spacing: 2px;
+                    padding-top: 4px;
+                    padding-bottom: 16px;
+
+                    for item in root.stack_counts : Rectangle {
+                        height: 36px;
+                        border-radius: 12px;
+                        property <bool> is_sel: root.active_section == "all" && root.active_stack == item.name;
+                        background: is_sel ? #FFFFFF29 : (st-touch.has-hover ? #FFFFFF12 : transparent);
+                        animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 10px;
+
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                spacing: 12px;
+
+                                StackOutlineIcon {
+                                    y: (parent.height - self.height) / 2;
+                                    stack: item.name;
+                                    icon_color: is_sel ? #FFFFFF : #FFFFFFA6;
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    text: item.name;
+                                    color: is_sel || st-touch.has-hover ? #FFFFFF : #FFFFFFBF;
+                                    font-size: 13.5px;
+                                    font-weight: is_sel ? 500 : 400;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            Rectangle {
+                                width: max(22px, sc-txt.preferred-width + 12px);
+                                height: 22px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 11px;
+                                background: #FFFFFF17;
+
+                                sc-txt := Text {
+                                    text: item.count;
+                                    color: #FFFFFFB3;
+                                    font-size: 11.5px;
+                                    font-weight: 500;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        st-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select_stack(item.name); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Native Tray Control
+        if root.tray_enabled : Rectangle {
+            height: 57px;
+            background: transparent;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: 1px;
+                background: #FFFFFF14;
+            }
+
+            Rectangle {
+                x: 16px;
+                y: 11px;
+                width: parent.width - 32px;
+                height: 36px;
+                border-radius: 8px;
+                background: tray-touch.has-hover ? #FFFFFF12 : transparent;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        MinimizeIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 14px;
+                            stroke_w: 1.75px;
+                            icon_color: tray-touch.has-hover ? #FFFFFF : #FFFFFFAD;
+                        }
+                        Text {
+                            text: "Minimize to Tray";
+                            color: tray-touch.has-hover ? #FFFFFF : #FFFFFFAD;
+                            font-size: 12.5px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text {
+                        text: "Ctrl+Shift+P";
+                        color: #FFFFFF80;
+                        font-family: "JetBrains Mono";
+                        font-size: 10.5px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                tray-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.minimize_to_tray(); }
+                }
+            }
+        }
+    }
+}

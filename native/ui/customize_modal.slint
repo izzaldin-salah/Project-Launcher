@@ -1,0 +1,277 @@
+import { ProjectIconView, PresetGlyph } from "components.slint";
+import { CloseIcon } from "icons.slint";
+
+export component CustomizeModal inherits Rectangle {
+    in property <string> project_path: "";
+    in property <string> folder_name: "";
+    in-out property <string> nickname_val: "";
+    in-out property <string> selected_icon: "folder";
+    in-out property <string> custom_symbol: "";
+    in-out property <color> selected_color: #1A2423;
+    in-out property <string> selected_color_hex: "#1A2423";
+    in property <image> custom_image;
+    in property <bool> has_image: false;
+
+    callback close();
+    callback save(string, string, string, string);
+    callback reset();
+    callback choose_image_file();
+    callback reset_image_file();
+
+    public function focus_input() {
+        nick-input.focus();
+        nick-input.select-all();
+    }
+
+    property <[string]> preset_ids: [
+        "folder", "globe", "cpu", "layers", "rocket", "terminal",
+        "database", "box", "shield", "flame", "compass", "code"
+    ];
+    property <[color]> swatch_colors: [
+        #1A2423, #2563EB, #D97706, #0891B2, #16A34A, #7C3AED, #DC2626, #0F766E
+    ];
+    property <[string]> swatch_hexes: [
+        "#1A2423", "#2563EB", "#D97706", "#0891B2", "#16A34A", "#7C3AED", "#DC2626", "#0F766E"
+    ];
+
+    property <string> effective_icon: root.custom_symbol != "" ? root.custom_symbol : root.selected_icon;
+    property <string> preview_name: root.nickname_val != "" ? root.nickname_val : root.folder_name;
+
+    background: transparent;
+
+    TouchArea {
+        clicked => { root.close(); }
+    }
+
+    card := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(460px, parent.width - 32px);
+        height: modal-col.preferred-height;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: #EAEBEB;
+        border-radius: 16px;
+        drop-shadow-offset-y: 20px;
+        drop-shadow-blur: 50px;
+        drop-shadow-color: #00000033;
+        clip: true;
+
+        TouchArea {}
+
+        modal-col := VerticalLayout {
+            // Header
+            Rectangle {
+                height: 60px;
+                background: #FFFFFF;
+                Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F1F2F2; }
+
+                HorizontalLayout {
+                    padding-left: 24px; padding-right: 18px; alignment: space-between;
+                    Text {
+                        text: "Customize Project";
+                        font-family: "Playfair Display";
+                        font-size: 20px;
+                        font-weight: 500;
+                        color: #1A1D1F;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 30px; height: 30px; y: (parent.height - self.height) / 2; border-radius: 8px;
+                        background: mc-t.has-hover ? #F3F4F4 : transparent;
+                        CloseIcon { x: 6px; y: 6px; icon_size: 18px; icon_color: mc-t.has-hover ? #1A1D1F : #6C737A; }
+                        mc-t := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                padding: 24px;
+                spacing: 18px;
+
+                // Live Preview Header
+                Rectangle {
+                    height: 76px;
+                    border-radius: 12px;
+                    background: #F8F9F9;
+                    border-width: 1px;
+                    border-color: #EAEBEB;
+
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 14px;
+                        ProjectIconView {
+                            accent: root.selected_color;
+                            initial: root.preview_name;
+                            preset_icon: root.effective_icon;
+                            custom_image: root.custom_image;
+                            has_icon: root.has_image;
+                            size_mode: "lg";
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 2px;
+                            Text { text: root.preview_name; font-size: 15px; font-weight: 600; color: #1A1D1F; overflow: elide; }
+                            Text { text: "Disk folder unchanged: " + root.folder_name; font-family: "JetBrains Mono"; font-size: 12px; color: #7A8288; overflow: elide; }
+                        }
+                    }
+                }
+
+                // Nickname Input
+                VerticalLayout {
+                    spacing: 6px;
+                    Text { text: "Custom nickname"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                    Rectangle {
+                        height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                        border-color: nick-input.has-focus ? #1A2423 : #DCDFE0;
+                        if root.nickname_val == "" : Text {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text: root.folder_name; font-size: 13.5px; color: #9CA3AF; vertical-alignment: center;
+                        }
+                        nick-input := TextInput {
+                            x: 14px; width: parent.width - 28px; height: parent.height;
+                            text <=> root.nickname_val; font-size: 13.5px; color: #1A1D1F;
+                            vertical-alignment: center; single-line: true;
+                            accepted => {
+                                root.save(root.project_path, root.nickname_val, root.effective_icon, root.selected_color_hex);
+                            }
+                        }
+                    }
+                    Text { text: "Stored in settings.json without renaming the actual directory on disk."; font-size: 12px; color: #8A9298; }
+                }
+
+                // Icon Picker Grid (6x2) + Custom Image option
+                VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: "Project icon"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle {
+                                width: ci-txt.preferred-width + 14px; height: 24px; border-radius: 6px;
+                                background: ci-t.has-hover ? #EAEBEB : #F4F5F5;
+                                ci-txt := Text { text: "Image file…"; font-size: 11.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                ci-t := TouchArea { mouse-cursor: pointer; clicked => { root.choose_image_file(); } }
+                            }
+                            if root.has_image : Rectangle {
+                                width: ri-txt.preferred-width + 12px; height: 24px; border-radius: 6px;
+                                background: ri-t.has-hover ? #FEE2E2 : #FEF2F2;
+                                ri-txt := Text { text: "Clear img"; font-size: 11.5px; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
+                                ri-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_image_file(); } }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        for row in 2 : HorizontalLayout {
+                            spacing: 8px;
+                            for col in 6 : Rectangle {
+                                horizontal-stretch: 1;
+                                property <string> pid: root.preset_ids[row * 6 + col];
+                                property <bool> is_act: root.custom_symbol == "" && root.selected_icon == pid;
+                                height: 40px;
+                                border-radius: 12px;
+                                background: is_act ? #1A2423 : #FFFFFF;
+                                border-width: 1px;
+                                border-color: is_act ? #1A2423 : (pt.has-hover ? #C5C8CA : #EAEBEB);
+
+                                PresetGlyph {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    icon_id: pid;
+                                    glyph_size: 17px;
+                                    glyph_color: is_act ? #FFFFFF : #4B5563;
+                                }
+                                pt := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.custom_symbol = "";
+                                        root.selected_icon = pid;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        padding-top: 4px;
+                        Text { text: "Or 1–2 char label:"; font-size: 12px; color: #6C737A; vertical-alignment: center; }
+                        Rectangle {
+                            width: 110px; height: 34px; border-radius: 8px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
+                            if root.custom_symbol == "" : Text { x: 10px; width: parent.width - 20px; height: parent.height; text: "e.g. RS, AI"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
+                            sym-in := TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text <=> root.custom_symbol; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                        }
+                    }
+                }
+
+                // Color Swatches
+                in-out property <string> selected_color_hex: "#1A2423";
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Accent tint"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for sw[sidx] in root.swatch_colors : Rectangle {
+                            width: 28px; height: 28px; border-radius: 14px;
+                            background: sw;
+                            border-width: root.selected_color_hex == root.swatch_hexes[sidx] ? 3px : 0px;
+                            border-color: #FFFFFF;
+                            Rectangle {
+                                width: 32px; height: 32px; x: -2px; y: -2px; border-radius: 16px;
+                                border-width: root.selected_color_hex == root.swatch_hexes[sidx] ? 2px : 0px;
+                                border-color: #1A2423;
+                                background: transparent;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.selected_color = sw;
+                                    root.selected_color_hex = root.swatch_hexes[sidx];
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Footer
+                HorizontalLayout {
+                    padding-top: 6px;
+                    alignment: space-between;
+
+                    Rectangle {
+                        width: rtd-t.preferred-width + 8px; height: 34px; background: transparent;
+                        rtd-t := Text {
+                            text: "Reset to Default"; font-size: 12.5px; font-weight: 500;
+                            color: rtd-touch.has-hover ? #DC2626 : #6C737A; vertical-alignment: center;
+                        }
+                        rtd-touch := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            width: 72px; height: 36px; border-radius: 12px;
+                            background: ca-touch.has-hover ? #F3F4F4 : transparent;
+                            Text { text: "Cancel"; font-size: 13px; font-weight: 500; color: #4B5563; horizontal-alignment: center; vertical-alignment: center; }
+                            ca-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+                        }
+                        Rectangle {
+                            width: 118px; height: 36px; border-radius: 12px;
+                            background: sc-touch.has-hover ? #263433 : #1A2423;
+                            Text { text: "Save Changes"; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            sc-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.save(root.project_path, root.nickname_val, root.effective_icon, root.selected_color_hex);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

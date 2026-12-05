@@ -12,6 +12,11 @@ struct CustomEditor {
     std::wstring arguments;
 };
 
+struct CustomPresetIcon {
+    std::string icon;
+    std::string color;
+};
+
 struct QuickAction {
     std::string id;
     std::string name;
@@ -42,12 +47,14 @@ struct LauncherConfig {
     std::wstring terminal_executable;
     std::wstring terminal_arguments;
     std::unordered_map<std::wstring, std::wstring> project_icons;
+    std::unordered_map<std::wstring, CustomPresetIcon> project_presets;
     std::unordered_map<std::wstring, std::vector<QuickAction>> project_actions;
 
     // Helper functions
     static std::filesystem::path get_config_dir();
     static std::filesystem::path get_config_file_path();
     static LauncherConfig load(const std::filesystem::path& file = {});
+    std::string dump_json() const;
     bool save() const;
 
     // Project state helpers
@@ -55,5 +62,7 @@ struct LauncherConfig {
     bool set_working_now(const std::wstring& path, bool pin);
     std::wstring get_nickname(const std::wstring& path) const;
     bool set_nickname(const std::wstring& path, const std::wstring& nickname);
+    bool set_project_preset(const std::wstring& path, const CustomPresetIcon& preset, bool clear = false);
+    bool remove_added_project(const std::wstring& path);
     bool add_recent(const std::wstring& path);
 };

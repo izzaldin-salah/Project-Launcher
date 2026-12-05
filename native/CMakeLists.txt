@@ -43,7 +43,7 @@ add_custom_command(TARGET ProjectLauncher POST_BUILD
 install(TARGETS ProjectLauncher RUNTIME DESTINATION .)
 install(FILES $<TARGET_RUNTIME_DLLS:ProjectLauncher> DESTINATION .)
 install(FILES README.md DESTINATION .)
-install(FILES assets/OFL-DMSans.txt assets/OFL-Manrope.txt DESTINATION licenses)
+install(FILES assets/OFL-DMSans.txt assets/OFL-Manrope.txt assets/OFL-PlayfairDisplay.txt assets/OFL-PlusJakartaSans.txt assets/OFL-JetBrainsMono.txt DESTINATION licenses)
 
 include(CTest)
 if(BUILD_TESTING)

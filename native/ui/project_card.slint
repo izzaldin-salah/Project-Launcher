@@ -1,590 +1,584 @@
 import { Motion } from "motion.slint";
-import { ProjectMark } from "components.slint";
-import { PinIcon, CopyIcon, CheckIcon, ExternalIcon, MoreIcon } from "icons.slint";
-import { TerminalButton, ActionTrigger } from "project_controls.slint";
-
-export struct ProjectData {
-    id: int,
-    name: string,
-    folder: string,
-    path: string,
-    project_type: string,
-    color: brush,
-    initial: string,
-    pinned: bool,
-    updated: string,
-    tag: string,
-    custom_icon: image,
-    has_icon: bool,
-    git_label: string,
-    git_changed: bool,
-    git_is_repo: bool,
-    running: bool,
-    run_label: string,
-    default_action_name: string,
-}
+import { ProjectData, ProjectIconView } from "components.slint";
+import {
+    PinIcon, PencilIcon, GitBranchIcon, ExternalLinkIcon, TerminalIcon,
+    CopyIcon, CheckIcon, PlayIcon
+} from "icons.slint";
 
 export component GridProjectCard inherits Rectangle {
     in property <ProjectData> project;
+    in property <string> editor_label: "VS Code";
     in property <bool> is_copied: false;
-    in property <bool> is_launched: false;
+    in property <bool> empty_slot: false;
 
-    callback toggle_pin();
-    callback copy_path();
-    callback open_project();
-    callback open_more();
+    callback open_editor();
     callback open_terminal();
-    callback run_action();
+    callback copy_path();
+    callback toggle_pin();
+    callback customize();
     callback open_actions();
 
-    property <string> hover_hint:
-        copy-touch.has-hover ? "Copy folder path" :
-        term-btn.has-hover ? "Open in Terminal" :
-        open-touch.has-hover ? "Open in default editor" :
-        action-btn.run-hover ? (root.project.running ? "Inspect running actions" : (root.project.default_action_name == "" ? "Set up quick action" : "Run " + root.project.default_action_name)) :
-        action-btn.configure-hover ? "Manage workspace & actions" :
-        more-touch.has-hover ? "Edit project nickname" :
-        pin-touch.has-hover ? (root.project.pinned ? "Unpin from Working now" : "Pin to Working now") :
-        "";
+    height: root.empty_slot ? 0px : max(224px, card-col.preferred-height);
+    visible: !root.empty_slot;
+    clip: true;
+    background: #FFFFFF;
+    border-width: 1px;
+    border-color: card-hover.has-hover ? #D4D6D5 : #EAEBEB;
+    border-radius: 16px;
+    animate border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
 
-    width: 246px;
-    height: 205px;
-    surface := Rectangle {
-        x: 0px;
-        y: Motion.enabled && card-area.has-hover ? -2px : 0px;
-        width: root.width;
-        height: root.height;
-        animate y { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-        background: #ffffff;
-        border-width: 1px;
-        border-color: card-area.has-hover ? #beb8ad : #dfdcd4;
-        border-radius: 12px;
-        drop-shadow-offset-y: card-area.has-hover ? 6px : 2px;
-        drop-shadow-blur: card-area.has-hover ? 18px : 6px;
-        drop-shadow-color: card-area.has-hover ? #24211a14 : #24211a08;
+    card-hover := TouchArea {
+        enabled: !root.empty_slot;
+        clicked => { root.open_editor(); }
+        mouse-cursor: pointer;
+    }
 
-        animate border-color, drop-shadow-offset-y, drop-shadow-color { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-        animate drop-shadow-blur { duration: 180ms; enabled: Motion.enabled; easing: ease; }
+    card-col := VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 0px;
 
-        card-area := TouchArea {
-            clicked => { root.open_project(); }
-            mouse-cursor: pointer;
-        }
+        // Top Row: Icon + Title/Subtitle + Pin/Pencil
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: space-between;
 
-        // Pin Button (Top-Right)
-        pin-btn := Rectangle {
-            x: root.width - self.width - 15px;
-            y: 15px;
-            width: 27px;
-            height: 27px;
-            border-radius: 7px;
-            background: root.project.pinned ? (pin-touch.has-hover ? #e0e7ff : #eef2ff) : (pin-touch.has-hover ? #f4f3ef : transparent);
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 12px;
 
-            PinIcon {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                color: root.project.pinned ? #4338ca : (pin-touch.has-hover ? #1c1b1e : #78736a);
-            }
-
-            pin-touch := TouchArea {
-                clicked => { root.toggle_pin(); }
-                mouse-cursor: pointer;
-            }
-        }
-
-        // Project Mark
-        ProjectMark {
-            x: 19px;
-            y: 16px;
-            mark-color: root.project.color;
-            initial: root.project.initial;
-            tag: root.project.tag;
-            small: false;
-            custom_image: root.project.custom_icon;
-            has_icon: root.project.has_icon;
-        }
-
-        // Running Status Pill
-        if root.project.running : Rectangle {
-            x: 74px; y: 20px; width: min(parent.width - 118px, run-row.preferred-width); height: 24px;
-            border-radius: 12px; background: #052e16;
-            border-width: 1px; border-color: #166534;
-            run-row := HorizontalLayout {
-                padding-left: 8px; padding-right: 10px; spacing: 5px; alignment: start;
-                Rectangle { width: 6px; height: 6px; border-radius: 3px; background: #22c55e; y: (parent.height - self.height) / 2; }
-                Text {
-                    horizontal-stretch: 1; text: root.project.run_label; color: #4ade80;
-                    font-size: 11px; font-weight: 600; vertical-alignment: center; overflow: elide;
+                ProjectIconView {
+                    accent: root.project.color;
+                    initial: root.project.initial;
+                    preset_icon: root.project.preset_icon;
+                    custom_image: root.project.custom_icon;
+                    has_icon: root.project.has_icon;
+                    size_mode: "md";
                 }
-            }
-            TouchArea { mouse-cursor: pointer; clicked => { root.open_actions(); } }
-        }
 
-        // Project Title, Optional Folder Subtitle (only when nicknamed), Stack Pill + Recency
-        VerticalLayout {
-            x: 19px;
-            y: 68px;
-            width: root.width - 38px;
-            height: 64px;
-            spacing: 4px;
-            alignment: start;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    padding-top: 2px;
+                    spacing: 2px;
 
-            Text {
-                text: root.project.name;
-                height: 19px;
-                font-family: "Manrope";
-                font-size: 14px;
-                font-weight: 700;
-                color: #1c1b1e;
-                overflow: elide;
-            }
+                    Text {
+                        text: root.project.name;
+                        font-size: 15.5px;
+                        font-weight: 600;
+                        color: #1A1D1F;
+                        overflow: elide;
+                    }
 
-            if root.project.name != root.project.folder : Text {
-                text: root.project.folder;
-                height: 15px;
-                font-size: 11px;
-                color: #5e5a52;
-                overflow: elide;
+                    Text {
+                        text: root.project.short_path;
+                        font-family: "JetBrains Mono";
+                        font-size: 12px;
+                        color: #8A9298;
+                        overflow: elide;
+                    }
+                }
             }
 
             HorizontalLayout {
-                height: 20px;
+                spacing: 2px;
+                height: 28px;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: root.project.pinned ? #FFFBEB : (pin-touch.has-hover ? #F4F5F5 : transparent);
+
+                    PinIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 15px;
+                        icon_color: root.project.pinned ? #D97706 : (pin-touch.has-hover ? #1A1D1F : #9CA3AF);
+                    }
+
+                    pin-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle_pin(); }
+                    }
+                }
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: edit-touch.has-hover ? #F4F5F5 : transparent;
+
+                    PencilIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 14px;
+                        icon_color: edit-touch.has-hover ? #1A1D1F : #9CA3AF;
+                    }
+
+                    edit-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.customize(); }
+                    }
+                }
+            }
+        }
+
+        // Concise Description (min 42px)
+        Rectangle {
+            height: 54px;
+            background: transparent;
+
+            Text {
+                x: 0px;
+                y: 12px;
+                width: parent.width;
+                height: 40px;
+                text: root.project.description;
+                font-size: 13.5px;
+                color: #666E75;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+        }
+
+        // Unboxed Metadata Row
+        VerticalLayout {
+            padding-top: 12px;
+            spacing: 4px;
+
+            HorizontalLayout {
+                height: 18px;
                 spacing: 8px;
                 alignment: start;
 
-                Rectangle {
-                    width: stack-txt.preferred-width + 12px;
-                    height: 20px;
-                    border-radius: 5px;
-                    background: #f4f3ef;
-
-                    stack-txt := Text {
-                        text: root.project.project_type;
-                        font-size: 11px;
-                        font-weight: 600;
-                        color: #262429;
-                        horizontal-alignment: center;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 4px;
+                        background: root.project.color;
+                    }
+                    Text {
+                        text: root.project.stacks_label;
+                        font-size: 12.5px;
+                        font-weight: 500;
+                        color: #374151;
                         vertical-alignment: center;
+                        overflow: elide;
                     }
                 }
 
                 Text {
-                    text: root.project.updated;
-                    font-size: 11px;
-                    color: #5e5a52;
+                    text: "·";
+                    font-size: 12.5px;
+                    color: #6C737A;
+                    vertical-alignment: center;
+                }
+
+                if root.project.git_is_repo : HorizontalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 4px;
+                    GitBranchIcon {
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: #8A9298;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: root.project.git_branch;
+                        font-family: "JetBrains Mono";
+                        font-size: 12px;
+                        color: #6C737A;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                if !root.project.git_is_repo : Text {
+                    text: "No Git";
+                    font-size: 12.5px;
+                    color: #6C737A;
                     vertical-alignment: center;
                 }
             }
-        }
 
-        // Dynamic Hover Hint OR Smart Git Status Strip
-        Rectangle {
-            x: 19px;
-            y: 135px;
-            width: root.width - 38px;
-            height: 20px;
-
-            if root.hover_hint != "" : Text {
-                width: parent.width;
-                height: parent.height;
-                text: root.hover_hint;
-                font-size: 11px;
-                font-weight: 600;
-                color: #4338ca;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-
-            if root.hover_hint == "" && root.project.git_is_repo : Rectangle {
-                x: 0px;
-                y: 0px;
-                width: min(parent.width, git-txt.preferred-width + (root.project.git_changed ? 14px : 0px));
-                height: 20px;
-                border-radius: 5px;
-                background: root.project.git_changed ? #fef3c7 : transparent;
-                border-width: root.project.git_changed ? 1px : 0px;
-                border-color: #fde68a;
-
-                git-txt := Text {
-                    x: root.project.git_changed ? 7px : 0px;
-                    width: parent.width - (root.project.git_changed ? 14px : 0px);
+            Rectangle {
+                height: 17px;
+                background: transparent;
+                if root.project.git_is_repo : Text {
+                    width: parent.width;
                     height: parent.height;
-                    text: root.project.git_label;
-                    font-size: 11px;
-                    font-weight: root.project.git_changed ? 600 : 500;
-                    color: root.project.git_changed ? #92400e : #5e5a52;
+                    text: root.project.git_dirty_text;
+                    font-size: 12px;
+                    font-weight: root.project.git_changed ? 500 : 400;
+                    color: root.project.git_changed ? #B45309 : #8A9298;
                     vertical-alignment: center;
                     overflow: elide;
                 }
             }
         }
 
-        // Bottom Action Row
-        HorizontalLayout {
-            x: 15px;
-            y: root.height - self.height - 14px;
-            width: root.width - 30px;
+        // Divider + Action Footer
+        Rectangle {
             height: 29px;
-            spacing: 5px;
-
-            // Copy Path Button
+            background: transparent;
             Rectangle {
-                width: 29px;
-                height: 29px;
-                border-radius: 7px;
-                background: copy-touch.has-hover ? #e2dfd8 : #f1efe9;
-
-                if root.is_copied : CheckIcon {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    color: #15803d;
-                }
-                if !root.is_copied : CopyIcon {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    color: copy-touch.has-hover ? #1c1b1e : #5e5a52;
-                }
-
-                copy-touch := TouchArea {
-                    clicked => { root.copy_path(); }
-                    mouse-cursor: pointer;
-                }
+                x: 0px;
+                y: 16px;
+                width: parent.width;
+                height: 1px;
+                background: #F1F2F2;
             }
+        }
 
-            term-btn := TerminalButton { clicked => { root.open_terminal(); } }
+        HorizontalLayout {
+            height: 30px;
+            spacing: 4px;
 
-            // Open Project Button
-            Rectangle {
+            // Open in Editor primary button
+            open-slot := Rectangle {
                 horizontal-stretch: 1;
-                height: 29px;
-                border-radius: 7px;
-                background: (open-touch.has-hover || card-area.has-hover) ? #262429 : #eae8e2;
+                min-width: 0px;
+                height: 30px;
+                background: transparent;
 
-                animate background { duration: 150ms; }
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: min(open-row.preferred-width, open-slot.width);
+                    height: 30px;
+                    border-radius: 8px;
+                    background: open-touch.has-hover ? #263433 : #1A2423;
 
-                HorizontalLayout {
-                    alignment: center;
-                    spacing: 6px;
-                    Text {
-                        text: root.is_launched ? "Opening…" : "Open";
-                        font-size: 11px;
-                        font-weight: 600;
-                        color: (open-touch.has-hover || card-area.has-hover) ? #ffffff : #262429;
-                        vertical-alignment: center;
+                    open-row := HorizontalLayout {
+                        padding-left: 9px;
+                        padding-right: 9px;
+                        spacing: 5px;
+                        ExternalLinkIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 12.5px;
+                            icon_color: #FFFFFF;
+                        }
+                        Text {
+                            text: "Open in " + root.editor_label;
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: #FFFFFF;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
                     }
-                    ExternalIcon {
-                        color: (open-touch.has-hover || card-area.has-hover) ? #ffffff : #262429;
+
+                    open-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open_editor(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 2px;
+
+                Rectangle {
+                    width: 24px;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: term-touch.has-hover ? #F3F4F4 : transparent;
+                    TerminalIcon {
+                        x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
+                        icon_size: 14px;
+                        icon_color: term-touch.has-hover ? #1A1D1F : #4B5563;
+                    }
+                    term-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open_terminal(); }
                     }
                 }
 
-                open-touch := TouchArea {
-                    clicked => { root.open_project(); }
-                    mouse-cursor: pointer;
-                }
-            }
-
-            action-btn := ActionTrigger {
-                running: root.project.running;
-                action_name: root.project.default_action_name;
-                run => { root.run_action(); }
-                configure => { root.open_actions(); }
-            }
-
-            // More Options Button (Edit Nickname)
-            Rectangle {
-                width: 29px;
-                height: 29px;
-                border-radius: 7px;
-                background: more-touch.has-hover ? #e2dfd8 : #f1efe9;
-
-                MoreIcon {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    color: more-touch.has-hover ? #1c1b1e : #5e5a52;
+                Rectangle {
+                    width: 24px;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: copy-touch.has-hover ? #F3F4F4 : transparent;
+                    if root.is_copied : CheckIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 14px;
+                        icon_color: #16A34A;
+                    }
+                    if !root.is_copied : CopyIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 14px;
+                        icon_color: copy-touch.has-hover ? #1A1D1F : #4B5563;
+                    }
+                    copy-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.copy_path(); }
+                    }
                 }
 
-                more-touch := TouchArea {
-                    clicked => { root.open_more(); }
-                    mouse-cursor: pointer;
+                Rectangle {
+                    width: act-row.preferred-width;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: root.project.running ? #F0FDF4 : (act-touch.has-hover ? #E8EAEA : #F4F5F5);
+                    border-width: root.project.running ? 1px : 0px;
+                    border-color: #BBF7D0;
+
+                    act-row := HorizontalLayout {
+                        padding-left: 7px;
+                        padding-right: 8px;
+                        spacing: 4px;
+                        PlayIcon {
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 11px;
+                            icon_color: root.project.running ? #15803D : #374151;
+                        }
+                        Text {
+                            text: root.project.running ? "Running" : "Actions";
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: root.project.running ? #15803D : #374151;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    act-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open_actions(); }
+                    }
                 }
             }
         }
     }
 }
 
-export component ListProjectCard inherits Rectangle {
+export component ListProjectRow inherits Rectangle {
     in property <ProjectData> project;
+    in property <string> editor_label: "VS Code";
     in property <bool> is_copied: false;
-    in property <bool> is_launched: false;
+    in property <bool> show_divider: false;
 
-    callback toggle_pin();
-    callback copy_path();
-    callback open_project();
-    callback open_more();
+    callback open_editor();
     callback open_terminal();
-    callback run_action();
+    callback copy_path();
+    callback toggle_pin();
+    callback customize();
     callback open_actions();
 
-    property <string> hover_hint:
-        copy-touch.has-hover ? "Copy folder path" :
-        term-btn.has-hover ? "Open in Terminal" :
-        open-touch.has-hover ? "Open in default editor" :
-        action-btn.run-hover ? (root.project.running ? "Inspect running actions" : (root.project.default_action_name == "" ? "Set up quick action" : "Run " + root.project.default_action_name)) :
-        action-btn.configure-hover ? "Manage workspace & actions" :
-        more-touch.has-hover ? "Edit project nickname" :
-        pin-touch.has-hover ? (root.project.pinned ? "Unpin from Working now" : "Pin to Working now") :
-        "";
+    height: 68px;
+    background: row-touch.has-hover ? #FAFBFB : #FFFFFF;
+    animate background { duration: 120ms; enabled: Motion.enabled; easing: ease; }
 
-    height: 73px;
-    surface := Rectangle {
+    row-touch := TouchArea {
+        clicked => { root.open_editor(); }
+        mouse-cursor: pointer;
+    }
+
+    if root.show_divider : Rectangle {
         x: 0px;
-        y: Motion.enabled && card-area.has-hover ? -2px : 0px;
-        width: root.width;
-        height: root.height;
-        animate y { duration: 180ms; enabled: Motion.enabled; easing: ease; }
-        background: #ffffff;
-        border-width: 1px;
-        border-color: card-area.has-hover ? #beb8ad : #dfdcd4;
-        border-radius: 12px;
-        drop-shadow-offset-y: card-area.has-hover ? 6px : 2px;
-        drop-shadow-blur: card-area.has-hover ? 18px : 6px;
-        drop-shadow-color: card-area.has-hover ? #24211a14 : #24211a08;
+        y: 0px;
+        width: parent.width;
+        height: 1px;
+        background: #F0F1F1;
+    }
 
-        card-area := TouchArea {
-            clicked => { root.open_project(); }
-            mouse-cursor: pointer;
-        }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
 
+        // Left: Icon + Name/Meta
         HorizontalLayout {
-            padding-left: 17px;
-            padding-right: 17px;
-            spacing: 15px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 14px;
 
-            // Left mark
-            ProjectMark {
-                mark-color: root.project.color;
+            ProjectIconView {
+                y: (parent.height - self.height) / 2;
+                accent: root.project.color;
                 initial: root.project.initial;
-                tag: root.project.tag;
-                small: true;
+                preset_icon: root.project.preset_icon;
                 custom_image: root.project.custom_icon;
                 has_icon: root.project.has_icon;
-                y: (parent.height - self.height) / 2;
+                size_mode: "sm";
             }
 
-            // Center Details (Airy 2-row scannable hierarchy inside 73px)
             VerticalLayout {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 alignment: center;
-                spacing: 5px;
+                spacing: 2px;
 
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: start;
-                    height: 20px;
 
                     Text {
                         text: root.project.name;
-                        font-family: "Manrope";
-                        font-size: 14px;
-                        font-weight: 700;
-                        color: #1c1b1e;
+                        font-size: 14.5px;
+                        font-weight: 600;
+                        color: title-touch.has-hover ? #2563EB : #1A1D1F;
                         overflow: elide;
-                        vertical-alignment: center;
+                        title-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.open_editor(); }
+                        }
                     }
 
                     if root.project.name != root.project.folder : Text {
                         text: root.project.folder;
-                        font-size: 11px;
-                        color: #5e5a52;
-                        overflow: elide;
+                        font-family: "JetBrains Mono";
+                        font-size: 12px;
+                        color: #8A9298;
                         vertical-alignment: center;
-                    }
-
-                    if root.project.running : Rectangle {
-                        width: min(160px, list-run-row.preferred-width); height: 20px;
-                        border-radius: 10px; background: #052e16;
-                        border-width: 1px; border-color: #166534;
-                        list-run-row := HorizontalLayout {
-                            padding-left: 7px; padding-right: 9px; spacing: 5px; alignment: start;
-                            Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: #22c55e; y: (parent.height - self.height) / 2; }
-                            Text { text: root.project.run_label; font-size: 11px; font-weight: 600; color: #4ade80; overflow: elide; vertical-alignment: center; }
-                        }
-                        TouchArea { mouse-cursor: pointer; clicked => { root.open_actions(); } }
+                        overflow: elide;
                     }
                 }
 
-                // Bottom Metadata Row or Live Hover Hint
                 HorizontalLayout {
-                    height: 20px;
                     spacing: 8px;
                     alignment: start;
 
-                    if root.hover_hint != "" : Text {
-                        text: root.hover_hint;
-                        font-size: 11px;
-                        font-weight: 600;
-                        color: #4338ca;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 4px;
+                            background: root.project.color;
+                        }
+                        Text {
+                            text: root.project.stacks_label;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                            color: #4B5563;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text { text: "·"; font-size: 12.5px; color: #7A8288; vertical-alignment: center; }
+
+                    if root.project.git_is_repo : HorizontalLayout {
+                        spacing: 4px;
+                        GitBranchIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #7A8288; }
+                        Text {
+                            text: root.project.git_branch;
+                            font-family: "JetBrains Mono";
+                            font-size: 12px;
+                            color: #7A8288;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.project.git_changed ? "(" + root.project.git_changed_count + " dirty)" : "(clean)";
+                            font-size: 12px;
+                            font-weight: root.project.git_changed ? 500 : 400;
+                            color: root.project.git_changed ? #B45309 : #7A8288;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if !root.project.git_is_repo : Text {
+                        text: "No Git";
+                        font-size: 12px;
+                        color: #7A8288;
+                        vertical-alignment: center;
+                    }
+
+                    Text { text: "·"; font-size: 12.5px; color: #7A8288; vertical-alignment: center; }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: root.project.short_path;
+                        font-family: "JetBrains Mono";
+                        font-size: 11.5px;
+                        color: #8A9298;
                         vertical-alignment: center;
                         overflow: elide;
                     }
-
-                    if root.hover_hint == "" : HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-
-                        Rectangle {
-                            width: list-stack-txt.preferred-width + 10px;
-                            height: 19px;
-                            border-radius: 5px;
-                            background: #f4f3ef;
-
-                            list-stack-txt := Text {
-                                text: root.project.project_type;
-                                font-size: 11px;
-                                font-weight: 600;
-                                color: #262429;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        Text {
-                            text: root.project.updated;
-                            font-size: 11px;
-                            color: #5e5a52;
-                            vertical-alignment: center;
-                        }
-
-                        if root.project.git_is_repo : Rectangle {
-                            width: list-git-txt.preferred-width + (root.project.git_changed ? 12px : 4px);
-                            height: 19px;
-                            border-radius: 5px;
-                            background: root.project.git_changed ? #fef3c7 : transparent;
-                            border-width: root.project.git_changed ? 1px : 0px;
-                            border-color: #fde68a;
-
-                            list-git-txt := Text {
-                                text: root.project.git_label;
-                                font-size: 11px;
-                                font-weight: root.project.git_changed ? 600 : 500;
-                                color: root.project.git_changed ? #92400e : #5e5a52;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
-                    }
                 }
             }
+        }
 
-            // Pin Button
-            pin-btn := Rectangle {
-                width: 27px;
-                height: 27px;
-                y: (parent.height - self.height) / 2;
-                border-radius: 7px;
-                background: root.project.pinned ? (pin-touch.has-hover ? #e0e7ff : #eef2ff) : (pin-touch.has-hover ? #f4f3ef : transparent);
+        // Right Actions
+        HorizontalLayout {
+            spacing: 6px;
+            y: (parent.height - self.height) / 2;
+            height: 32px;
 
-                PinIcon {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    color: root.project.pinned ? #4338ca : (pin-touch.has-hover ? #1c1b1e : #78736a);
+            Rectangle {
+                width: ed-row.preferred-width;
+                height: 30px;
+                y: 1px;
+                border-radius: 8px;
+                background: ed-touch.has-hover ? #263433 : #1A2423;
+                ed-row := HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 6px;
+                    ExternalLinkIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #FFFFFF; }
+                    Text { text: root.width < 600px ? "Open" : root.editor_label; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                 }
-
-                pin-touch := TouchArea {
-                    clicked => { root.toggle_pin(); }
-                    mouse-cursor: pointer;
-                }
+                ed-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_editor(); } }
             }
 
-            // Right Actions
-            HorizontalLayout {
-                width: 228px;
-                height: 29px;
-                y: (parent.height - self.height) / 2;
-                spacing: 5px;
+            Rectangle {
+                width: 32px; height: 32px; border-radius: 8px;
+                background: lt-touch.has-hover ? #F0F1F1 : transparent;
+                TerminalIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: lt-touch.has-hover ? #1A1D1F : #4B5563; }
+                lt-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_terminal(); } }
+            }
 
-                // Copy
-                Rectangle {
-                    width: 29px;
-                    height: 29px;
-                    border-radius: 7px;
-                    background: copy-touch.has-hover ? #e2dfd8 : #f1efe9;
+            Rectangle {
+                width: 32px; height: 32px; border-radius: 8px;
+                background: lc-touch.has-hover ? #F0F1F1 : transparent;
+                if root.is_copied : CheckIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #16A34A; }
+                if !root.is_copied : CopyIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: lc-touch.has-hover ? #1A1D1F : #4B5563; }
+                lc-touch := TouchArea { mouse-cursor: pointer; clicked => { root.copy_path(); } }
+            }
 
-                    if root.is_copied : CheckIcon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        color: #15803d;
-                    }
-                    if !root.is_copied : CopyIcon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        color: copy-touch.has-hover ? #1c1b1e : #5e5a52;
-                    }
-
-                    copy-touch := TouchArea {
-                        clicked => { root.copy_path(); }
-                        mouse-cursor: pointer;
-                    }
+            Rectangle {
+                width: ls-row.preferred-width;
+                height: 30px;
+                y: 1px;
+                border-radius: 8px;
+                background: root.project.running ? #F0FDF4 : (ls-touch.has-hover ? #F0F1F1 : transparent);
+                border-width: root.project.running ? 1px : 0px;
+                border-color: #BBF7D0;
+                ls-row := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    PlayIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: root.project.running ? #15803D : #374151; }
+                    Text { text: root.project.running ? "Running" : "Scripts"; font-size: 12.5px; font-weight: 500; color: root.project.running ? #15803D : #374151; vertical-alignment: center; }
                 }
+                ls-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_actions(); } }
+            }
 
-                term-btn := TerminalButton { clicked => { root.open_terminal(); } }
+            Rectangle {
+                width: 32px; height: 32px; border-radius: 8px;
+                background: root.project.pinned ? #FFFBEB : (lp-touch.has-hover ? #F0F1F1 : transparent);
+                PinIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: root.project.pinned ? #D97706 : (lp-touch.has-hover ? #1A1D1F : #9CA3AF); }
+                lp-touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggle_pin(); } }
+            }
 
-                // Open
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: 29px;
-                    border-radius: 7px;
-                    background: (open-touch.has-hover || card-area.has-hover) ? #262429 : #eae8e2;
-
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 6px;
-                        Text {
-                            text: root.is_launched ? "Opening…" : "Open";
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: (open-touch.has-hover || card-area.has-hover) ? #ffffff : #262429;
-                            vertical-alignment: center;
-                        }
-                        ExternalIcon {
-                            color: (open-touch.has-hover || card-area.has-hover) ? #ffffff : #262429;
-                            y: (parent.height - self.height) / 2;
-                        }
-                    }
-
-                    open-touch := TouchArea {
-                        clicked => { root.open_project(); }
-                        mouse-cursor: pointer;
-                    }
-                }
-
-                action-btn := ActionTrigger {
-                    running: root.project.running;
-                    action_name: root.project.default_action_name;
-                    run => { root.run_action(); }
-                    configure => { root.open_actions(); }
-                }
-
-                // More
-                Rectangle {
-                    width: 29px;
-                    height: 29px;
-                    border-radius: 7px;
-                    background: more-touch.has-hover ? #e2dfd8 : #f1efe9;
-
-                    MoreIcon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        color: more-touch.has-hover ? #1c1b1e : #5e5a52;
-                    }
-
-                    more-touch := TouchArea {
-                        clicked => { root.open_more(); }
-                        mouse-cursor: pointer;
-                    }
-                }
+            Rectangle {
+                width: 32px; height: 32px; border-radius: 8px;
+                background: le-touch.has-hover ? #F0F1F1 : transparent;
+                PencilIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: le-touch.has-hover ? #1A1D1F : #9CA3AF; }
+                le-touch := TouchArea { mouse-cursor: pointer; clicked => { root.customize(); } }
             }
         }
     }

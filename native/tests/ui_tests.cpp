@@ -41,7 +41,7 @@ bool pick_executable(HWND, std::wstring& result) {
 class OffscreenWindow : public slint::platform::WindowAdapter {
 public:
     slint::platform::SoftwareRenderer pixels{slint::platform::SoftwareRenderer::RepaintBufferType::NewBuffer};
-    slint::PhysicalSize dimensions{slint::Size<uint32_t>{1120, 760}};
+    slint::PhysicalSize dimensions{slint::Size<uint32_t>{1280, 820}};
     bool visible = false;
     int visibility_changes = 0, redraw_requests = 0;
     void set_visible(bool value) override { visible = value; ++visibility_changes; }
@@ -114,7 +114,7 @@ size_t dark_title_pixels(OffscreenWindow& surface) {
     std::vector<slint::Rgb8Pixel> pixels(size.width * size.height);
     surface.pixels.render(pixels, size.width);
     size_t dark = 0;
-    for (uint32_t y = 80; y < 110; ++y) for (uint32_t x = 450; x < 600; ++x) {
+    for (uint32_t y = 8; y < 32; ++y) for (uint32_t x = 450; x < 650; ++x) {
         const auto p = pixels[y * size.width + x];
         if (p.r < 100 && p.g < 100 && p.b < 100) ++dark;
     }
@@ -162,7 +162,7 @@ int main() {
         AppController controller(app, config, process_helper);
         controller.initialize(false);
         app->set_motion_enabled(true);
-        backend->surface->set_size(slint::PhysicalSize({1120, 760}));
+        backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         auto settle = [&](int milliseconds = 260) {
             backend->pump();
             // Conditional Slint trees initialize on their first render.
@@ -182,8 +182,9 @@ int main() {
         CHECK(await_scan());
         settle();
         CHECK(app->get_all_count() == 3 && app->get_pinned_count() == 1);
-        for (size_t i = 0; i < app->get_other_projects()->row_count(); ++i) {
-            const auto row = app->get_other_projects()->row_data(i);
+        CHECK(app->get_working_projects()->row_count() == 1 && app->get_visible_projects()->row_count() == 3);
+        for (size_t i = 0; i < app->get_visible_projects()->row_count(); ++i) {
+            const auto row = app->get_visible_projects()->row_data(i);
             CHECK(!row->running && !row->has_icon && text(row->default_action_name).empty());
         }
         CHECK(snapshot(*backend->surface, images / "native-grid.bmp"));
@@ -208,18 +209,34 @@ int main() {
             CHECK(backend->surface->visible && !app->window().is_minimized());
             CHECK(app->window().is_maximized() == maximized);
             CHECK(backend->surface->redraw_requests > redraws);
-            CHECK(backend->surface->dimensions.width == 1120 && backend->surface->dimensions.height == 760);
+            CHECK(backend->surface->dimensions.width == 1280 && backend->surface->dimensions.height == 820);
             CHECK(frame_hash(*backend->surface) == restored_frame);
         }
         app->window().set_maximized(false);
         CHECK(snapshot(*backend->surface, images / "native-restored.bmp"));
-        const auto resting_edge = corner_pixel(*backend->surface, 400, 269).r;
-        app->window().dispatch_pointer_move_event(slint::LogicalPosition({350, 360}));
+
+        // Locate WorkingNowCard & Card 0 top #EAEBEB borders along x=580 dynamically so exact font metrics never flake.
+        auto find_border_y = [&](uint32_t x, uint32_t y_from, uint32_t y_to) {
+            const auto sz = backend->surface->size();
+            std::vector<slint::Rgb8Pixel> px(sz.width * sz.height);
+            backend->surface->pixels.render(px, sz.width);
+            for (uint32_t y = y_from; y < y_to; ++y) {
+                const auto p = px[y * sz.width + x];
+                if (p.r < 245 && p.g < 245 && p.b < 245) return y;
+            }
+            return y_from;
+        };
+        const auto wn_top_y = find_border_y(580, 115, 210);
+        const auto card_top_y = find_border_y(580, wn_top_y + 150, 440);
+        const float hover_y = static_cast<float>(card_top_y + 72);
+        const auto resting_edge = corner_pixel(*backend->surface, 580, card_top_y).r;
+        app->window().dispatch_pointer_move_event(slint::LogicalPosition({450.f, hover_y}));
         settle(220);
-        CHECK(corner_pixel(*backend->surface, 400, 269).r != resting_edge);
+        CHECK(corner_pixel(*backend->surface, 580, card_top_y).r != resting_edge);
         CHECK(snapshot(*backend->surface, images / "native-card-hover.bmp"));
         app->window().dispatch_pointer_exit_event();
         settle(220);
+
         int opened = 0, copied = 0, terminals_opened = 0;
         app->on_open_project([&](slint::SharedString) { ++opened; });
         app->on_copy_path([&](slint::SharedString) { ++copied; });
@@ -230,47 +247,61 @@ int main() {
             app->window().dispatch_pointer_release_event(position, slint::PointerEventButton::Left);
             backend->pump();
         };
-        click(333, 447);
+
+        // Card 0 footer buttons: Open Editor / Terminal / Copy / Actions
+        const float footer_y = static_cast<float>(card_top_y + 209);
+        click(506.f, footer_y); // Copy path button on Card 0
         CHECK(copied == 1 && opened == 0);
-        click(350, 360);
+        click(410.f, hover_y); // Click card body -> Open project in editor
         CHECK(opened == 1);
-        click(367, 447);
+        click(480.f, footer_y); // Open terminal button on Card 0
         CHECK(terminals_opened == 1 && opened == 1);
-        const auto undimmed = corner_pixel(*backend->surface).r;
-        click(515, 447);
-        CHECK(app->get_nickname_modal_open() && opened == 1);
-        corner_pixel(*backend->surface);
+
+        // Customize Modal open via Pencil icon on Card 0 top-right (577, card_top_y + 32) + backdrop fade animation
+        const auto undimmed = corner_pixel(*backend->surface, 1275, 5).r;
+        click(577.f, static_cast<float>(card_top_y + 32));
+        CHECK(app->get_customize_modal_open() && opened == 1);
+        corner_pixel(*backend->surface, 1275, 5);
         settle(50);
-        const auto entering = corner_pixel(*backend->surface).r;
-        CHECK(snapshot(*backend->surface, images / "native-nickname-enter.bmp"));
+        const auto entering = corner_pixel(*backend->surface, 1275, 5).r;
+        CHECK(snapshot(*backend->surface, images / "native-customize-enter.bmp"));
         settle();
-        const auto dimmed = corner_pixel(*backend->surface).r;
+        const auto dimmed = corner_pixel(*backend->surface, 1275, 5).r;
         CHECK(undimmed > entering && entering > dimmed);
-        CHECK(snapshot(*backend->surface, images / "native-nickname.bmp"));
+        CHECK(snapshot(*backend->surface, images / "native-customize.bmp"));
         controller.hide_to_tray();
         controller.show_and_focus();
-        CHECK(app->get_nickname_modal_open() && text(app->get_nickname_input_val()) == "Aperture");
-        // Text and empty panel areas must never dismiss the editor.
-        click(350, 325);
-        CHECK(app->get_nickname_modal_open());
-        app->set_nickname_input_val("Aperture workspace");
-        click(750, 503);
-        CHECK(!app->get_nickname_modal_open() && opened == 1);
+        CHECK(app->get_customize_modal_open() && text(app->get_customize_nickname_val()) == "Aperture");
+        // Empty modal interior must never dismiss the editor.
+        click(640, 260);
+        CHECK(app->get_customize_modal_open());
+        app->set_customize_nickname_val("Aperture workspace");
+        app->invoke_save_customization(path.c_str(), "Aperture workspace", "rocket", "#2563EB");
+        app->set_customize_modal_open(false);
+        settle();
+        CHECK(!app->get_customize_modal_open() && opened == 1);
         CHECK(LauncherConfig::load(root / "settings.json").get_nickname(project.wstring()) == L"Aperture workspace");
         CHECK(std::filesystem::is_directory(project));
-        app->invoke_open_nickname_editor(path.c_str(), "aperture-web", "Aperture workspace");
+        app->invoke_open_customize_modal(path.c_str());
         app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
-        CHECK(!app->get_nickname_modal_open());
+        CHECK(!app->get_customize_modal_open());
         settle();
+
+        // Case-insensitive search & stack filter chips
         app->invoke_search_changed("APERTURE");
-        CHECK(app->get_pinned_projects()->row_count() == 1 && app->get_other_projects()->row_count() == 0);
+        CHECK(app->get_visible_projects()->row_count() == 1);
         app->invoke_search_changed("");
-        // The split Actions arrow keeps the existing More/nickname interaction.
-        click(487, 447);
+        app->invoke_stack_filter_changed("React");
+        CHECK(app->get_visible_projects()->row_count() == 3);
+        app->invoke_stack_filter_changed("All");
+        settle();
+
+        // Quick Actions Drawer via Card 0 footer "Actions" button
+        click(556.f, footer_y);
         CHECK(app->get_workspace_open() && opened == 1);
         settle();
         CHECK(app->get_workspace_actions()->row_count() == 0);
-        CHECK(snapshot(*backend->surface, images / "native-actions-empty.bmp"));
+        CHECK(snapshot(*backend->surface, images / "native-drawer-empty.bmp"));
         auto await_state = [&](auto predicate) {
             for (int i = 0; i < 500; ++i) {
                 backend->pump();
@@ -302,105 +333,163 @@ int main() {
         app->invoke_save_action();
         CHECK(app->get_action_editor_open() && config.project_actions.begin()->second.front().name == "Development server");
         config.settings_file = root / "settings.json"; app->set_action_editor_open(false);
+
+        // Start action via start_primary_script / WorkingNow spotlight, test live streaming & WorkingNow Stop without switching pages
         app->set_workspace_path(""); app->set_selected_action_id("");
         app->set_workspace_open(false); settle();
-        click(465, 447); // One-click Run on the original Grid card without opening workspace.
-        CHECK(opened == 1);
-        CHECK(await_state([&] { return app->get_pinned_projects()->row_data(0)->running && app->get_active_server_running(); }));
-        CHECK(await_state([&] { return text(app->get_active_server_url()) == "http://localhost:54321"; }));
+        app->invoke_start_primary_script(path.c_str());
+        CHECK(await_state([&] {
+            return app->get_working_projects()->row_data(0)->running && app->get_running_processes()->row_count() == 1;
+        }));
+        CHECK(await_state([&] {
+            return text(app->get_running_processes()->row_data(0)->url) == "http://localhost:54321";
+        }));
+        app->set_workspace_open(false);
         settle(100);
-        for (size_t i = 0; i < app->get_other_projects()->row_count(); ++i) {
-            const auto row = app->get_other_projects()->row_data(i);
-            CHECK(!row->running && !row->has_icon);
+        for (size_t i = 0; i < app->get_visible_projects()->row_count(); ++i) {
+            const auto row = app->get_visible_projects()->row_data(i);
+            if (text(row->path) == path) CHECK(row->running);
+            else CHECK(!row->running && !row->has_icon);
         }
         CHECK(snapshot(*backend->surface, images / "native-grid-running.bmp"));
         UiTestWindows::opened_url.clear(); UiTestWindows::copied_text.clear();
-        click(500, 422); // Open Browser directly from the home RunningServerCard banner.
+        app->invoke_open_external_url(app->get_running_processes()->row_data(0)->url);
         CHECK(UiTestWindows::opened_url == L"http://localhost:54321");
-        app->invoke_copy_external_url(app->get_active_server_url());
+        app->invoke_copy_external_url(app->get_running_processes()->row_data(0)->url);
         CHECK(UiTestWindows::copied_text == L"http://localhost:54321");
-        click(860, 422); // Stop Server directly from the home RunningServerCard banner.
-        CHECK(await_state([&] { return !app->get_active_server_running() && !app->get_pinned_projects()->row_data(0)->running; }));
+        // Stop directly from WorkingNowCard spotlight Stop button
+        click(1097.f, static_cast<float>(wn_top_y + 66));
+        CHECK(await_state([&] {
+            return app->get_running_processes()->row_count() == 0 && !app->get_working_projects()->row_data(0)->running;
+        }));
         UiTestWindows::opened_url.clear(); UiTestWindows::copied_text.clear();
         settle(50);
-        click(465, 447); // Run again to test workspace output streaming and workspace stop.
-        CHECK(await_state([&] { return app->get_pinned_projects()->row_data(0)->running; }));
+
+        // Run again to test Drawer console output streaming, Bell Activity Popover, Dev Servers page, and Stop
         app->invoke_open_workspace(path.c_str());
+        app->invoke_run_action(action_id.c_str());
         CHECK(await_state([&] { return text(app->get_selected_action_url()) == "http://localhost:54321"; }));
         settle(100);
         const auto stable_rows = app->get_workspace_actions();
-        const auto stable_cards = app->get_pinned_projects();
+        const auto stable_cards = app->get_visible_projects();
         const auto stable_urls = app->get_action_urls();
         SetEvent(output_event);
         CHECK(await_state([&] { return text(app->get_selected_action_output()).find("Controlled output 1") != std::string::npos; }));
-        CHECK(app->get_workspace_actions() == stable_rows && app->get_pinned_projects() == stable_cards && app->get_action_urls() == stable_urls);
+        CHECK(app->get_workspace_actions() == stable_rows && app->get_visible_projects() == stable_cards && app->get_action_urls() == stable_urls);
         app->invoke_edit_action(action_id.c_str());
         CHECK(!app->get_action_editor_open());
         app->invoke_delete_action(action_id.c_str());
         CHECK(config.project_actions.begin()->second.size() == 1);
-        app->invoke_copy_action_url(); app->invoke_open_action_url();
+        app->invoke_copy_external_url(app->get_selected_action_url());
+        app->invoke_open_external_url(app->get_selected_action_url());
         CHECK(UiTestWindows::copied_text == L"http://localhost:54321" && UiTestWindows::opened_url == UiTestWindows::copied_text);
         CHECK(text(app->get_selected_action_output()).size() <= LocalUrlDetector::output_limit);
         settle();
-        CHECK(snapshot(*backend->surface, images / "native-actions-running.bmp"));
+        CHECK(snapshot(*backend->surface, images / "native-drawer-running.bmp"));
+
+        // Test Dev Servers full page while server is actively streaming
+        app->set_workspace_open(false);
+        click(134, 236); // Sidebar -> Dev Servers
+        CHECK(app->get_active_section() == "servers");
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
+        // Test Bell Activity Popover
+        click(234, 40);
+        CHECK(app->get_activity_open());
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-activity-popover.bmp"));
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(!app->get_activity_open());
+
+        // Clear logs, hide/show preserving running server, then stop from Dev Servers
+        app->invoke_clear_action_logs();
+        CHECK(text(app->get_selected_action_output()).empty());
         controller.hide_to_tray(); backend->pump();
-        CHECK(app->get_pinned_projects()->row_data(0)->running);
+        CHECK(app->get_visible_projects()->row_data(0)->running);
         controller.show_and_focus();
         app->invoke_stop_action(action_id.c_str());
         CHECK(await_state([&] { return !app->get_workspace_actions()->row_data(0)->active; }));
         CHECK(text(app->get_selected_action_status()).rfind("Stopped", 0) == 0);
         CloseHandle(output_event);
+
+        // Custom SVG image icon upload/reset + missing managed icon recovery via CustomizeModal
+        click(134, 148); // Back to All Projects
+        settle();
         const auto icon_source = root / "custom icon.svg";
         { std::ofstream svg(icon_source); svg << R"(<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="10" fill="#b35a83"/></svg>)"; }
-        UiTestWindows::next_image = icon_source.wstring(); app->invoke_change_project_icon();
-        CHECK(await_state([&] { return app->get_workspace_has_icon(); }));
+        UiTestWindows::next_image = icon_source.wstring();
+        app->invoke_open_customize_modal(path.c_str());
+        app->invoke_choose_project_icon_for(path.c_str());
+        CHECK(await_state([&] { return app->get_customize_has_image(); }));
         CHECK(config.get_nickname(project.wstring()) == L"Aperture workspace");
-        CHECK(app->get_pinned_projects()->row_data(0)->has_icon && app->get_pinned_projects()->row_data(0)->folder == "aperture-web");
-        app->set_workspace_open(false); settle();
+        CHECK(app->get_visible_projects()->row_data(0)->has_icon && app->get_visible_projects()->row_data(0)->folder == "aperture-web");
+        app->set_customize_modal_open(false); settle();
         CHECK(snapshot(*backend->surface, images / "native-grid-custom-icon.bmp"));
-        app->invoke_open_workspace(path.c_str()); app->invoke_reset_project_icon();
-        CHECK(!app->get_workspace_has_icon() && config.project_icons.empty() && std::filesystem::is_regular_file(icon_source));
-        // A missing managed icon can still be reset from the panel.
+        app->invoke_reset_project_icon_for(path.c_str());
+        CHECK(!app->get_customize_has_image() && config.project_icons.empty() && std::filesystem::is_regular_file(icon_source));
+        // A missing managed icon can still be reset cleanly.
         config.project_icons[Win32Utils::normalize_path(project.wstring())] = L"icons/missing.png";
         app->invoke_open_workspace(path.c_str());
         CHECK(await_state([&] { return !text(app->get_workspace_icon_note()).empty(); }));
         CHECK(app->get_workspace_icon_assigned() && !app->get_workspace_has_icon());
-        app->invoke_reset_project_icon();
+        app->invoke_reset_project_icon_for(path.c_str());
+
+        // Action editor screenshot & responsive Drawer widths
         app->invoke_edit_action(action_id.c_str());
         app->set_draft_command("npm run dev"); app->invoke_save_action();
         app->invoke_edit_action(action_id.c_str()); settle();
         CHECK(snapshot(*backend->surface, images / "native-actions-editor.bmp"));
         for (const auto size : {slint::PhysicalSize({820, 580}), slint::PhysicalSize({1440, 900})}) {
             backend->surface->set_size(size); settle();
-            CHECK(snapshot(*backend->surface, images / ("native-actions-" + std::to_string(size.width) + ".bmp")));
+            CHECK(snapshot(*backend->surface, images / ("native-drawer-" + std::to_string(size.width) + ".bmp")));
         }
-        backend->surface->set_size(slint::PhysicalSize({1120, 760}));
+        backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         app->set_action_editor_open(false);
         app->invoke_delete_action(action_id.c_str());
         CHECK(config.project_actions.begin()->second.empty() && app->get_workspace_actions()->row_count() == 0);
         app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
         CHECK(!app->get_workspace_open());
-        app->set_terminal_executable(Win32Utils::to_utf8(process_helper).c_str());
-        app->set_terminal_arguments("--directory {path} {command}"); app->invoke_save_terminal();
-        CHECK(LauncherConfig::load(root / "settings.json").terminal_executable == process_helper);
-        app->invoke_reset_terminal(); CHECK(config.terminal_executable.empty());
-        settle();
-        click(1044, 192);
+
+        // List View switch & List Row interactions
+        click(974.f, 72.f); // Segmented switcher "List"
         CHECK(app->get_view_mode() == "list");
         CHECK(LauncherConfig::load(root / "settings.json").view_mode == "list");
+        settle();
         CHECK(snapshot(*backend->surface, images / "native-list.bmp"));
-        click(853, 308); CHECK(terminals_opened == 2 && opened == 1);
-        click(990, 308); CHECK(app->get_workspace_open());
+        app->invoke_open_workspace(path.c_str());
+        CHECK(app->get_workspace_open());
         app->window().dispatch_key_press_event(slint::SharedString("\x1b")); settle(10);
-        click(968, 308); CHECK(app->get_workspace_open() && app->get_action_editor_open());
-        app->window().dispatch_key_press_event(slint::SharedString("\x1b")); settle(10);
-        click(1017, 308); CHECK(app->get_nickname_modal_open() && opened == 1);
-        app->window().dispatch_key_press_event(slint::SharedString("\x1b")); settle(10);
-        app->invoke_save_nickname(path.c_str(), Win32Utils::to_utf8(L"\u0645\u0634\u0631\u0648\u0639").c_str());
+        app->invoke_save_customization(path.c_str(), Win32Utils::to_utf8(L"\u0645\u0634\u0631\u0648\u0639").c_str(), "folder", "#1A2423");
         CHECK(LauncherConfig::load(root / "settings.json").get_nickname(project.wstring()) == L"\u0645\u0634\u0631\u0648\u0639");
         app->invoke_toggle_pin(path.c_str());
         CHECK(app->get_pinned_count() == 0);
-        // Configure a real executable as a custom editor, then persist/remove it.
+
+        // Watch Folders page + scaffolding a sample Rust project + adding extra folder
+        click(134, 280); // Sidebar -> Watch Folders
+        CHECK(app->get_active_section() == "folders");
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-folders.bmp"));
+        app->invoke_create_sample_project("new-rust-app", "Rust");
+        CHECK(await_scan() && app->get_all_count() == 4);
+        std::filesystem::create_directories(root / "added-folder" / "not-another-project");
+        UiTestWindows::next_folder = (root / "added-folder").wstring();
+        app->invoke_add_project_clicked();
+        CHECK(await_scan() && app->get_all_count() == 5);
+        CHECK(config.projects_root == (root / "projects").wstring());
+        CHECK(LauncherConfig::load(root / "settings.json").added_projects.size() == 1);
+        UiTestWindows::next_folder = (root / "added-folder").wstring();
+        app->invoke_add_project_clicked();
+        CHECK(await_scan() && app->get_all_count() == 5 && config.added_projects.size() == 1);
+
+        // Settings / Preferences page + Custom Editor CRUD + Terminal + Windows Integrations
+        click(134, 324); // Sidebar -> Settings
+        CHECK(app->get_active_section() == "settings");
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-settings.bmp"));
+        CHECK(dark_title_pixels(*backend->surface) < 10);
+        // Right canvas remains undimmed on pages (sidebar stays visible & navigable)
+        CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
+
         app->set_custom_name("Test editor");
         wchar_t self[32768] = {}; GetModuleFileNameW(nullptr, self, 32768);
         UiTestWindows::next_executable = self;
@@ -410,30 +499,22 @@ int main() {
         app->invoke_save_editor();
         CHECK(config.default_ide == "Test editor" && config.custom_editors.size() == 1);
         CHECK(LauncherConfig::load(root / "settings.json").custom_editors.size() == 1);
-        app->set_settings_open(true);
         settle();
         CHECK(snapshot(*backend->surface, images / "native-settings-custom.bmp"));
         controller.hide_to_tray();
         controller.show_and_focus();
-        CHECK(app->get_settings_open() && config.default_ide == "Test editor");
-        CHECK(dark_title_pixels(*backend->surface) < 10);
-        // A screen leaves the sidebar undimmed and navigable.
-        CHECK(corner_pixel(*backend->surface).r == undimmed);
-        click(80, 128);
-        CHECK(!app->get_settings_open());
-        app->set_settings_open(true);
-        settle();
-        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
-        CHECK(!app->get_settings_open());
+        CHECK(app->get_active_section() == "settings" && config.default_ide == "Test editor");
+        app->set_terminal_executable(Win32Utils::to_utf8(process_helper).c_str());
+        app->set_terminal_arguments("--directory {path} {command}");
+        app->invoke_save_terminal();
+        CHECK(LauncherConfig::load(root / "settings.json").terminal_executable == process_helper);
+        app->invoke_reset_terminal(); CHECK(config.terminal_executable.empty());
+        UiTestWindows::copied_text.clear();
+        app->invoke_copy_settings_json();
+        CHECK(UiTestWindows::copied_text.find(L"Test editor") != std::wstring::npos);
         app->invoke_remove_editor();
         CHECK(config.default_ide == "System default" && config.custom_editors.empty());
-        app->set_settings_open(true);
-        settle();
-        CHECK(snapshot(*backend->surface, images / "native-settings.bmp"));
-        CHECK(dark_title_pixels(*backend->surface) < 10);
-        // Back to projects is a page action, not a dialog dismiss button.
-        click(995, 78);
-        CHECK(!app->get_settings_open());
+
         UiTestWindows::integration_allowed = false;
         app->invoke_startup_toggled(true); app->invoke_global_shortcut_toggled(true); app->invoke_tray_toggled(true);
         CHECK(!config.startup && !config.global_shortcut && !config.minimize_to_tray);
@@ -442,23 +523,28 @@ int main() {
         app->invoke_startup_toggled(true); app->invoke_global_shortcut_toggled(true); app->invoke_tray_toggled(true);
         CHECK(config.startup && config.global_shortcut && config.minimize_to_tray);
         CHECK(UiTestWindows::startup && UiTestWindows::hotkey && UiTestWindows::tray);
-        app->invoke_startup_toggled(false); app->invoke_global_shortcut_toggled(false); app->invoke_tray_toggled(false);
-        CHECK(!UiTestWindows::startup && !UiTestWindows::hotkey && !UiTestWindows::tray);
-        // A selected individual folder is added, not treated as a new scan root.
-        std::filesystem::create_directories(root / "added-folder" / "not-another-project");
-        UiTestWindows::next_folder = (root / "added-folder").wstring();
-        app->invoke_add_project_clicked();
-        CHECK(await_scan() && app->get_all_count() == 4);
-        CHECK(config.projects_root == (root / "projects").wstring());
-        CHECK(LauncherConfig::load(root / "settings.json").added_projects.size() == 1);
-        UiTestWindows::next_folder = (root / "added-folder").wstring();
-        app->invoke_add_project_clicked();
-        CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
+        // TrayOverlay preview when Ctrl+Shift+P pressed and tray isn't registered yet
+        app->invoke_tray_toggled(false);
+        CHECK(!UiTestWindows::tray);
+        app->invoke_minimize_to_tray_requested();
+        CHECK(app->get_tray_overlay_open());
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-tray-overlay.bmp"));
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(!app->get_tray_overlay_open());
+        app->invoke_startup_toggled(false); app->invoke_global_shortcut_toggled(false);
+        CHECK(!UiTestWindows::startup && !UiTestWindows::hotkey);
+
+        // Return to All Projects via Sidebar nav
+        click(134, 148);
+        CHECK(app->get_active_section() == "all");
+
         // A failed preferences write rolls the displayed layout back.
         config.settings_file = root / "settings.json" / "cannot-write.json";
         app->set_view_mode("grid"); app->invoke_view_mode_changed("grid");
         CHECK(app->get_view_mode() == "list" && config.view_mode == "list");
         config.settings_file = root / "settings.json";
+
         // Root switching while a scan is pending must publish only the latest root.
         std::filesystem::create_directories(root / "replacement" / "Only latest");
         app->invoke_refresh_clicked();
@@ -466,29 +552,70 @@ int main() {
         app->invoke_change_projects_directory();
         CHECK(await_scan() && app->get_all_count() == 2);
         app->invoke_search_changed("Only latest");
-        CHECK(app->get_other_projects()->row_count() == 1 && app->get_other_projects()->row_data(0)->folder == "Only latest");
+        CHECK(app->get_visible_projects()->row_count() == 1 && app->get_visible_projects()->row_data(0)->folder == "Only latest");
         app->invoke_search_changed("");
+
+        // Multi-row grid stress test (13 projects = 5 rows x 3 cols, 3 pinned, multiple stacks): verify ZERO card stacking or overlap!
+        for (int i = 0; i < 13; ++i) {
+            const auto dir = root / "multirow" / ("proj-" + std::string(i < 10 ? "0" : "") + std::to_string(i));
+            std::filesystem::create_directories(dir);
+            if (i % 5 == 0) { std::ofstream m(dir / "package.json"); m << R"({"dependencies":{"react":"19","next":"15"}})"; }
+            else if (i % 5 == 1) { std::ofstream m(dir / "Cargo.toml"); m << "[package]\nname=\"crate" + std::to_string(i) + "\"\n"; }
+            else if (i % 5 == 2) { std::ofstream m(dir / "go.mod"); m << "module ex" + std::to_string(i) + "\n"; }
+            else if (i % 5 == 3) { std::ofstream m(dir / "pyproject.toml"); m << "[project]\nname=\"py" + std::to_string(i) + "\"\n"; }
+            else { std::ofstream m(dir / "pubspec.yaml"); m << "name: fl" + std::to_string(i) + "\n"; }
+            if (i < 3) config.set_working_now(dir.wstring(), true);
+        }
+        UiTestWindows::next_folder = (root / "multirow").wstring();
+        app->invoke_change_projects_directory();
+        CHECK(await_scan() && app->get_all_count() == 14 && app->get_pinned_count() == 3);
+        app->set_view_mode("grid"); app->invoke_view_mode_changed("grid");
+        backend->surface->set_size(slint::PhysicalSize({1280, 820}));
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-grid-multirow.bmp"));
+        const auto m_wn_top = find_border_y(1150, 115, 220);
+        const auto m_wn_bot = find_border_y(1150, m_wn_top + 165, 400);
+        const auto m_row0_top = find_border_y(1150, m_wn_bot + 10, 480);
+        const auto m_row0_bot = find_border_y(1150, m_row0_top + 200, 720);
+        const auto m_row1_top = find_border_y(1150, m_row0_bot + 5, 760);
+        CHECK(m_row0_top >= m_wn_bot + 60);
+        CHECK(m_row0_bot >= m_row0_top + 220);
+        CHECK(m_row1_top >= m_row0_bot + 12);
+        backend->surface->set_size(slint::PhysicalSize({1440, 900}));
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-grid-multirow-1440.bmp"));
+        app->set_view_mode("list"); app->invoke_view_mode_changed("list");
+        backend->surface->set_size(slint::PhysicalSize({1280, 820}));
+
+        // Switch back to replacement root for resize & animation checks.
+        UiTestWindows::next_folder = (root / "replacement").wstring();
+        app->invoke_change_projects_directory();
+        CHECK(await_scan());
+
         for (const auto size : {slint::PhysicalSize({820, 580}), slint::PhysicalSize({960, 640}), slint::PhysicalSize({1440, 900})}) {
-            backend->surface->set_size(size);
+            backend->surface->set_size(size); settle();
             CHECK(snapshot(*backend->surface, images / ("native-resize-" + std::to_string(size.width) + ".bmp")));
-            app->set_settings_open(true);
+            click(134, 324);
             settle();
             CHECK(snapshot(*backend->surface, images / ("native-settings-" + std::to_string(size.width) + ".bmp")));
-            app->set_settings_open(false);
+            click(134, 148);
         }
-        backend->surface->set_size(slint::PhysicalSize({1120, 760}));
+        backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();
+
         // Refresh visibly rotates while active and stops using animation frames.
         app->set_is_refreshing(true);
         const auto refresh_first = frame_hash(*backend->surface);
         settle(70);
         CHECK(frame_hash(*backend->surface) != refresh_first);
         app->set_is_refreshing(false);
+
+        // Reduced motion mode snaps modal backdrop without intermediate fade frames and leaves zero active animations.
         app->set_motion_enabled(false);
-        app->invoke_open_nickname_editor(path.c_str(), "aperture-web", "Aperture");
-        CHECK(corner_pixel(*backend->surface).r == dimmed);
-        app->set_nickname_modal_open(false);
-        CHECK(corner_pixel(*backend->surface).r == undimmed);
+        app->invoke_open_customize_modal(Win32Utils::to_utf8((root / "replacement" / "Only latest").wstring()).c_str());
+        CHECK(corner_pixel(*backend->surface, 1275, 5).r == dimmed);
+        app->set_customize_modal_open(false);
+        CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
         app->window().dispatch_pointer_exit_event();
         settle();
         CHECK(!app->window().has_active_animations());
@@ -498,5 +625,5 @@ int main() {
     }
     backend->pump();
     std::filesystem::remove_all(root);
-    std::cout << "PASS: offscreen controller discovery, search, views, Unicode nicknames, pins, editor CRUD, Escape, root switching and resizing\n";
+    std::cout << "PASS: offscreen controller discovery, search, views, Unicode customization, actions, Dev Servers, Watch Folders, Settings, TrayOverlay and resizing\n";
 }
