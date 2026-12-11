@@ -26,6 +26,50 @@ std::string make_detected_id(const std::string& name) {
     if (id.size() > 64) id.resize(64);
     return id;
 }
+std::string to_lower_ascii(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+bool is_non_run_script(const std::string& lname) {
+    static const char* EXACT[] = {
+        "build", "lint", "format", "fmt", "test", "tests", "typecheck", "check", "clean",
+        "prepare", "prebuild", "postbuild", "preinstall", "postinstall", "deploy", "release",
+        "compile", "pack", "audit", "fix", "docs", "generate", "codegen", "migrate"
+    };
+    for (const char* item : EXACT) if (lname == item) return true;
+    static const char* PREFIXES[] = {
+        "build:", "build-", "lint:", "lint-", "test:", "test-", "format:", "format-",
+        "check:", "typecheck:", "clean:", "deploy:", "prebuild", "postbuild", "pretest", "posttest", "prepublish"
+    };
+    for (const char* p : PREFIXES) if (lname.rfind(p, 0) == 0) return true;
+    return false;
+}
+int exact_dev_tier(const std::string& lname) {
+    static const char* NAMES[] = { "dev", "run", "start", "serve", "develop", "server", "local" };
+    for (int i = 0; i < 7; ++i) if (lname == NAMES[i]) return i;
+    return -1;
+}
+bool is_dev_like_script(const std::string& lname, const std::string& lcmd) {
+    if (is_non_run_script(lname)) return false;
+    static const char* NAME_HINTS[] = { "dev", "run", "start", "serve", "preview", "watch", "server", "app", "web" };
+    for (const char* h : NAME_HINTS) if (lname.find(h) != std::string::npos) return true;
+    static const char* CMD_HINTS[] = {
+        " dev", " start", " serve", "vite", "next dev", "nodemon", "tsx ",
+        "cargo run", "go run", "flutter run", "uvicorn", "flask run", "runserver"
+    };
+    for (const char* h : CMD_HINTS) if (lcmd.find(h) != std::string::npos) return true;
+    return false;
+}
+int primary_action_rank(const QuickAction& a) {
+    const bool is_custom = a.id.rfind("detected-", 0) != 0;
+    const auto lname = to_lower_ascii(a.name);
+    const auto lcmd = to_lower_ascii(Win32Utils::to_utf8(a.command));
+    const int exact = exact_dev_tier(lname);
+    if (exact >= 0) return is_custom ? exact : (10 + exact);
+    if (is_dev_like_script(lname, lcmd)) return is_custom ? 8 : 20;
+    if (!is_non_run_script(lname)) return is_custom ? 30 : 40;
+    return is_custom ? 50 : 60;
+}
 }
 WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> window, LauncherConfig& profile,
     ProjectManager& manager, Hooks callbacks, std::wstring helper)
@@ -140,7 +184,23 @@ std::vector<QuickAction> WorkspaceController::detect_project_scripts(const std::
             }
         } catch (...) {}
     }
+    std::stable_sort(detected.begin(), detected.end(), [](const QuickAction& a, const QuickAction& b) {
+        return primary_action_rank(a) < primary_action_rank(b);
+    });
     return detected;
+}
+const QuickAction* WorkspaceController::primary_action(const std::vector<QuickAction>& list) {
+    if (list.empty()) return nullptr;
+    const QuickAction* best = &list.front();
+    int best_rank = primary_action_rank(*best);
+    for (size_t i = 1; i < list.size(); ++i) {
+        const int r = primary_action_rank(list[i]);
+        if (r < best_rank) {
+            best = &list[i];
+            best_rank = r;
+        }
+    }
+    return best;
 }
 std::vector<QuickAction> WorkspaceController::all_actions(const std::wstring& path) const {
     std::vector<QuickAction> combined;
@@ -277,7 +337,7 @@ void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
     const auto assigned = association(config.project_icons, project.wpath);
     if (assigned != config.project_icons.end()) data.custom_icon = icon_image(assigned->second, data.has_icon);
     const auto list = all_actions(project.wpath);
-    if (!list.empty()) data.default_action_name = list.front().name.c_str();
+    if (const auto* primary = primary_action(list)) data.default_action_name = primary->name.c_str();
     for (const auto& action : list) {
         const auto snapshot = state(project.wpath, action);
         if (!snapshot.active() || !action.managed) continue;
@@ -313,7 +373,9 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
     for (const auto& a : list) {
         if (state(found->wpath, a).active()) { initial_action = a.id; break; }
     }
-    if (initial_action.empty() && !list.empty()) initial_action = list.front().id;
+    if (initial_action.empty()) {
+        if (const auto* primary = primary_action(list)) initial_action = primary->id;
+    }
     if (!initial_action.empty()) app->set_selected_action_id(initial_action.c_str());
     refresh_panel();
 }

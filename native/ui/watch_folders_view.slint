@@ -1,4 +1,5 @@
 import { ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
 import { WatchedFolderData, ActivityEventData } from "components.slint";
 import { RefreshIcon, FolderSearchIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "icons.slint";
 
@@ -43,13 +44,17 @@ export component WatchFoldersView inherits VerticalLayout {
                     spacing: 2px;
                     Text {
                         text: "Watched directories";
-                        font-size: 16px;
+                        font-family: Theme.font-sans;
+                        font-size: 15.5px;
                         font-weight: 600;
+                        letter-spacing: -0.15px;
                         color: #1A1D1F;
                     }
                     Text {
                         text: "Changes on disk trigger automatic re-indexing of tech stacks and live Git branch status.";
+                        font-family: Theme.font-sans;
                         font-size: 13px;
+                        font-weight: 400;
                         color: #7A8288;
                         wrap: word-wrap;
                     }
@@ -64,7 +69,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     rs-row := HorizontalLayout {
                         padding-left: 14px; padding-right: 14px; spacing: 8px;
                         RefreshIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #FFFFFF; }
-                        Text { text: root.is_refreshing ? "Scanning…" : "Rescan Now"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                        Text { text: root.is_refreshing ? "Scanning…" : "Rescan Now"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                     }
                     rs-touch := TouchArea { mouse-cursor: pointer; clicked => { root.rescan(); } }
                 }
@@ -109,15 +114,17 @@ export component WatchFoldersView inherits VerticalLayout {
                                     alignment: start;
                                     Text {
                                         text: folder.path;
-                                        font-family: "JetBrains Mono";
-                                        font-size: 13.5px;
-                                        font-weight: 600;
+                                        font-family: Theme.font-mono;
+                                        font-size: 12px;
+                                        font-weight: 400;
                                         color: #1A1D1F;
                                         overflow: elide;
                                     }
                                     Text {
                                         text: folder.is_primary ? "· Primary PROJECTS root" : "· Extra folder";
+                                        font-family: Theme.font-sans;
                                         font-size: 12px;
+                                        font-weight: 400;
                                         color: #7A8288;
                                         vertical-alignment: center;
                                     }
@@ -125,7 +132,9 @@ export component WatchFoldersView inherits VerticalLayout {
 
                                 Text {
                                     text: (folder.exists ? "Active disk watcher" : "Folder missing on disk") + " · " + folder.project_count + (folder.project_count == 1 ? " project discovered" : " projects discovered");
+                                    font-family: Theme.font-sans;
                                     font-size: 12.5px;
+                                    font-weight: 400;
                                     color: #7A8288;
                                 }
                             }
@@ -141,7 +150,7 @@ export component WatchFoldersView inherits VerticalLayout {
                                 background: ch-t.has-hover ? #F5F6F6 : #FFFFFF;
                                 border-width: 1px;
                                 border-color: #E2E4E5;
-                                ch-txt := Text { text: "Change root…"; font-size: 12px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                ch-txt := Text { text: "Change root…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                                 ch-t := TouchArea { mouse-cursor: pointer; clicked => { root.change_primary_root(); } }
                             }
 
@@ -153,7 +162,7 @@ export component WatchFoldersView inherits VerticalLayout {
                                 rm-r := HorizontalLayout {
                                     padding-left: 10px; padding-right: 10px; spacing: 6px;
                                     TrashIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #DC2626; }
-                                    Text { text: "Remove"; font-size: 12.5px; color: #DC2626; vertical-alignment: center; }
+                                    Text { text: "Remove"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #DC2626; vertical-alignment: center; }
                                 }
                                 rm-t := TouchArea { mouse-cursor: pointer; clicked => { root.remove_folder(folder.path); } }
                             }
@@ -170,6 +179,7 @@ export component WatchFoldersView inherits VerticalLayout {
 
                 Text {
                     text: "Add extra folder to watch";
+                    font-family: Theme.font-sans;
                     font-size: 13px;
                     font-weight: 500;
                     color: #1A1D1F;
@@ -190,11 +200,11 @@ export component WatchFoldersView inherits VerticalLayout {
                         if root.folder_input == "" : Text {
                             x: 14px; width: parent.width - 28px; height: parent.height;
                             text: "Enter a folder path on disk, or click Browse…";
-                            font-size: 13px; color: #9CA3AF; vertical-alignment: center;
+                            font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #9CA3AF; vertical-alignment: center;
                         }
                         fp-in := TextInput {
                             x: 14px; width: parent.width - 28px; height: parent.height;
-                            text <=> root.folder_input; font-family: "JetBrains Mono"; font-size: 13px;
+                            text <=> root.folder_input; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                             color: #1A1D1F; vertical-alignment: center; single-line: true;
                         }
                     }
@@ -206,7 +216,7 @@ export component WatchFoldersView inherits VerticalLayout {
                         background: bf-t.has-hover ? #F5F6F6 : #FFFFFF;
                         border-width: 1px;
                         border-color: #E2E4E5;
-                        Text { text: "Browse…"; font-size: 13px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         bf-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_add_folder(); } }
                     }
 
@@ -218,7 +228,7 @@ export component WatchFoldersView inherits VerticalLayout {
                         af-r := HorizontalLayout {
                             padding-left: 16px; padding-right: 16px; spacing: 6px;
                             FolderPlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
-                            Text { text: "Add Folder"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                            Text { text: "Add Folder"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                         }
                         af-t := TouchArea {
                             mouse-cursor: pointer;
@@ -253,13 +263,17 @@ export component WatchFoldersView inherits VerticalLayout {
                 spacing: 2px;
                 Text {
                     text: "Scaffold new project in PROJECTS directory";
-                    font-size: 16px;
+                    font-family: Theme.font-sans;
+                    font-size: 15.5px;
                     font-weight: 600;
+                    letter-spacing: -0.15px;
                     color: #1A1D1F;
                 }
                 Text {
                     text: "Creates a real project folder with its stack manifest on disk so the watcher discovers it automatically.";
+                    font-family: Theme.font-sans;
                     font-size: 13px;
+                    font-weight: 400;
                     color: #7A8288;
                     wrap: word-wrap;
                 }
@@ -272,17 +286,17 @@ export component WatchFoldersView inherits VerticalLayout {
                     horizontal-stretch: 2;
                     min-width: 0px;
                     spacing: 4px;
-                    Text { text: "Folder name"; font-size: 12.5px; font-weight: 500; color: #4B5563; }
+                    Text { text: "Folder name"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; }
                     Rectangle {
                         height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
                         border-color: sp-in.has-focus ? #1A2423 : #DCDFE0;
                         if root.sample_name == "" : Text {
                             x: 14px; width: parent.width - 28px; height: parent.height;
-                            text: "e.g. vector-indexer"; font-size: 13px; color: #9CA3AF; vertical-alignment: center;
+                            text: "e.g. vector-indexer"; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #9CA3AF; vertical-alignment: center;
                         }
                         sp-in := TextInput {
                             x: 14px; width: parent.width - 28px; height: parent.height;
-                            text <=> root.sample_name; font-family: "JetBrains Mono"; font-size: 13px;
+                            text <=> root.sample_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                             color: #1A1D1F; vertical-alignment: center; single-line: true;
                         }
                     }
@@ -292,7 +306,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     horizontal-stretch: 1;
                     min-width: 140px;
                     spacing: 4px;
-                    Text { text: "Tech stack"; font-size: 12.5px; font-weight: 500; color: #4B5563; }
+                    Text { text: "Tech stack"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; }
                     ComboBox {
                         height: 40px;
                         model: root.stack_choices;
@@ -311,7 +325,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     cr-p := HorizontalLayout {
                         padding-left: 16px; padding-right: 16px; spacing: 6px;
                         PlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
-                        Text { text: "Create & Auto-Discover"; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                        Text { text: "Create & Auto-Discover"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                     }
                     crp-t := TouchArea {
                         mouse-cursor: pointer;
@@ -339,14 +353,18 @@ export component WatchFoldersView inherits VerticalLayout {
 
             Text {
                 text: "Recent watcher & launch activity";
-                font-size: 16px;
+                font-family: Theme.font-sans;
+                font-size: 15.5px;
                 font-weight: 600;
+                letter-spacing: -0.15px;
                 color: #1A1D1F;
             }
 
             if root.activity_events.length == 0 : Text {
                 text: "No filesystem events recorded yet. Add a folder or create a project to see live discovery updates.";
+                font-family: Theme.font-sans;
                 font-size: 13.5px;
+                font-weight: 400;
                 color: #7A8288;
                 wrap: word-wrap;
             }
@@ -367,11 +385,11 @@ export component WatchFoldersView inherits VerticalLayout {
                             padding-top: 8px; padding-bottom: 8px; spacing: 12px; alignment: space-between;
                             HorizontalLayout {
                                 horizontal-stretch: 1; min-width: 0px; spacing: 8px;
-                                Text { text: evt.label; font-size: 13px; font-weight: 500; color: #1A1D1F; }
-                                Text { horizontal-stretch: 1; min-width: 0px; text: evt.detail; font-size: 13px; color: #7A8288; overflow: elide; }
+                                Text { text: evt.label; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                                Text { horizontal-stretch: 1; min-width: 0px; text: evt.detail; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #7A8288; overflow: elide; }
                             }
                             Text {
-                                text: evt.timestamp; font-family: "JetBrains Mono"; font-size: 12px;
+                                text: evt.timestamp; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                                 color: #9CA3AF; vertical-alignment: center;
                             }
                         }

@@ -559,7 +559,10 @@ int main() {
         for (int i = 0; i < 13; ++i) {
             const auto dir = root / "multirow" / ("proj-" + std::string(i < 10 ? "0" : "") + std::to_string(i));
             std::filesystem::create_directories(dir);
-            if (i % 5 == 0) { std::ofstream m(dir / "package.json"); m << R"({"dependencies":{"react":"19","next":"15"}})"; }
+            if (i % 5 == 0) {
+                std::ofstream m(dir / "package.json");
+                m << R"({"dependencies":{"react":"19","next":"15"},"scripts":{"build":"next build","dev":"next dev","lint":"eslint"}})";
+            }
             else if (i % 5 == 1) { std::ofstream m(dir / "Cargo.toml"); m << "[package]\nname=\"crate" + std::to_string(i) + "\"\n"; }
             else if (i % 5 == 2) { std::ofstream m(dir / "go.mod"); m << "module ex" + std::to_string(i) + "\n"; }
             else if (i % 5 == 3) { std::ofstream m(dir / "pyproject.toml"); m << "[project]\nname=\"py" + std::to_string(i) + "\"\n"; }
@@ -569,6 +572,8 @@ int main() {
         UiTestWindows::next_folder = (root / "multirow").wstring();
         app->invoke_change_projects_directory();
         CHECK(await_scan() && app->get_all_count() == 14 && app->get_pinned_count() == 3);
+        CHECK(app->get_working_projects()->row_count() == 3);
+        CHECK(text(app->get_working_projects()->row_data(0)->default_action_name) == "dev");
         app->set_view_mode("grid"); app->invoke_view_mode_changed("grid");
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();

@@ -21,6 +21,24 @@ std::string stack_color_for(const std::string& stack, size_t hash_val) {
     if (stack == "Vue") return "#3F9F79";
     if (stack == "Astro") return "#D5678B";
     if (stack == "Angular") return "#DC2626";
+    if (stack == "Svelte") return "#EA580C";
+    if (stack == "Vite") return "#7C3AED";
+    if (stack == "Electron") return "#0891B2";
+    if (stack == "JavaScript") return "#CA8A04";
+    if (stack == "Dart") return "#0284C7";
+    if (stack == "Java") return "#EA580C";
+    if (stack == "Kotlin") return "#7C3AED";
+    if (stack == ".NET" || stack == "F#") return "#6D28D9";
+    if (stack == "Swift") return "#EA580C";
+    if (stack == "PHP") return "#4F46E5";
+    if (stack == "Ruby") return "#DC2626";
+    if (stack == "Zig") return "#D97706";
+    if (stack == "Elixir") return "#7C3AED";
+    if (stack == "HTML") return "#EA580C";
+    if (stack == "CSS") return "#2563EB";
+    if (stack == "C") return "#475569";
+    if (stack == "Shell") return "#0F766E";
+    if (stack == "Solidity") return "#374151";
     static const std::vector<std::string> palette = {
         "#1A2423", "#2563EB", "#D97706", "#0891B2", "#16A34A", "#7C3AED", "#0F766E"
     };
@@ -214,8 +232,11 @@ void ProjectManager::analyze_project(ProjectItem& item, const std::filesystem::p
         if (has_dep("react-native")) add_stack("React Native");
         if (has_react) add_stack("React");
         if (has_dep("vue")) add_stack("Vue");
+        if (has_dep("svelte") || std::filesystem::exists(dir_path / "svelte.config.js", ec)
+            || std::filesystem::exists(dir_path / "svelte.config.ts", ec)) add_stack("Svelte");
         if (has_dep("astro")) add_stack("Astro");
         if (content.find("\"@angular") != std::string::npos) add_stack("Angular");
+        if (has_dep("electron")) add_stack("Electron");
         if (has_ts) add_stack("TypeScript");
         if (!has_next && !has_react) add_stack("Node.js");
 
@@ -225,9 +246,11 @@ void ProjectManager::analyze_project(ProjectItem& item, const std::filesystem::p
         else if (has_dep("react-native")) item.type = "React Native";
         else if (has_react) item.type = "React";
         else if (has_dep("vue")) { item.type = "Vue"; item.tag = "V"; }
+        else if (has_dep("svelte") || std::filesystem::exists(dir_path / "svelte.config.js", ec)
+            || std::filesystem::exists(dir_path / "svelte.config.ts", ec)) { item.type = "Svelte"; item.tag = "SV"; }
         else if (has_dep("astro")) { item.type = "Astro"; item.tag = "MD"; }
         else if (content.find("\"@angular") != std::string::npos) { item.type = "Angular"; item.tag = "NG"; }
-        else if (has_dep("vite")) item.type = "Vite";
+        else if (has_dep("vite")) { item.type = "Vite"; add_stack("Vite"); }
         else if (has_dep("electron")) item.type = "Electron";
     }
     if (std::filesystem::exists(dir_path / "Cargo.toml", ec)) {
@@ -250,6 +273,99 @@ void ProjectManager::analyze_project(ProjectItem& item, const std::filesystem::p
     if (std::filesystem::exists(dir_path / "pubspec.yaml", ec)) {
         add_stack("Flutter");
         if (item.type == "Folder") { item.type = "Flutter"; item.tag = "Dart"; }
+    }
+    if (std::filesystem::exists(dir_path / "composer.json", ec)) {
+        add_stack("PHP");
+        if (item.type == "Folder") { item.type = "PHP"; item.tag = "PHP"; }
+    }
+    if (std::filesystem::exists(dir_path / "Gemfile", ec)) {
+        add_stack("Ruby");
+        if (item.type == "Folder") { item.type = "Ruby"; item.tag = "RB"; }
+    }
+    if (std::filesystem::exists(dir_path / "Package.swift", ec)) {
+        add_stack("Swift");
+        if (item.type == "Folder") { item.type = "Swift"; item.tag = "SW"; }
+    }
+    if (std::filesystem::exists(dir_path / "build.zig", ec)) {
+        add_stack("Zig");
+        if (item.type == "Folder") { item.type = "Zig"; item.tag = "ZIG"; }
+    }
+    if (std::filesystem::exists(dir_path / "mix.exs", ec)) {
+        add_stack("Elixir");
+        if (item.type == "Folder") { item.type = "Elixir"; item.tag = "EX"; }
+    }
+    if (std::filesystem::exists(dir_path / "build.sbt", ec)) {
+        add_stack("Scala");
+        if (item.type == "Folder") { item.type = "Scala"; item.tag = "SC"; }
+    }
+    if (std::filesystem::exists(dir_path / "build.gradle.kts", ec)) {
+        add_stack("Kotlin");
+        if (item.type == "Folder") { item.type = "Kotlin"; item.tag = "KT"; }
+    } else if (std::filesystem::exists(dir_path / "pom.xml", ec) || std::filesystem::exists(dir_path / "build.gradle", ec)) {
+        add_stack("Java");
+        if (item.type == "Folder") { item.type = "Java"; item.tag = "JV"; }
+    }
+    if (std::filesystem::exists(dir_path / "foundry.toml", ec) || std::filesystem::exists(dir_path / "hardhat.config.js", ec)
+        || std::filesystem::exists(dir_path / "hardhat.config.ts", ec)) {
+        add_stack("Solidity");
+        if (item.type == "Folder") { item.type = "Solidity"; item.tag = "SOL"; }
+    }
+    if (std::filesystem::exists(dir_path / "project.clj", ec) || std::filesystem::exists(dir_path / "deps.edn", ec)) {
+        add_stack("Clojure");
+        if (item.type == "Folder") { item.type = "Clojure"; item.tag = "CLJ"; }
+    }
+    if (std::filesystem::exists(dir_path / "dune-project", ec)) {
+        add_stack("OCaml");
+        if (item.type == "Folder") { item.type = "OCaml"; item.tag = "ML"; }
+    }
+    if (std::filesystem::exists(dir_path / "stack.yaml", ec)) {
+        add_stack("Haskell");
+        if (item.type == "Folder") { item.type = "Haskell"; item.tag = "HS"; }
+    }
+    if (item.type == "Folder") {
+        std::filesystem::directory_iterator dit(dir_path, ec), dend;
+        int checked = 0;
+        while (!ec && dit != dend && checked < 64) {
+            if (dit->is_regular_file(ec)) {
+                auto ext = dit->path().extension().string();
+                std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                auto set_fallback = [&](const char* type, const char* tag) {
+                    add_stack(type);
+                    if (item.type == "Folder") { item.type = type; item.tag = tag; }
+                };
+                if (ext == ".csproj" || ext == ".sln") set_fallback(".NET", ".NET");
+                else if (ext == ".fsproj") set_fallback("F#", "F#");
+                else if (ext == ".cabal") set_fallback("Haskell", "HS");
+                else if (ext == ".py") set_fallback("Python", "PY");
+                else if (ext == ".ts" || ext == ".tsx") set_fallback("TypeScript", "TS");
+                else if (ext == ".js" || ext == ".jsx" || ext == ".mjs") set_fallback("JavaScript", "JS");
+                else if (ext == ".html" || ext == ".htm") set_fallback("HTML", "HTM");
+                else if (ext == ".cpp" || ext == ".cc" || ext == ".cxx") set_fallback("C++", "C++");
+                else if (ext == ".c") set_fallback("C", "C");
+                else if (ext == ".kt" || ext == ".kts") set_fallback("Kotlin", "KT");
+                else if (ext == ".java") set_fallback("Java", "JV");
+                else if (ext == ".dart") set_fallback("Dart", "DT");
+                else if (ext == ".swift") set_fallback("Swift", "SW");
+                else if (ext == ".php") set_fallback("PHP", "PHP");
+                else if (ext == ".rb") set_fallback("Ruby", "RB");
+                else if (ext == ".lua") set_fallback("Lua", "LUA");
+                else if (ext == ".sol") set_fallback("Solidity", "SOL");
+                else if (ext == ".zig") set_fallback("Zig", "ZIG");
+                else if (ext == ".sh" || ext == ".bash") set_fallback("Shell", "SH");
+                else if (ext == ".r") set_fallback("R", "R");
+                else if (ext == ".jl") set_fallback("Julia", "JL");
+                else if (ext == ".pl") set_fallback("Perl", "PL");
+                else if (ext == ".nim") set_fallback("Nim", "NIM");
+                else if (ext == ".erl") set_fallback("Erlang", "ERL");
+                else if (ext == ".f90" || ext == ".f95") set_fallback("Fortran", "F90");
+                else if (ext == ".groovy") set_fallback("Groovy", "GRV");
+                else if (ext == ".wat" || ext == ".wasm") set_fallback("WebAssembly", "WASM");
+                else if (ext == ".graphql" || ext == ".gql") set_fallback("GraphQL", "GQL");
+                if (item.type != "Folder") break;
+            }
+            ++checked;
+            dit.increment(ec);
+        }
     }
 
     if (item.stacks.empty()) {

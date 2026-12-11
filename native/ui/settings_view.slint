@@ -1,5 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
-import { EditorCardItem, DarkToggleSwitch } from "components.slint";
+import { Theme } from "theme.slint";
+import { EditorCardItem, EditorLogoBadge, DarkToggleSwitch } from "components.slint";
 import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, CopyIcon, DownloadIcon, MinimizeIcon } from "icons.slint";
 
 export component SettingsView inherits VerticalLayout {
@@ -50,6 +51,7 @@ export component SettingsView inherits VerticalLayout {
             padding-left: 16px; padding-right: 16px;
             Text {
                 text: root.saved_notice;
+                font-family: Theme.font-sans;
                 font-size: 13px;
                 font-weight: 500;
                 color: #15803D;
@@ -80,13 +82,17 @@ export component SettingsView inherits VerticalLayout {
                     spacing: 2px;
                     Text {
                         text: "Default editor for one-click launch";
-                        font-size: 16px;
+                        font-family: Theme.font-sans;
+                        font-size: 15.5px;
                         font-weight: 600;
+                        letter-spacing: -0.15px;
                         color: #1A1D1F;
                     }
                     Text {
                         text: "Choose which editor opens immediately when clicking any project card.";
+                        font-family: Theme.font-sans;
                         font-size: 13px;
+                        font-weight: 400;
                         color: #7A8288;
                     }
                 }
@@ -98,59 +104,82 @@ export component SettingsView inherits VerticalLayout {
                     background: det-t.has-hover ? #F5F6F6 : #FFFFFF;
                     border-width: 1px;
                     border-color: #E2E4E5;
-                    det-txt := Text { text: "Detect editors"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                    det-txt := Text { text: "Detect editors"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                     det-t := TouchArea { mouse-cursor: pointer; clicked => { root.detect_editors(); } }
                 }
             }
 
-            // 3-Column Selector Grid
+            // Responsive Editor Selector Grid (3 cols on desktop, 2 cols on compact widths)
             VerticalLayout {
                 spacing: 12px;
-                property <int> rows: Math.ceil(root.editor_cards.length / 3);
+                property <int> cols: root.width < 660px ? 2 : 3;
+                property <int> rows: Math.ceil(root.editor_cards.length / cols);
 
                 for r in rows : HorizontalLayout {
                     spacing: 12px;
-                    for c in 3 : Rectangle {
+                    for c in cols : Rectangle {
                         horizontal-stretch: 1;
                         min-width: 0px;
-                        height: 82px;
-                        property <int> idx: r * 3 + c;
+                        height: 84px;
+                        property <int> idx: r * cols + c;
                         if idx < root.editor_cards.length : Rectangle {
                             property <EditorCardItem> card: root.editor_cards[idx];
                             property <bool> is_sel: card.index == root.selected_editor_index;
                             width: parent.width;
-                            height: 82px;
-                            border-radius: 12px;
+                            height: 84px;
+                            border-radius: 14px;
                             background: is_sel ? #FFFDF5 : #FFFFFF;
-                            border-width: 1px;
+                            border-width: is_sel ? 1.5px : 1px;
                             border-color: is_sel ? #E5A910 : (ed-h.has-hover ? #D0D3D4 : #EAEBEB);
 
-                            VerticalLayout {
-                                padding: 16px;
-                                spacing: 6px;
+                            HorizontalLayout {
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                padding-top: 12px;
+                                padding-bottom: 12px;
+                                spacing: 12px;
 
-                                HorizontalLayout {
-                                    alignment: space-between;
-                                    Text {
-                                        text: card.label + (card.available ? "" : " (missing)");
-                                        font-size: 14px;
-                                        font-weight: 600;
-                                        color: card.available ? #1A1D1F : #9CA3AF;
-                                        overflow: elide;
-                                    }
-
-                                    if is_sel : Rectangle {
-                                        width: 20px; height: 20px; border-radius: 10px; background: #E5A910;
-                                        CheckIcon { x: 4px; y: 4px; icon_size: 12px; stroke_w: 2.5px; icon_color: #FFFFFF; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    EditorLogoBadge {
+                                        icon_id: card.icon_id;
+                                        available: card.available;
+                                        selected: is_sel;
                                     }
                                 }
 
-                                Text {
-                                    text: card.hint;
-                                    font-family: "JetBrains Mono";
-                                    font-size: 12px;
-                                    color: #7A8288;
-                                    overflow: elide;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 3px;
+
+                                    Text {
+                                        text: card.label + (card.available ? "" : " (missing)");
+                                        font-family: Theme.font-sans;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        color: card.available ? #1A1D1F : #9CA3AF;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: card.hint;
+                                        font-family: Theme.font-mono;
+                                        font-size: 12px;
+                                        font-weight: 400;
+                                        color: #7A8288;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                if is_sel : VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 20px; height: 20px; border-radius: 10px; background: #E5A910;
+                                        CheckIcon { x: 4px; y: 4px; icon_size: 12px; stroke_w: 2.5px; icon_color: #FFFFFF; }
+                                    }
                                 }
                             }
 
@@ -174,12 +203,12 @@ export component SettingsView inherits VerticalLayout {
                     VerticalLayout {
                         width: 200px;
                         spacing: 4px;
-                        Text { text: "Custom editor name"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
+                        Text { text: "Custom editor name"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
                         Rectangle {
                             height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
                             border-color: cn-in.has-focus ? #1A2423 : #DCDFE0;
-                            if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "e.g. Zed"; font-size: 13px; color: #9CA3AF; vertical-alignment: center; }
-                            cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-size: 13px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                            if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "e.g. Zed"; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                            cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                         }
                     }
 
@@ -187,12 +216,12 @@ export component SettingsView inherits VerticalLayout {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         spacing: 4px;
-                        Text { text: "Custom executable path (.exe)"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
+                        Text { text: "Custom executable path (.exe)"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
                         Rectangle {
                             height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
                             border-color: ce-in.has-focus ? #1A2423 : #DCDFE0;
-                            if root.custom_executable == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "C:\\Program Files\\Zed\\zed.exe"; font-family: "JetBrains Mono"; font-size: 12.5px; color: #9CA3AF; vertical-alignment: center; }
-                            ce-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_executable; font-family: "JetBrains Mono"; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                            if root.custom_executable == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "C:\\Program Files\\Zed\\zed.exe"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                            ce-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                         }
                     }
                 }
@@ -203,28 +232,28 @@ export component SettingsView inherits VerticalLayout {
                     Rectangle {
                         horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: 12px;
                         background: #FAFAFA; border-width: 1px; border-color: ca-in.has-focus ? #1A2423 : #DCDFE0;
-                        if root.custom_arguments == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "Optional arguments (e.g. --new-window {path})"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
-                        ca-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_arguments; font-family: "JetBrains Mono"; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                        if root.custom_arguments == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "Optional arguments (e.g. --new-window {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                        ca-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                     }
 
                     Rectangle {
                         width: 82px; height: 40px; border-radius: 12px;
                         background: be-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                        Text { text: "Browse…"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         be-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_editor(); } }
                     }
 
                     if root.custom_selected : Rectangle {
                         width: 78px; height: 40px; border-radius: 12px;
                         background: re-t.has-hover ? #FEE2E2 : #FEF2F2;
-                        Text { text: "Remove"; font-size: 12.5px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Remove"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
                         re-t := TouchArea { mouse-cursor: pointer; clicked => { root.remove_editor(); } }
                     }
 
                     Rectangle {
                         width: uc-txt.preferred-width + 28px; height: 40px; border-radius: 12px;
                         background: uc-t.has-hover ? #263433 : #1A2423;
-                        uc-txt := Text { text: "Use Custom .exe"; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                        uc-txt := Text { text: "Use Custom .exe"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                         uc-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_editor(); } }
                     }
                 }
@@ -247,13 +276,13 @@ export component SettingsView inherits VerticalLayout {
             HorizontalLayout {
                 spacing: 8px;
                 MonitorIcon { y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: #1A2423; }
-                Text { text: "Native Windows integration"; font-size: 16px; font-weight: 600; color: #1A1D1F; }
+                Text { text: "Native Windows integration"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; }
             }
             VerticalLayout {
                 padding-top: 4px; padding-bottom: 18px;
                 Text {
                     text: "Background system tray behavior, global show/focus hotkey, startup registration, and terminal preferences.";
-                    font-size: 13px; color: #7A8288; wrap: word-wrap;
+                    font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #7A8288; wrap: word-wrap;
                 }
             }
 
@@ -264,8 +293,8 @@ export component SettingsView inherits VerticalLayout {
                     padding-bottom: 14px; spacing: 16px; alignment: space-between;
                     VerticalLayout {
                         horizontal-stretch: 1; min-width: 0px; spacing: 2px;
-                        Text { text: "System tray background mode"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
-                        Text { text: "Keep watched folders and managed dev servers running cleanly in the Windows notification tray when closed."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "System tray background mode"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                        Text { text: "Keep watched folders and managed dev servers running cleanly in the Windows notification tray when closed."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
@@ -275,7 +304,7 @@ export component SettingsView inherits VerticalLayout {
                             tt-r := HorizontalLayout {
                                 padding-left: 12px; padding-right: 12px; spacing: 6px;
                                 MinimizeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #1A1D1F; }
-                                Text { text: "Test Tray Mode"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                                Text { text: "Test Tray Mode"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
                             }
                             tt-t := TouchArea { mouse-cursor: pointer; clicked => { root.test_tray_mode(); } }
                         }
@@ -300,16 +329,16 @@ export component SettingsView inherits VerticalLayout {
                         HorizontalLayout {
                             spacing: 8px;
                             KeyboardIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
-                            Text { text: "Global show & focus hotkey"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                            Text { text: "Global show & focus hotkey"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
                         }
-                        Text { text: "Instantly raises Launchdeck from anywhere on Windows and focuses the search bar."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "Instantly raises Launchdeck from anywhere on Windows and focuses the search bar."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
                         Rectangle {
                             width: hk-txt.preferred-width + 20px; height: 30px; border-radius: 8px;
                             background: #F4F5F5; border-width: 1px; border-color: #E2E4E5;
-                            hk-txt := Text { text: "Ctrl+Shift+P"; font-family: "JetBrains Mono"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                            hk-txt := Text { text: "Ctrl+Shift+P"; font-family: Theme.font-mono; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         }
                         DarkToggleSwitch {
                             y: (parent.height - self.height) / 2;
@@ -332,9 +361,9 @@ export component SettingsView inherits VerticalLayout {
                         HorizontalLayout {
                             spacing: 8px;
                             PowerIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
-                            Text { text: "Launch at Windows startup"; font-size: 14px; font-weight: 500; color: #1A1D1F; }
+                            Text { text: "Launch at Windows startup"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
                         }
-                        Text { text: "Start minimized to the system tray automatically when signing into Windows."; font-size: 12.5px; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "Start minimized to the system tray automatically when signing into Windows."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     DarkToggleSwitch {
                         y: (parent.height - self.height) / 2;
@@ -350,38 +379,38 @@ export component SettingsView inherits VerticalLayout {
             VerticalLayout {
                 padding-top: 16px;
                 spacing: 8px;
-                Text { text: "Terminal application (optional custom executable)"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                Text { text: "Terminal application (optional custom executable)"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                 HorizontalLayout {
                     spacing: 10px;
                     Rectangle {
                         horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: 10px;
                         background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
-                        if root.terminal_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Automatic · Windows Terminal / PowerShell"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
-                        te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: "JetBrains Mono"; font-size: 12px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                        if root.terminal_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Automatic · Windows Terminal / PowerShell"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                        te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                     }
                     Rectangle {
                         width: 78px; height: 38px; border-radius: 10px;
                         background: bt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                        Text { text: "Browse…"; font-size: 12.5px; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         bt-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_terminal(); } }
                     }
                     Rectangle {
                         width: 96px; height: 38px; border-radius: 10px;
                         background: rt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                        Text { text: "Automatic"; font-size: 12.5px; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Automatic"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         rt-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_terminal(); } }
                     }
                     Rectangle {
                         width: 76px; height: 38px; border-radius: 10px;
                         background: st-t.has-hover ? #263433 : #1A2423;
-                        Text { text: "Save"; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Save"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                         st-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_terminal(); } }
                     }
                 }
                 Rectangle {
                     height: 36px; border-radius: 10px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
-                    if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments template, e.g. --directory {path}"; font-family: "JetBrains Mono"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
-                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: "JetBrains Mono"; font-size: 12px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                    if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments template, e.g. --directory {path}"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                 }
             }
         }
@@ -405,8 +434,8 @@ export component SettingsView inherits VerticalLayout {
 
                 VerticalLayout {
                     horizontal-stretch: 1; min-width: 0px; spacing: 2px;
-                    Text { text: "Persistent configuration"; font-size: 15px; font-weight: 600; color: #1A1D1F; }
-                    Text { text: root.settings_file_path; font-family: "JetBrains Mono"; font-size: 12px; color: #7A8288; overflow: elide; }
+                    Text { text: "Persistent configuration"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; }
+                    Text { text: root.settings_file_path; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
                 }
 
                 HorizontalLayout {
@@ -421,7 +450,7 @@ export component SettingsView inherits VerticalLayout {
                             padding-left: 12px; padding-right: 12px; spacing: 6px;
                             if root.copied_json : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
                             if !root.copied_json : CopyIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #1A1D1F; }
-                            Text { text: root.copied_json ? "Copied" : "Copy JSON"; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: root.copied_json ? "Copied" : "Copy JSON"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
                         }
                         cj-t := TouchArea {
                             mouse-cursor: pointer;
@@ -438,7 +467,7 @@ export component SettingsView inherits VerticalLayout {
                         ex-r := HorizontalLayout {
                             padding-left: 12px; padding-right: 12px; spacing: 6px;
                             DownloadIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #FFFFFF; }
-                            Text { text: "Export settings.json"; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                            Text { text: "Export settings.json"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                         }
                         ex-t := TouchArea { mouse-cursor: pointer; clicked => { root.export_settings_json(); } }
                     }
@@ -458,8 +487,9 @@ export component SettingsView inherits VerticalLayout {
                         padding: 16px;
                         Text {
                             text: root.settings_json_text;
-                            font-family: "JetBrains Mono";
+                            font-family: Theme.font-mono;
                             font-size: 12px;
+                            font-weight: 400;
                             color: #D8E2E1;
                             wrap: word-wrap;
                         }

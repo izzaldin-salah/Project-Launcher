@@ -41,7 +41,7 @@ int main() {
         LauncherConfig cfg;
         cfg.settings_file = config_file;
         cfg.projects_root = test_root.wstring();
-        cfg.default_ide = "Antigravity";
+        cfg.default_ide = "Antigravity IDE";
         cfg.view_mode = "list";
         cfg.startup = true;
         cfg.global_shortcut = false;
@@ -54,7 +54,7 @@ int main() {
         TEST_ASSERT(cfg.save(), "Save configuration to settings.json");
 
         auto loaded = LauncherConfig::load(config_file);
-        TEST_ASSERT(loaded.default_ide == "Antigravity", "Loaded default_ide is Antigravity");
+        TEST_ASSERT(loaded.default_ide == "Antigravity IDE", "Loaded default_ide is Antigravity IDE");
         TEST_ASSERT(loaded.view_mode == "list", "Loaded view_mode is list");
         TEST_ASSERT(loaded.startup == true, "Loaded startup is true");
         TEST_ASSERT(loaded.global_shortcut == false, "Loaded global_shortcut is false");
@@ -166,16 +166,17 @@ int main() {
         auto ides = IDELauncher::get_available_ides();
         TEST_ASSERT(!ides.empty(), "At least one IDE option returned");
 
-        bool has_vsc = false, has_ag = false, has_ag_ide = false, has_zed = false, has_default = false;
+        bool has_vsc = false, has_ag = false, has_ag_ide = false, has_cursor = false, has_zed = false, has_default = false;
         for (const auto& ide : ides) {
             if (ide.name == "Visual Studio Code") has_vsc = true;
             if (ide.name == "Antigravity") has_ag = true;
             if (ide.name == "Antigravity IDE") has_ag_ide = true;
+            if (ide.name == "Cursor") has_cursor = true;
             if (ide.name == "Zed") has_zed = true;
             if (ide.name == "System default") has_default = true;
         }
-        TEST_ASSERT(has_vsc && has_ag && has_ag_ide && has_zed && has_default,
-            "VS Code, Antigravity, Antigravity IDE, Zed, and System Default detected in IDE list");
+        TEST_ASSERT(has_vsc && !has_ag && has_ag_ide && has_cursor && has_zed && has_default,
+            "VS Code, Antigravity IDE, Cursor, Zed, and System Default detected in IDE list (without duplicate Antigravity)");
 
         // Test launch with invalid path
         std::string err;

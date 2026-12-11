@@ -1,4 +1,5 @@
 import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
 import { ProjectData } from "components.slint";
 import { PinIcon, GitBranchIcon, PlayIcon, ExternalLinkIcon } from "icons.slint";
 
@@ -40,7 +41,8 @@ export component WorkingNowCard inherits Rectangle {
                 }
                 Text {
                     text: "Working now";
-                    font-size: 15px;
+                    font-family: Theme.font-sans;
+                    font-size: 15.5px;
                     font-weight: 600;
                     color: #1A1D1F;
                     letter-spacing: -0.15px;
@@ -50,7 +52,9 @@ export component WorkingNowCard inherits Rectangle {
 
             Text {
                 text: root.pinned_projects.length + " pinned";
+                font-family: Theme.font-sans;
                 font-size: 12.5px;
+                font-weight: 400;
                 color: #7A8288;
                 vertical-alignment: center;
             }
@@ -58,7 +62,9 @@ export component WorkingNowCard inherits Rectangle {
 
         if root.pinned_projects.length == 0 : Text {
             text: "Pin frequently used repositories from the list below to keep one-click access right here.";
+            font-family: Theme.font-sans;
             font-size: 13.5px;
+            font-weight: 400;
             color: #7A8288;
             wrap: word-wrap;
         }
@@ -97,8 +103,9 @@ export component WorkingNowCard inherits Rectangle {
                             Text {
                                 width: 20px;
                                 text: idx + 1;
-                                font-family: "Playfair Display";
+                                font-family: Theme.font-serif;
                                 font-size: 16px;
+                                font-weight: 400;
                                 color: #C5C8CA;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -126,6 +133,7 @@ export component WorkingNowCard inherits Rectangle {
                                         width: parent.width;
                                         height: parent.height;
                                         text: proj.name;
+                                        font-family: Theme.font-sans;
                                         font-size: 14px;
                                         font-weight: 500;
                                         color: name-touch.has-hover ? #2563EB : #1A1D1F;
@@ -140,8 +148,9 @@ export component WorkingNowCard inherits Rectangle {
 
                                 if proj.name != proj.folder : Text {
                                     text: proj.folder;
-                                    font-family: "JetBrains Mono";
+                                    font-family: Theme.font-mono;
                                     font-size: 12px;
+                                    font-weight: 400;
                                     color: #8A9298;
                                     vertical-alignment: center;
                                     overflow: elide;
@@ -157,14 +166,16 @@ export component WorkingNowCard inherits Rectangle {
                                     }
                                     Text {
                                         text: proj.git_branch;
-                                        font-family: "JetBrains Mono";
+                                        font-family: Theme.font-mono;
                                         font-size: 12px;
+                                        font-weight: 400;
                                         color: #7A8288;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
                                     if proj.git_changed : Text {
                                         text: "· " + proj.git_changed_count + " dirty";
+                                        font-family: Theme.font-sans;
                                         font-size: 12px;
                                         font-weight: 500;
                                         color: #B45309;
@@ -191,7 +202,8 @@ export component WorkingNowCard inherits Rectangle {
                                     run-pill-txt := Text {
                                         text: proj.run_label != "" ? proj.run_label : "running";
                                         color: #15803D;
-                                        font-size: 12px;
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
                                         font-weight: 500;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
@@ -239,7 +251,8 @@ export component WorkingNowCard inherits Rectangle {
                                     Text {
                                         text: proj.default_action_name;
                                         color: #374151;
-                                        font-size: 12px;
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
                                         font-weight: 500;
                                         vertical-alignment: center;
                                     }
@@ -268,7 +281,8 @@ export component WorkingNowCard inherits Rectangle {
                                     Text {
                                         text: "Open";
                                         color: #1A1D1F;
-                                        font-size: 12px;
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
                                         font-weight: 500;
                                         vertical-alignment: center;
                                     }

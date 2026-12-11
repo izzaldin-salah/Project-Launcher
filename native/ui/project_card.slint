@@ -1,4 +1,5 @@
 import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
 import { ProjectData, ProjectIconView } from "components.slint";
 import {
     PinIcon, PencilIcon, GitBranchIcon, ExternalLinkIcon, TerminalIcon,
@@ -34,8 +35,8 @@ export component GridProjectCard inherits Rectangle {
     }
 
     card-col := VerticalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: 16px;
+        padding-right: 16px;
         padding-top: 18px;
         padding-bottom: 18px;
         spacing: 0px;
@@ -67,6 +68,7 @@ export component GridProjectCard inherits Rectangle {
 
                     Text {
                         text: root.project.name;
+                        font-family: Theme.font-sans;
                         font-size: 15.5px;
                         font-weight: 600;
                         color: #1A1D1F;
@@ -75,8 +77,9 @@ export component GridProjectCard inherits Rectangle {
 
                     Text {
                         text: root.project.short_path;
-                        font-family: "JetBrains Mono";
+                        font-family: Theme.font-mono;
                         font-size: 12px;
+                        font-weight: 400;
                         color: #8A9298;
                         overflow: elide;
                     }
@@ -138,7 +141,9 @@ export component GridProjectCard inherits Rectangle {
                 width: parent.width;
                 height: 40px;
                 text: root.project.description;
+                font-family: Theme.font-sans;
                 font-size: 13.5px;
+                font-weight: 400;
                 color: #666E75;
                 wrap: word-wrap;
                 overflow: elide;
@@ -166,6 +171,7 @@ export component GridProjectCard inherits Rectangle {
                     }
                     Text {
                         text: root.project.stacks_label;
+                        font-family: Theme.font-sans;
                         font-size: 12.5px;
                         font-weight: 500;
                         color: #374151;
@@ -176,7 +182,9 @@ export component GridProjectCard inherits Rectangle {
 
                 Text {
                     text: "·";
+                    font-family: Theme.font-sans;
                     font-size: 12.5px;
+                    font-weight: 400;
                     color: #6C737A;
                     vertical-alignment: center;
                 }
@@ -194,8 +202,9 @@ export component GridProjectCard inherits Rectangle {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         text: root.project.git_branch;
-                        font-family: "JetBrains Mono";
+                        font-family: Theme.font-mono;
                         font-size: 12px;
+                        font-weight: 400;
                         color: #6C737A;
                         vertical-alignment: center;
                         overflow: elide;
@@ -204,8 +213,10 @@ export component GridProjectCard inherits Rectangle {
 
                 if !root.project.git_is_repo : Text {
                     text: "No Git";
-                    font-size: 12.5px;
-                    color: #6C737A;
+                    font-family: Theme.font-sans;
+                    font-size: 12px;
+                    font-weight: 400;
+                    color: #8A9298;
                     vertical-alignment: center;
                 }
             }
@@ -217,6 +228,7 @@ export component GridProjectCard inherits Rectangle {
                     width: parent.width;
                     height: parent.height;
                     text: root.project.git_dirty_text;
+                    font-family: Theme.font-sans;
                     font-size: 12px;
                     font-weight: root.project.git_changed ? 500 : 400;
                     color: root.project.git_changed ? #B45309 : #8A9298;
@@ -259,17 +271,18 @@ export component GridProjectCard inherits Rectangle {
                     background: open-touch.has-hover ? #263433 : #1A2423;
 
                     open-row := HorizontalLayout {
-                        padding-left: 9px;
-                        padding-right: 9px;
-                        spacing: 5px;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 4px;
                         ExternalLinkIcon {
                             y: (parent.height - self.height) / 2;
-                            icon_size: 12.5px;
+                            icon_size: 12px;
                             icon_color: #FFFFFF;
                         }
                         Text {
                             text: "Open in " + root.editor_label;
-                            font-size: 12px;
+                            font-family: Theme.font-sans;
+                            font-size: 12.5px;
                             font-weight: 500;
                             color: #FFFFFF;
                             vertical-alignment: center;
@@ -285,10 +298,10 @@ export component GridProjectCard inherits Rectangle {
             }
 
             HorizontalLayout {
-                spacing: 2px;
+                spacing: 1px;
 
                 Rectangle {
-                    width: 24px;
+                    width: 22px;
                     height: 30px;
                     border-radius: 8px;
                     background: term-touch.has-hover ? #F3F4F4 : transparent;
@@ -305,7 +318,7 @@ export component GridProjectCard inherits Rectangle {
                 }
 
                 Rectangle {
-                    width: 24px;
+                    width: 22px;
                     height: 30px;
                     border-radius: 8px;
                     background: copy-touch.has-hover ? #F3F4F4 : transparent;
@@ -336,8 +349,8 @@ export component GridProjectCard inherits Rectangle {
                     border-color: #BBF7D0;
 
                     act-row := HorizontalLayout {
-                        padding-left: 7px;
-                        padding-right: 8px;
+                        padding-left: 6px;
+                        padding-right: 7px;
                         spacing: 4px;
                         PlayIcon {
                             y: (parent.height - self.height) / 2;
@@ -346,7 +359,8 @@ export component GridProjectCard inherits Rectangle {
                         }
                         Text {
                             text: root.project.running ? "Running" : "Actions";
-                            font-size: 12px;
+                            font-family: Theme.font-sans;
+                            font-size: 12.5px;
                             font-weight: 500;
                             color: root.project.running ? #15803D : #374151;
                             vertical-alignment: center;
@@ -399,56 +413,66 @@ export component ListProjectRow inherits Rectangle {
         spacing: 16px;
 
         // Left: Icon + Name/Meta
-        HorizontalLayout {
+        Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
-            spacing: 14px;
+            clip: true;
+            background: transparent;
 
-            ProjectIconView {
-                y: (parent.height - self.height) / 2;
-                accent: root.project.color;
-                initial: root.project.initial;
-                preset_icon: root.project.preset_icon;
-                custom_image: root.project.custom_icon;
-                has_icon: root.project.has_icon;
-                size_mode: "sm";
-            }
+            HorizontalLayout {
+                width: parent.width;
+                height: parent.height;
+                spacing: 14px;
 
-            VerticalLayout {
-                horizontal-stretch: 1;
-                min-width: 0px;
-                alignment: center;
-                spacing: 2px;
+                ProjectIconView {
+                    y: (parent.height - self.height) / 2;
+                    accent: root.project.color;
+                    initial: root.project.initial;
+                    preset_icon: root.project.preset_icon;
+                    custom_image: root.project.custom_icon;
+                    has_icon: root.project.has_icon;
+                    size_mode: "sm";
+                }
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    alignment: center;
+                    spacing: 2px;
 
-                    Text {
-                        text: root.project.name;
-                        font-size: 14.5px;
-                        font-weight: 600;
-                        color: title-touch.has-hover ? #2563EB : #1A1D1F;
-                        overflow: elide;
-                        title-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.open_editor(); }
+                    HorizontalLayout {
+                        min-width: 0px;
+                        spacing: 8px;
+                        alignment: start;
+
+                        Text {
+                            text: root.project.name;
+                            font-family: Theme.font-sans;
+                            font-size: 14.5px;
+                            font-weight: 600;
+                            color: title-touch.has-hover ? #2563EB : #1A1D1F;
+                            overflow: elide;
+                            title-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open_editor(); }
+                            }
+                        }
+
+                        if root.project.name != root.project.folder : Text {
+                            text: root.project.folder;
+                            font-family: Theme.font-mono;
+                            font-size: 12px;
+                            font-weight: 400;
+                            color: #8A9298;
+                            vertical-alignment: center;
+                            overflow: elide;
                         }
                     }
 
-                    if root.project.name != root.project.folder : Text {
-                        text: root.project.folder;
-                        font-family: "JetBrains Mono";
-                        font-size: 12px;
-                        color: #8A9298;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
+                    HorizontalLayout {
+                        min-width: 0px;
+                        spacing: 8px;
+                        alignment: start;
 
                     HorizontalLayout {
                         spacing: 6px;
@@ -461,55 +485,62 @@ export component ListProjectRow inherits Rectangle {
                         }
                         Text {
                             text: root.project.stacks_label;
+                            font-family: Theme.font-sans;
                             font-size: 12.5px;
                             font-weight: 500;
-                            color: #4B5563;
+                            color: #374151;
                             vertical-alignment: center;
                         }
                     }
 
-                    Text { text: "·"; font-size: 12.5px; color: #7A8288; vertical-alignment: center; }
+                    Text { text: "·"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; vertical-alignment: center; }
 
                     if root.project.git_is_repo : HorizontalLayout {
                         spacing: 4px;
                         GitBranchIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #7A8288; }
                         Text {
                             text: root.project.git_branch;
-                            font-family: "JetBrains Mono";
+                            font-family: Theme.font-mono;
                             font-size: 12px;
+                            font-weight: 400;
                             color: #7A8288;
                             vertical-alignment: center;
                         }
                         Text {
                             text: root.project.git_changed ? "(" + root.project.git_changed_count + " dirty)" : "(clean)";
+                            font-family: Theme.font-sans;
                             font-size: 12px;
                             font-weight: root.project.git_changed ? 500 : 400;
-                            color: root.project.git_changed ? #B45309 : #7A8288;
+                            color: root.project.git_changed ? #B45309 : #8A9298;
                             vertical-alignment: center;
                         }
                     }
 
                     if !root.project.git_is_repo : Text {
                         text: "No Git";
+                        font-family: Theme.font-sans;
                         font-size: 12px;
-                        color: #7A8288;
+                        font-weight: 400;
+                        color: #8A9298;
                         vertical-alignment: center;
                     }
 
-                    Text { text: "·"; font-size: 12.5px; color: #7A8288; vertical-alignment: center; }
+                    Text { text: "·"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; vertical-alignment: center; }
 
                     Text {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         text: root.project.short_path;
-                        font-family: "JetBrains Mono";
+                        font-family: Theme.font-mono;
                         font-size: 11.5px;
+                        font-weight: 400;
                         color: #8A9298;
                         vertical-alignment: center;
                         overflow: elide;
                     }
                 }
             }
+        }
         }
 
         // Right Actions
@@ -529,7 +560,7 @@ export component ListProjectRow inherits Rectangle {
                     padding-right: 12px;
                     spacing: 6px;
                     ExternalLinkIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #FFFFFF; }
-                    Text { text: root.width < 600px ? "Open" : root.editor_label; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+                    Text { text: root.width < 600px ? "Open" : root.editor_label; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                 }
                 ed-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_editor(); } }
             }
@@ -562,7 +593,7 @@ export component ListProjectRow inherits Rectangle {
                     padding-right: 10px;
                     spacing: 6px;
                     PlayIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: root.project.running ? #15803D : #374151; }
-                    Text { text: root.project.running ? "Running" : "Scripts"; font-size: 12.5px; font-weight: 500; color: root.project.running ? #15803D : #374151; vertical-alignment: center; }
+                    Text { text: root.project.running ? "Running" : "Scripts"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: root.project.running ? #15803D : #374151; vertical-alignment: center; }
                 }
                 ls-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_actions(); } }
             }

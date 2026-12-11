@@ -1,4 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
 import { RunningProcessItem, ActivityEventData } from "components.slint";
 import { CloseIcon, TerminalIcon } from "icons.slint";
 
@@ -32,7 +33,7 @@ export component ActivityPopover inherits Rectangle {
 
             HorizontalLayout {
                 padding-left: 16px; padding-right: 12px; alignment: space-between;
-                Text { text: "Running Servers & Activity"; font-size: 14px; font-weight: 600; color: #1A1D1F; vertical-alignment: center; }
+                Text { text: "Running Servers & Activity"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; vertical-alignment: center; }
                 Rectangle {
                     width: 28px; height: 28px; y: (parent.height - self.height) / 2; border-radius: 8px;
                     background: cl-t.has-hover ? #F3F4F4 : transparent;
@@ -58,7 +59,8 @@ export component ActivityPopover inherits Rectangle {
                         spacing: 10px;
                         Text {
                             text: "ACTIVE DEV SERVERS (" + root.running_processes.length + ")";
-                            font-size: 11.5px; font-weight: 600; color: #15803D; letter-spacing: 0.6px;
+                            font-family: Theme.font-sans;
+                            font-size: 11px; font-weight: 600; color: #15803D; letter-spacing: 1px;
                         }
                         for proc in root.running_processes : HorizontalLayout {
                             height: 28px;
@@ -70,8 +72,8 @@ export component ActivityPopover inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: 8px;
                                     TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
-                                    Text { text: proc.project_name; font-size: 13px; font-weight: 500; color: pt-h.has-hover ? #2563EB : #1A1D1F; vertical-alignment: center; overflow: elide; }
-                                    Text { text: proc.script_name; font-family: "JetBrains Mono"; font-size: 11.5px; color: #7A8288; vertical-alignment: center; }
+                                    Text { text: proc.project_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: pt-h.has-hover ? #2563EB : #1A1D1F; vertical-alignment: center; overflow: elide; }
+                                    Text { text: proc.script_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; vertical-alignment: center; }
                                 }
                                 pt-h := TouchArea { mouse-cursor: pointer; clicked => { root.inspect_server(proc.project_path); } }
                             }
@@ -93,12 +95,14 @@ export component ActivityPopover inherits Rectangle {
 
                     Text {
                         text: "RECENT EVENTS";
-                        font-size: 11.5px; font-weight: 600; color: #7A8288; letter-spacing: 0.6px;
+                        font-family: Theme.font-sans;
+                        font-size: 11px; font-weight: 600; color: #7A8288; letter-spacing: 1px;
                     }
 
                     if root.activity_events.length == 0 : Text {
                         text: "Watching disk folders for project changes.";
-                        font-size: 13px; color: #7A8288; wrap: word-wrap;
+                        font-family: Theme.font-sans;
+                        font-size: 13px; font-weight: 400; color: #7A8288; wrap: word-wrap;
                     }
 
                     for evt[idx] in root.activity_events : Rectangle {
@@ -108,8 +112,8 @@ export component ActivityPopover inherits Rectangle {
                         if idx < 8 : VerticalLayout {
                             width: parent.width;
                             spacing: 1px;
-                            Text { text: evt.label; font-size: 12.5px; font-weight: 500; color: #1A1D1F; overflow: elide; }
-                            Text { text: evt.detail; font-size: 12px; color: #7A8288; overflow: elide; }
+                            Text { text: evt.label; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; overflow: elide; }
+                            Text { text: evt.detail; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
                         }
                     }
                 }

@@ -58,6 +58,7 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
         auto root = Win32Utils::to_wstring(string_value("projects_root"));
         if (!root.empty()) config.projects_root = Win32Utils::normalize_path(root);
         config.default_ide = string_value("default_ide", config.default_ide);
+        if (config.default_ide == "Antigravity") config.default_ide = "Antigravity IDE";
         config.custom_ide_path = Win32Utils::to_wstring(string_value("custom_ide_path"));
         config.custom_ide_args = Win32Utils::to_wstring(string_value("custom_ide_args"));
         config.view_mode = string_value("view_mode") == "list" ? "list" : "grid";
@@ -131,7 +132,7 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
             }
         }
         if (config.custom_editors.empty() && !config.custom_ide_path.empty()) {
-            const bool builtin = config.default_ide == "Visual Studio Code" || config.default_ide == "Antigravity"
+            const bool builtin = config.default_ide == "Visual Studio Code"
                 || config.default_ide == "Antigravity IDE" || config.default_ide == "Cursor"
                 || config.default_ide == "Zed" || config.default_ide == "System default";
             config.custom_editors.push_back({builtin ? "Custom editor" : config.default_ide,

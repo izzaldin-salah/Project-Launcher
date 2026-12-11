@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { ProjectData, RunningProcessItem } from "components.slint";
 import { MaximizeIcon, ExternalLinkIcon, TerminalIcon } from "icons.slint";
 
@@ -20,9 +21,10 @@ export component TrayOverlay inherits Rectangle {
 
         Text {
             text: "Launchdeck is running in the system tray";
-            font-family: "Playfair Display";
+            font-family: Theme.font-serif;
             font-size: 30px;
             font-weight: 500;
+            letter-spacing: -0.4px;
             color: #F4F5F4;
             horizontal-alignment: center;
             wrap: word-wrap;
@@ -30,7 +32,9 @@ export component TrayOverlay inherits Rectangle {
 
         Text {
             text: "Disk watchers and " + root.running_processes.length + (root.running_processes.length == 1 ? " active dev server" : " active dev servers") + " stay alive in the background. Press Ctrl+Shift+P or click below to raise the window immediately.";
-            font-size: 14.5px;
+            font-family: Theme.font-sans;
+            font-size: 15px;
+            font-weight: 400;
             color: #FFFFFFA6;
             horizontal-alignment: center;
             wrap: word-wrap;
@@ -46,7 +50,7 @@ export component TrayOverlay inherits Rectangle {
                 rw-r := HorizontalLayout {
                     padding-left: 20px; padding-right: 20px; spacing: 8px;
                     MaximizeIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #111919; }
-                    Text { text: "Show Launchdeck Window"; font-size: 13.5px; font-weight: 600; color: #111919; vertical-alignment: center; }
+                    Text { text: "Show Launchdeck Window"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #111919; vertical-alignment: center; }
                 }
                 rw-t := TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
             }
@@ -76,11 +80,11 @@ export component TrayOverlay inherits Rectangle {
                 HorizontalLayout {
                     spacing: 8px;
                     Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: #B8F230; }
-                    Text { text: "Launchdeck Tray"; font-family: "Playfair Display"; font-size: 16px; color: #FFFFFF; }
+                    Text { text: "Launchdeck Tray"; font-family: Theme.font-serif; font-size: 16px; font-weight: 500; color: #FFFFFF; }
                 }
                 Rectangle {
                     width: res-t.preferred-width + 8px; height: 22px; background: transparent;
-                    res-t := Text { text: "Restore"; font-size: 12px; font-weight: 500; color: #B8F230; }
+                    res-t := Text { text: "Restore"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #B8F230; }
                     TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
                 }
             }
@@ -101,7 +105,7 @@ export component TrayOverlay inherits Rectangle {
                         background: qo-t.has-hover ? #FFFFFF14 : transparent;
                         HorizontalLayout {
                             padding-left: 10px; padding-right: 10px; alignment: space-between;
-                            Text { text: proj.name; font-size: 12.5px; color: #FFFFFFCC; vertical-alignment: center; overflow: elide; }
+                            Text { text: proj.name; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #FFFFFFCC; vertical-alignment: center; overflow: elide; }
                             ExternalLinkIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFF99; }
                         }
                         qo-t := TouchArea {
@@ -119,9 +123,9 @@ export component TrayOverlay inherits Rectangle {
                 HorizontalLayout {
                     spacing: 6px;
                     TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFF8C; }
-                    Text { text: root.running_processes.length + " running servers"; font-size: 11.5px; color: #FFFFFF8C; vertical-alignment: center; }
+                    Text { text: root.running_processes.length + " running servers"; font-family: Theme.font-sans; font-size: 11.5px; font-weight: 400; color: #FFFFFF8C; vertical-alignment: center; }
                 }
-                Text { text: "Ctrl+Shift+P"; font-family: "JetBrains Mono"; font-size: 11.5px; color: #FFFFFF8C; vertical-alignment: center; }
+                Text { text: "Ctrl+Shift+P"; font-family: Theme.font-mono; font-size: 10.5px; font-weight: 400; color: #FFFFFF8C; vertical-alignment: center; }
             }
         }
     }

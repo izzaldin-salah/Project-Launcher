@@ -35,6 +35,22 @@ slint::Color stack_dot_color(const std::string& stack) {
     if (stack == "Flutter") return parse_color("#0284C7");
     if (stack == "TypeScript") return parse_color("#3B82F6");
     if (stack == "Node.js") return parse_color("#15803D");
+    if (stack == "Vue") return parse_color("#3F9F79");
+    if (stack == "Svelte") return parse_color("#EA580C");
+    if (stack == "Angular") return parse_color("#DC2626");
+    if (stack == "Astro") return parse_color("#D5678B");
+    if (stack == "Vite") return parse_color("#7C3AED");
+    if (stack == "Electron") return parse_color("#0891B2");
+    if (stack == "JavaScript") return parse_color("#CA8A04");
+    if (stack == "Dart") return parse_color("#0284C7");
+    if (stack == "Java" || stack == "Swift" || stack == "HTML") return parse_color("#EA580C");
+    if (stack == "Kotlin" || stack == ".NET" || stack == "F#" || stack == "Elixir") return parse_color("#7C3AED");
+    if (stack == "PHP") return parse_color("#4F46E5");
+    if (stack == "Ruby") return parse_color("#DC2626");
+    if (stack == "Zig") return parse_color("#D97706");
+    if (stack == "CSS") return parse_color("#2563EB");
+    if (stack == "C") return parse_color("#475569");
+    if (stack == "Shell") return parse_color("#0F766E");
     return parse_color("#1A1D1F");
 }
 std::string short_editor(const std::string& name) {
@@ -44,12 +60,20 @@ std::string short_editor(const std::string& name) {
 }
 std::string editor_hint_for(const DetectedIDE& ed) {
     if (ed.name == "Visual Studio Code") return "code \"<project-path>\"";
-    if (ed.name == "Antigravity") return "antigravity \"<project-path>\"";
     if (ed.name == "Antigravity IDE") return "antigravity-ide \"<project-path>\"";
     if (ed.name == "Cursor") return "cursor \"<project-path>\"";
     if (ed.name == "Zed") return "zed \"<project-path>\"";
     if (ed.name == "System default") return "Opens folder with OS file handler";
     return Win32Utils::to_utf8(ed.exe_path);
+}
+std::string editor_icon_id(const DetectedIDE& ed, bool is_custom) {
+    if (is_custom) return "custom";
+    if (ed.name == "Visual Studio Code") return "vscode";
+    if (ed.name == "Antigravity IDE") return "antigravity";
+    if (ed.name == "Cursor") return "cursor";
+    if (ed.name == "Zed") return "zed";
+    if (ed.name == "System default") return "system";
+    return "custom";
 }
 }
 
@@ -318,24 +342,39 @@ private:
             visible.push_back(std::move(d));
         }
 
-        // Sidebar STACKS + Main Filter Chips
-        static const char* SIDEBAR_STACK_ORDER[] = { "React", "Next.js", "Rust", "Go", "Python", "C++", "Flutter", "Node.js" };
-        static const char* CHIP_STACK_ORDER[] = { "React", "Next.js", "Rust", "Go", "Python", "C++", "Flutter" };
+        // Sidebar STACKS + Main Filter Chips (supports every detected language/framework)
+        static const char* SIDEBAR_STACK_ORDER[] = {
+            "React", "Next.js", "TypeScript", "JavaScript", "Vue", "Svelte", "Angular", "Astro",
+            "Node.js", "Vite", "Electron", "React Native", "Rust", "Go", "Python", "C++", "C",
+            "Flutter", "Dart", ".NET", "Java", "Kotlin", "Swift", "PHP", "Ruby", "Zig",
+            "Elixir", "Erlang", "Scala", "Haskell", "Lua", "Solidity", "GraphQL",
+            "HTML", "CSS", "Shell", "R", "Julia", "Perl", "Nim", "Clojure", "OCaml",
+            "F#", "Fortran", "Groovy", "WebAssembly", "Markdown"
+        };
+        std::map<std::string, int> stack_totals;
+        for (const auto& item : all) {
+            std::set<std::string> seen;
+            for (const auto& s : item.stacks) if (!s.empty() && s != "Folder") seen.insert(s);
+            if (seen.empty() && !item.type.empty() && item.type != "Folder") seen.insert(item.type);
+            for (const auto& s : seen) ++stack_totals[s];
+        }
         std::vector<StackNavItem> stack_nav;
+        std::set<std::string> added_stacks;
         for (const char* name : SIDEBAR_STACK_ORDER) {
-            int cnt = 0;
-            for (const auto& item : all) {
-                if (item.type == name || std::find(item.stacks.begin(), item.stacks.end(), name) != item.stacks.end()) ++cnt;
+            const auto it = stack_totals.find(name);
+            if (it != stack_totals.end() && it->second > 0) {
+                stack_nav.push_back({ name, it->second });
+                added_stacks.insert(name);
             }
-            if (cnt > 0) stack_nav.push_back({ name, cnt });
+        }
+        for (const auto& [name, cnt] : stack_totals) {
+            if (cnt > 0 && !added_stacks.contains(name)) stack_nav.push_back({ name.c_str(), cnt });
         }
         std::vector<FilterChipItem> chips;
         chips.push_back({ "All", "All", slint::Color::from_rgb_uint8(0xE5, 0xA9, 0x10), false });
-        for (const char* name : CHIP_STACK_ORDER) {
-            const bool present = std::any_of(all.begin(), all.end(), [&](const auto& item) {
-                return item.type == name || std::find(item.stacks.begin(), item.stacks.end(), name) != item.stacks.end();
-            });
-            if (present) chips.push_back({ name, name, stack_dot_color(name), true });
+        for (size_t i = 0; i < stack_nav.size() && chips.size() < 8; ++i) {
+            const std::string name = text(stack_nav[i].name);
+            chips.push_back({ name.c_str(), name.c_str(), stack_dot_color(name), true });
         }
         if (dirty_git_total > 0) {
             chips.push_back({ "Dirty", ("Dirty Git (" + std::to_string(dirty_git_total) + ")").c_str(),
@@ -389,17 +428,17 @@ private:
             const auto& editor = editor_options[i];
             labels.emplace_back((editor.name + (editor.is_available ? "" : " — unavailable")).c_str());
             const bool is_custom = i >= builtin_count;
-            cards.push_back({ static_cast<int>(i), short_editor(editor.name).c_str(), editor_hint_for(editor).c_str(), editor.is_available, is_custom });
+            cards.push_back({ static_cast<int>(i), short_editor(editor.name).c_str(), editor_hint_for(editor).c_str(), editor.is_available, is_custom, editor_icon_id(editor, is_custom).c_str() });
             if (editor.name == config.default_ide) selected = static_cast<int>(i);
         }
         if (selected < 0) {
             selected = static_cast<int>(labels.size());
             labels.emplace_back((config.default_ide + " — unavailable").c_str());
             editor_options.push_back({config.default_ide, L"", false});
-            cards.push_back({ selected, short_editor(config.default_ide).c_str(), "Unavailable", false, true });
+            cards.push_back({ selected, short_editor(config.default_ide).c_str(), "Unavailable", false, true, "custom" });
         }
         if (config.custom_editors.empty()) {
-            cards.push_back({ -1, "Custom .exe", "Specify an executable path below", true, true });
+            cards.push_back({ -1, "Custom .exe", "Specify an executable path below", true, true, "custom" });
         }
         app->set_editor_labels(std::make_shared<slint::VectorModel<slint::SharedString>>(labels));
         app->set_editor_cards(std::make_shared<slint::VectorModel<EditorCardItem>>(cards));

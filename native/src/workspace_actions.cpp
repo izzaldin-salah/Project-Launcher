@@ -170,9 +170,10 @@ void WorkspaceController::wire() {
     app->on_start_primary_script([this](slint::SharedString value) {
         const auto path = Win32Utils::normalize_path(Win32Utils::to_wstring(str(value)));
         const auto list = all_actions(path);
-        if (list.empty()) { open_workspace(path, true); edit_action(""); return; }
+        const auto* primary = primary_action(list);
+        if (!primary) { open_workspace(path, true); edit_action(""); return; }
         open_workspace(path, true);
-        if (!state(path, list.front()).active()) run_action(path, list.front().id);
+        if (!state(path, *primary).active()) run_action(path, primary->id);
     });
     app->on_new_action([this] {
         if (app->get_action_editor_open()) app->set_action_editor_open(false);

@@ -1,4 +1,5 @@
 import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
 import {
     FolderCodeIcon, GlobeIcon, CpuIcon, LayersIcon, RocketIcon, TerminalIcon,
     DatabaseIcon, BoxIcon, ShieldIcon, FlameIcon, CompassIcon, Code2Icon, SmartphoneIcon
@@ -86,6 +87,39 @@ export struct EditorCardItem {
     hint: string,
     available: bool,
     is_custom: bool,
+    icon_id: string,
+}
+
+export component EditorLogoBadge inherits Rectangle {
+    in property <string> icon_id: "custom";
+    in property <bool> available: true;
+    in property <bool> selected: false;
+
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: root.icon_id == "vscode" ? #EEF6FF
+        : (root.icon_id == "antigravity" ? #F5F7FC
+        : (root.icon_id == "cursor" ? #F3F4F6
+        : (root.icon_id == "zed" ? #EFF4FF
+        : (root.icon_id == "system" ? #FEF6E6 : #F2F4F4))));
+    border-width: 1px;
+    border-color: root.selected ? #E5A91044 : #0000000D;
+
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        image-fit: contain;
+        opacity: root.available ? 1.0 : 0.42;
+        source: root.icon_id == "vscode" ? @image-url("icons/ide-vscode.svg")
+            : (root.icon_id == "antigravity" ? @image-url("icons/ide-antigravity.svg")
+            : (root.icon_id == "cursor" ? @image-url("icons/ide-cursor.svg")
+            : (root.icon_id == "zed" ? @image-url("icons/ide-zed.svg")
+            : (root.icon_id == "system" ? @image-url("icons/ide-system.svg")
+            : @image-url("icons/ide-custom.svg")))));
+    }
 }
 
 export component StackOutlineIcon inherits Rectangle {
@@ -95,16 +129,81 @@ export component StackOutlineIcon inherits Rectangle {
     height: 16px;
     background: transparent;
 
-    if root.stack == "React" || root.stack == "Next.js" : GlobeIcon {
-        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
+    property <bool> has_svg:
+        root.stack == "React" || root.stack == "React Native" || root.stack == "Next.js"
+        || root.stack == "TypeScript" || root.stack == "JavaScript" || root.stack == "Node.js"
+        || root.stack == "Vue" || root.stack == "Angular" || root.stack == "Astro"
+        || root.stack == "Svelte" || root.stack == "Vite" || root.stack == "Electron"
+        || root.stack == "Rust" || root.stack == "Go" || root.stack == "Python"
+        || root.stack == "C++" || root.stack == "C" || root.stack == "Flutter"
+        || root.stack == "Dart" || root.stack == ".NET" || root.stack == "C#"
+        || root.stack == "Java" || root.stack == "Kotlin" || root.stack == "Swift"
+        || root.stack == "PHP" || root.stack == "Ruby" || root.stack == "Zig"
+        || root.stack == "Elixir" || root.stack == "Erlang" || root.stack == "Scala"
+        || root.stack == "Haskell" || root.stack == "Lua" || root.stack == "Solidity"
+        || root.stack == "GraphQL" || root.stack == "HTML" || root.stack == "CSS"
+        || root.stack == "Shell" || root.stack == "Bash" || root.stack == "R"
+        || root.stack == "Julia" || root.stack == "Perl" || root.stack == "Nim"
+        || root.stack == "Clojure" || root.stack == "OCaml" || root.stack == "F#"
+        || root.stack == "Fortran" || root.stack == "Groovy" || root.stack == "WebAssembly"
+        || root.stack == "Markdown";
+
+    if root.has_svg : Image {
+        x: 0px;
+        y: 0px;
+        width: 16px;
+        height: 16px;
+        image-fit: contain;
+        colorize: root.icon_color;
+        source: root.stack == "React" || root.stack == "React Native" ? @image-url("../assets/icons/react.svg")
+            : root.stack == "Next.js" ? @image-url("../assets/icons/nextdotjs.svg")
+            : root.stack == "TypeScript" ? @image-url("../assets/icons/typescript.svg")
+            : root.stack == "JavaScript" ? @image-url("../assets/icons/javascript.svg")
+            : root.stack == "Node.js" ? @image-url("../assets/icons/nodedotjs.svg")
+            : root.stack == "Vue" ? @image-url("../assets/icons/vuedotjs.svg")
+            : root.stack == "Angular" ? @image-url("../assets/icons/angular.svg")
+            : root.stack == "Astro" ? @image-url("../assets/icons/astro.svg")
+            : root.stack == "Svelte" ? @image-url("../assets/icons/svelte.svg")
+            : root.stack == "Vite" ? @image-url("../assets/icons/vite.svg")
+            : root.stack == "Electron" ? @image-url("../assets/icons/electron.svg")
+            : root.stack == "Rust" ? @image-url("../assets/icons/rust.svg")
+            : root.stack == "Go" ? @image-url("../assets/icons/go.svg")
+            : root.stack == "Python" ? @image-url("../assets/icons/python.svg")
+            : root.stack == "C++" ? @image-url("../assets/icons/cplusplus.svg")
+            : root.stack == "C" ? @image-url("../assets/icons/c.svg")
+            : root.stack == "Flutter" ? @image-url("../assets/icons/flutter.svg")
+            : root.stack == "Dart" ? @image-url("../assets/icons/dart.svg")
+            : root.stack == ".NET" || root.stack == "C#" ? @image-url("../assets/icons/dotnet.svg")
+            : root.stack == "Java" ? @image-url("../assets/icons/openjdk.svg")
+            : root.stack == "Kotlin" ? @image-url("../assets/icons/kotlin.svg")
+            : root.stack == "Swift" ? @image-url("../assets/icons/swift.svg")
+            : root.stack == "PHP" ? @image-url("../assets/icons/php.svg")
+            : root.stack == "Ruby" ? @image-url("../assets/icons/ruby.svg")
+            : root.stack == "Zig" ? @image-url("../assets/icons/zig.svg")
+            : root.stack == "Elixir" ? @image-url("../assets/icons/elixir.svg")
+            : root.stack == "Erlang" ? @image-url("../assets/icons/erlang.svg")
+            : root.stack == "Scala" ? @image-url("../assets/icons/scala.svg")
+            : root.stack == "Haskell" ? @image-url("../assets/icons/haskell.svg")
+            : root.stack == "Lua" ? @image-url("../assets/icons/lua.svg")
+            : root.stack == "Solidity" ? @image-url("../assets/icons/solidity.svg")
+            : root.stack == "GraphQL" ? @image-url("../assets/icons/graphql.svg")
+            : root.stack == "HTML" ? @image-url("../assets/icons/html5.svg")
+            : root.stack == "CSS" ? @image-url("../assets/icons/css.svg")
+            : root.stack == "Shell" || root.stack == "Bash" ? @image-url("../assets/icons/gnubash.svg")
+            : root.stack == "R" ? @image-url("../assets/icons/r.svg")
+            : root.stack == "Julia" ? @image-url("../assets/icons/julia.svg")
+            : root.stack == "Perl" ? @image-url("../assets/icons/perl.svg")
+            : root.stack == "Nim" ? @image-url("../assets/icons/nim.svg")
+            : root.stack == "Clojure" ? @image-url("../assets/icons/clojure.svg")
+            : root.stack == "OCaml" ? @image-url("../assets/icons/ocaml.svg")
+            : root.stack == "F#" ? @image-url("../assets/icons/fsharp.svg")
+            : root.stack == "Fortran" ? @image-url("../assets/icons/fortran.svg")
+            : root.stack == "Groovy" ? @image-url("../assets/icons/apachegroovy.svg")
+            : root.stack == "WebAssembly" ? @image-url("../assets/icons/webassembly.svg")
+            : @image-url("../assets/icons/markdown.svg");
     }
-    if root.stack == "Rust" || root.stack == "C++" : CpuIcon {
-        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
-    }
-    if root.stack == "Flutter" : SmartphoneIcon {
-        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
-    }
-    if root.stack != "React" && root.stack != "Next.js" && root.stack != "Rust" && root.stack != "C++" && root.stack != "Flutter" : Code2Icon {
+
+    if !root.has_svg : Code2Icon {
         x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
     }
 }
@@ -173,9 +272,9 @@ export component ProjectIconView inherits Rectangle {
         height: parent.height;
         text: root.preset_icon != "" ? root.preset_icon : root.initial;
         color: root.accent;
-        font-family: root.preset_icon != "" ? "Plus Jakarta Sans" : "JetBrains Mono";
-        font-size: root.size_mode == "sm" ? 12px : (root.size_mode == "lg" ? 16px : 13.5px);
-        font-weight: 600;
+        font-family: root.preset_icon != "" ? Theme.font-sans : Theme.font-mono;
+        font-size: root.size_mode == "sm" ? 11.5px : (root.size_mode == "lg" ? 15px : 13px);
+        font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
     }

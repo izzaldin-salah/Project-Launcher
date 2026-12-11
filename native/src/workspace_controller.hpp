@@ -73,6 +73,7 @@ private:
     std::wstring project_path() const;
     std::vector<QuickAction> all_actions(const std::wstring&) const;
     std::vector<QuickAction> detect_project_scripts(const std::wstring&) const;
+    static const QuickAction* primary_action(const std::vector<QuickAction>& list);
     const QuickAction* find_action(const std::wstring&, const std::string&, bool* is_detected = nullptr) const;
     ActionSnapshot state(const std::wstring&, const QuickAction&, bool include_output = false) const;
     GitStatus git_status(const std::wstring&);

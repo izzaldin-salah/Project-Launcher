@@ -178,9 +178,6 @@ std::wstring detect_editor(const EditorSpec& spec) {
 std::wstring IDELauncher::find_vs_code() {
     return detect_editor({{L"Code.exe"}, {L"code.cmd"}, {L"Microsoft VS Code"}, L"vscode"});
 }
-std::wstring IDELauncher::find_antigravity() {
-    return detect_editor({{L"Antigravity.exe"}, {L"antigravity.cmd"}, {L"Antigravity", L"antigravity"}, nullptr});
-}
 std::wstring IDELauncher::find_antigravity_ide() {
     return detect_editor({{L"Antigravity IDE.exe"}, {L"antigravity-ide.cmd"}, {L"Antigravity IDE", L"Google\\Antigravity IDE"}, nullptr});
 }
@@ -195,7 +192,6 @@ std::vector<DetectedIDE> IDELauncher::get_available_ides() {
     std::vector<DetectedIDE> editors;
     for (auto item : {
              DetectedIDE{"Visual Studio Code", find_vs_code()},
-             DetectedIDE{"Antigravity", find_antigravity()},
              DetectedIDE{"Antigravity IDE", find_antigravity_ide()},
              DetectedIDE{"Cursor", find_cursor()},
              DetectedIDE{"Zed", find_zed()},

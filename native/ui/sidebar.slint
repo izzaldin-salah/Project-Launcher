@@ -1,4 +1,5 @@
 import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { StackNavItem, StackOutlineIcon } from "components.slint";
 import {
@@ -39,7 +40,8 @@ component PrimaryNavRow inherits Rectangle {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 text: root.label;
-                color: root.active || touch.has-hover ? #FFFFFF : #FFFFFFC7;
+                color: root.active || touch.has-hover ? #FFFFFF : #E6EAE9;
+                font-family: Theme.font-sans;
                 font-size: 14px;
                 font-weight: root.active ? 500 : 400;
                 vertical-alignment: center;
@@ -57,7 +59,8 @@ component PrimaryNavRow inherits Rectangle {
             badge-txt := Text {
                 text: root.count;
                 color: root.lime_badge ? #111919 : #FFFFFFBF;
-                font-size: 11.5px;
+                font-family: Theme.font-sans;
+                font-size: 11px;
                 font-weight: root.lime_badge ? 600 : 500;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -118,7 +121,7 @@ export component Sidebar inherits Rectangle {
                     width: parent.width;
                     height: parent.height;
                     text: "Launchdeck";
-                    font-family: "Playfair Display";
+                    font-family: Theme.font-serif;
                     font-size: 25px;
                     font-weight: 500;
                     letter-spacing: -0.25px;
@@ -160,6 +163,7 @@ export component Sidebar inherits Rectangle {
                     bell-cnt := Text {
                         text: root.bell_count > 99 ? "99+" : root.bell_count;
                         color: #111919;
+                        font-family: Theme.font-sans;
                         font-size: 11px;
                         font-weight: 700;
                         horizontal-alignment: center;
@@ -208,8 +212,10 @@ export component Sidebar inherits Rectangle {
                     width: parent.width - 88px;
                     height: parent.height;
                     text: "Search";
-                    color: #FFFFFF8C;
+                    color: #98A3A1;
+                    font-family: Theme.font-sans;
                     font-size: 13.5px;
+                    font-weight: 400;
                     vertical-alignment: center;
                 }
 
@@ -220,7 +226,9 @@ export component Sidebar inherits Rectangle {
                     height: parent.height;
                     text <=> root.search_query;
                     color: #FFFFFF;
+                    font-family: Theme.font-sans;
                     font-size: 13.5px;
+                    font-weight: 400;
                     vertical-alignment: center;
                     single-line: true;
                     edited => { root.search_changed(self.text); }
@@ -262,6 +270,7 @@ export component Sidebar inherits Rectangle {
                     kbd-txt := Text {
                         text: "Ctrl K";
                         color: #FFFFFFBF;
+                        font-family: Theme.font-sans;
                         font-size: 11px;
                         font-weight: 500;
                         horizontal-alignment: center;
@@ -368,10 +377,11 @@ export component Sidebar inherits Rectangle {
 
                         Text {
                             text: "STACKS";
-                            color: stack-hdr-touch.has-hover ? #FFFFFFD9 : #FFFFFF99;
+                            color: stack-hdr-touch.has-hover ? #FFFFFFD9 : #98A3A1;
+                            font-family: Theme.font-sans;
                             font-size: 11px;
                             font-weight: 600;
-                            letter-spacing: 0.99px;
+                            letter-spacing: 1px;
                             vertical-alignment: center;
                         }
 
@@ -415,38 +425,44 @@ export component Sidebar inherits Rectangle {
                                 min-width: 0px;
                                 spacing: 12px;
 
-                                StackOutlineIcon {
-                                    y: (parent.height - self.height) / 2;
-                                    stack: item.name;
-                                    icon_color: is_sel ? #FFFFFF : #FFFFFFA6;
+                                VerticalLayout {
+                                    alignment: center;
+                                    StackOutlineIcon {
+                                        stack: item.name;
+                                        icon_color: is_sel || st-touch.has-hover ? #FFFFFF : #FFFFFFB3;
+                                    }
                                 }
 
                                 Text {
                                     horizontal-stretch: 1;
                                     min-width: 0px;
                                     text: item.name;
-                                    color: is_sel || st-touch.has-hover ? #FFFFFF : #FFFFFFBF;
+                                    color: is_sel || st-touch.has-hover ? #FFFFFF : #E6EAE9;
+                                    font-family: Theme.font-sans;
                                     font-size: 13.5px;
-                                    font-weight: is_sel ? 500 : 400;
+                                    font-weight: 500;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
                             }
 
-                            Rectangle {
-                                width: max(22px, sc-txt.preferred-width + 12px);
-                                height: 22px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 11px;
-                                background: #FFFFFF17;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: max(22px, sc-txt.preferred-width + 12px);
+                                    height: 22px;
+                                    border-radius: 11px;
+                                    background: #FFFFFF17;
 
-                                sc-txt := Text {
-                                    text: item.count;
-                                    color: #FFFFFFB3;
-                                    font-size: 11.5px;
-                                    font-weight: 500;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
+                                    sc-txt := Text {
+                                        text: item.count;
+                                        color: #FFFFFFB3;
+                                        font-family: Theme.font-sans;
+                                        font-size: 11px;
+                                        font-weight: 500;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
                                 }
                             }
                         }
@@ -497,7 +513,9 @@ export component Sidebar inherits Rectangle {
                         Text {
                             text: "Minimize to Tray";
                             color: tray-touch.has-hover ? #FFFFFF : #FFFFFFAD;
+                            font-family: Theme.font-sans;
                             font-size: 12.5px;
+                            font-weight: 500;
                             vertical-alignment: center;
                         }
                     }
@@ -505,8 +523,9 @@ export component Sidebar inherits Rectangle {
                     Text {
                         text: "Ctrl+Shift+P";
                         color: #FFFFFF80;
-                        font-family: "JetBrains Mono";
+                        font-family: Theme.font-mono;
                         font-size: 10.5px;
+                        font-weight: 400;
                         vertical-alignment: center;
                     }
                 }

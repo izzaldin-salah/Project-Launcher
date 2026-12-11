@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { ProjectIconView, PresetGlyph } from "components.slint";
 import { CloseIcon } from "icons.slint";
 
@@ -70,8 +71,8 @@ export component CustomizeModal inherits Rectangle {
                     padding-left: 24px; padding-right: 18px; alignment: space-between;
                     Text {
                         text: "Customize Project";
-                        font-family: "Playfair Display";
-                        font-size: 20px;
+                        font-family: Theme.font-serif;
+                        font-size: 22px;
                         font-weight: 500;
                         color: #1A1D1F;
                         vertical-alignment: center;
@@ -110,8 +111,8 @@ export component CustomizeModal inherits Rectangle {
                         }
                         VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 2px;
-                            Text { text: root.preview_name; font-size: 15px; font-weight: 600; color: #1A1D1F; overflow: elide; }
-                            Text { text: "Disk folder unchanged: " + root.folder_name; font-family: "JetBrains Mono"; font-size: 12px; color: #7A8288; overflow: elide; }
+                            Text { text: root.preview_name; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; color: #1A1D1F; overflow: elide; }
+                            Text { text: "Disk folder unchanged: " + root.folder_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
                         }
                     }
                 }
@@ -119,24 +120,24 @@ export component CustomizeModal inherits Rectangle {
                 // Nickname Input
                 VerticalLayout {
                     spacing: 6px;
-                    Text { text: "Custom nickname"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                    Text { text: "Custom nickname"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                     Rectangle {
                         height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
                         border-color: nick-input.has-focus ? #1A2423 : #DCDFE0;
                         if root.nickname_val == "" : Text {
                             x: 14px; width: parent.width - 28px; height: parent.height;
-                            text: root.folder_name; font-size: 13.5px; color: #9CA3AF; vertical-alignment: center;
+                            text: root.folder_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #9CA3AF; vertical-alignment: center;
                         }
                         nick-input := TextInput {
                             x: 14px; width: parent.width - 28px; height: parent.height;
-                            text <=> root.nickname_val; font-size: 13.5px; color: #1A1D1F;
+                            text <=> root.nickname_val; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #1A1D1F;
                             vertical-alignment: center; single-line: true;
                             accepted => {
                                 root.save(root.project_path, root.nickname_val, root.effective_icon, root.selected_color_hex);
                             }
                         }
                     }
-                    Text { text: "Stored in settings.json without renaming the actual directory on disk."; font-size: 12px; color: #8A9298; }
+                    Text { text: "Stored in settings.json without renaming the actual directory on disk."; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #8A9298; }
                 }
 
                 // Icon Picker Grid (6x2) + Custom Image option
@@ -144,19 +145,19 @@ export component CustomizeModal inherits Rectangle {
                     spacing: 8px;
                     HorizontalLayout {
                         alignment: space-between;
-                        Text { text: "Project icon"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                        Text { text: "Project icon"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                         HorizontalLayout {
                             spacing: 8px;
                             Rectangle {
                                 width: ci-txt.preferred-width + 14px; height: 24px; border-radius: 6px;
                                 background: ci-t.has-hover ? #EAEBEB : #F4F5F5;
-                                ci-txt := Text { text: "Image file…"; font-size: 11.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                ci-txt := Text { text: "Image file…"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                                 ci-t := TouchArea { mouse-cursor: pointer; clicked => { root.choose_image_file(); } }
                             }
                             if root.has_image : Rectangle {
                                 width: ri-txt.preferred-width + 12px; height: 24px; border-radius: 6px;
                                 background: ri-t.has-hover ? #FEE2E2 : #FEF2F2;
-                                ri-txt := Text { text: "Clear img"; font-size: 11.5px; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
+                                ri-txt := Text { text: "Clear img"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
                                 ri-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_image_file(); } }
                             }
                         }
@@ -197,11 +198,11 @@ export component CustomizeModal inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         padding-top: 4px;
-                        Text { text: "Or 1–2 char label:"; font-size: 12px; color: #6C737A; vertical-alignment: center; }
+                        Text { text: "Or 1–2 char label:"; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #6C737A; vertical-alignment: center; }
                         Rectangle {
                             width: 110px; height: 34px; border-radius: 8px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
-                            if root.custom_symbol == "" : Text { x: 10px; width: parent.width - 20px; height: parent.height; text: "e.g. RS, AI"; font-size: 12px; color: #9CA3AF; vertical-alignment: center; }
-                            sym-in := TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text <=> root.custom_symbol; font-size: 12.5px; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                            if root.custom_symbol == "" : Text { x: 10px; width: parent.width - 20px; height: parent.height; text: "e.g. RS, AI"; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                            sym-in := TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text <=> root.custom_symbol; font-family: Theme.font-mono; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                         }
                     }
                 }
@@ -210,7 +211,7 @@ export component CustomizeModal inherits Rectangle {
                 in-out property <string> selected_color_hex: "#1A2423";
                 VerticalLayout {
                     spacing: 8px;
-                    Text { text: "Accent tint"; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                    Text { text: "Accent tint"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                     HorizontalLayout {
                         spacing: 10px;
                         alignment: start;
@@ -244,7 +245,7 @@ export component CustomizeModal inherits Rectangle {
                     Rectangle {
                         width: rtd-t.preferred-width + 8px; height: 34px; background: transparent;
                         rtd-t := Text {
-                            text: "Reset to Default"; font-size: 12.5px; font-weight: 500;
+                            text: "Reset to Default"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500;
                             color: rtd-touch.has-hover ? #DC2626 : #6C737A; vertical-alignment: center;
                         }
                         rtd-touch := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
@@ -255,13 +256,13 @@ export component CustomizeModal inherits Rectangle {
                         Rectangle {
                             width: 72px; height: 36px; border-radius: 12px;
                             background: ca-touch.has-hover ? #F3F4F4 : transparent;
-                            Text { text: "Cancel"; font-size: 13px; font-weight: 500; color: #4B5563; horizontal-alignment: center; vertical-alignment: center; }
+                            Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; horizontal-alignment: center; vertical-alignment: center; }
                             ca-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
                         }
                         Rectangle {
                             width: 118px; height: 36px; border-radius: 12px;
                             background: sc-touch.has-hover ? #263433 : #1A2423;
-                            Text { text: "Save Changes"; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                            Text { text: "Save Changes"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                             sc-touch := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => {
