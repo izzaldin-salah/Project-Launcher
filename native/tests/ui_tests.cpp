@@ -215,19 +215,40 @@ int main() {
         app->window().set_maximized(false);
         CHECK(snapshot(*backend->surface, images / "native-restored.bmp"));
 
-        // Locate WorkingNowCard & Card 0 top #EAEBEB borders along x=580 dynamically so exact font metrics never flake.
-        auto find_border_y = [&](uint32_t x, uint32_t y_from, uint32_t y_to) {
+        // Locate card top/bottom #EAEBEB borders dynamically using #FAFAFA <-> #FFFFFF surface transitions.
+        auto find_card_top_y = [&](uint32_t x, uint32_t y_from, uint32_t y_to) {
             const auto sz = backend->surface->size();
             std::vector<slint::Rgb8Pixel> px(sz.width * sz.height);
             backend->surface->pixels.render(px, sz.width);
-            for (uint32_t y = y_from; y < y_to; ++y) {
+            for (uint32_t y = std::max(y_from, 4u); y < std::min(y_to, sz.height - 4); ++y) {
                 const auto p = px[y * sz.width + x];
-                if (p.r < 245 && p.g < 245 && p.b < 245) return y;
+                const auto above = px[(y - 4) * sz.width + x];
+                const auto below = px[(y + 4) * sz.width + x];
+                if (p.r < 245 && p.g < 245 && p.b < 245 &&
+                    above.r >= 248 && above.r <= 252 && below.r >= 254) {
+                    return y;
+                }
             }
             return y_from;
         };
-        const auto wn_top_y = find_border_y(580, 115, 210);
-        const auto card_top_y = find_border_y(580, wn_top_y + 150, 440);
+        auto find_card_bot_y = [&](uint32_t x, uint32_t y_from, uint32_t y_to) {
+            const auto sz = backend->surface->size();
+            std::vector<slint::Rgb8Pixel> px(sz.width * sz.height);
+            backend->surface->pixels.render(px, sz.width);
+            for (uint32_t y = std::max(y_from, 4u); y < std::min(y_to, sz.height - 4); ++y) {
+                const auto p = px[y * sz.width + x];
+                const auto above = px[(y - 4) * sz.width + x];
+                const auto below = px[(y + 4) * sz.width + x];
+                if (p.r < 245 && p.g < 245 && p.b < 245 &&
+                    above.r >= 254 && below.r >= 248 && below.r <= 252) {
+                    return y;
+                }
+            }
+            return y_from;
+        };
+        const auto wn_top_y = find_card_top_y(580, 90, 210);
+        const auto card_top_y = find_card_top_y(580, wn_top_y + 130, 440);
+        const auto card_bot_y = find_card_bot_y(580, card_top_y + 140, card_top_y + 260);
         const float hover_y = static_cast<float>(card_top_y + 72);
         const auto resting_edge = corner_pixel(*backend->surface, 580, card_top_y).r;
         app->window().dispatch_pointer_move_event(slint::LogicalPosition({450.f, hover_y}));
@@ -249,7 +270,7 @@ int main() {
         };
 
         // Card 0 footer buttons: Open Editor / Terminal / Copy / Actions
-        const float footer_y = static_cast<float>(card_top_y + 209);
+        const float footer_y = static_cast<float>(card_bot_y - 30);
         click(506.f, footer_y); // Copy path button on Card 0
         CHECK(copied == 1 && opened == 0);
         click(410.f, hover_y); // Click card body -> Open project in editor
@@ -451,7 +472,7 @@ int main() {
         CHECK(!app->get_workspace_open());
 
         // List View switch & List Row interactions
-        click(974.f, 72.f); // Segmented switcher "List"
+        click(974.f, 60.f); // Segmented switcher "List"
         CHECK(app->get_view_mode() == "list");
         CHECK(LauncherConfig::load(root / "settings.json").view_mode == "list");
         settle();
@@ -578,13 +599,13 @@ int main() {
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();
         CHECK(snapshot(*backend->surface, images / "native-grid-multirow.bmp"));
-        const auto m_wn_top = find_border_y(1150, 115, 220);
-        const auto m_wn_bot = find_border_y(1150, m_wn_top + 165, 400);
-        const auto m_row0_top = find_border_y(1150, m_wn_bot + 10, 480);
-        const auto m_row0_bot = find_border_y(1150, m_row0_top + 200, 720);
-        const auto m_row1_top = find_border_y(1150, m_row0_bot + 5, 760);
+        const auto m_wn_top = find_card_top_y(1150, 90, 220);
+        const auto m_wn_bot = find_card_bot_y(1150, m_wn_top + 165, 420);
+        const auto m_row0_top = find_card_top_y(1150, m_wn_bot + 10, 480);
+        const auto m_row0_bot = find_card_bot_y(1150, m_row0_top + 140, 720);
+        const auto m_row1_top = find_card_top_y(1150, m_row0_bot + 5, 760);
         CHECK(m_row0_top >= m_wn_bot + 60);
-        CHECK(m_row0_bot >= m_row0_top + 220);
+        CHECK(m_row0_bot >= m_row0_top + 165);
         CHECK(m_row1_top >= m_row0_bot + 12);
         backend->surface->set_size(slint::PhysicalSize({1440, 900}));
         settle();

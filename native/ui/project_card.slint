@@ -19,7 +19,7 @@ export component GridProjectCard inherits Rectangle {
     callback customize();
     callback open_actions();
 
-    height: root.empty_slot ? 0px : max(224px, card-col.preferred-height);
+    height: root.empty_slot ? 0px : max(176px, card-col.preferred-height);
     visible: !root.empty_slot;
     clip: true;
     background: #FFFFFF;
@@ -130,14 +130,14 @@ export component GridProjectCard inherits Rectangle {
             }
         }
 
-        // Concise Description (min 42px)
-        Rectangle {
-            height: 54px;
+        // Concise Description (shown only when project manifest defines one)
+        if root.project.description != "" : Rectangle {
+            height: 52px;
             background: transparent;
 
             Text {
                 x: 0px;
-                y: 12px;
+                y: 10px;
                 width: parent.width;
                 height: 40px;
                 text: root.project.description;
@@ -148,6 +148,11 @@ export component GridProjectCard inherits Rectangle {
                 wrap: word-wrap;
                 overflow: elide;
             }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
         }
 
         // Unboxed Metadata Row

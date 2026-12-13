@@ -117,7 +117,7 @@ std::string extract_manifest_description(const std::filesystem::path& dir_path, 
             if (s != std::string::npos && e >= s) return val.substr(s, e - s + 1);
         }
     }
-    return "Local project workspace";
+    return "";
 }
 }
 

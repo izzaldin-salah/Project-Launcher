@@ -345,13 +345,6 @@ export component AppWindow inherits Window {
         root.active_section == "settings" ? "Preferences" :
         "Project Launcher";
 
-    property <string> header_subtitle:
-        root.active_section == "working" ? "Pinned workspaces ready for one-click editor launch and dev servers" :
-        root.active_section == "servers" ? "Run workspace scripts, stream console logs, and open detected localhost URLs" :
-        root.active_section == "folders" ? "Directories monitored automatically for new projects and manifest changes" :
-        root.active_section == "settings" ? "Default editor, Windows system tray integration, and persisted configuration" :
-        "Auto-discovered repositories with live tech stacks and Git status";
-
     forward-focus: key-handler;
 
     key-handler := FocusScope {
@@ -467,6 +460,7 @@ export component AppWindow inherits Window {
 
                     VerticalLayout {
                         width: main-scroll.visible-width;
+                        alignment: start;
                         padding-left: root.page_pad_x;
                         padding-right: root.page_pad_x;
                         padding-top: 34px;
@@ -479,50 +473,43 @@ export component AppWindow inherits Window {
 
                             VerticalLayout {
                                 width: min(1160px, max(200px, main-scroll.visible-width - root.page_pad_x * 2));
+                                alignment: start;
                                 spacing: 26px;
 
                                 // Editorial Serif Page Header (wraps toolbar below title when canvas < 680px)
                                 VerticalLayout {
+                                    vertical-stretch: 0;
                                     spacing: 12px;
 
                                     HorizontalLayout {
                                         alignment: space-between;
                                         spacing: 16px;
 
-                                        VerticalLayout {
+                                        Text {
                                             horizontal-stretch: 1;
                                             min-width: 0px;
-                                            spacing: 4px;
-
-                                            Text {
-                                                text: root.header_title;
-                                                font-family: Theme.font-serif;
-                                                font-size: 40px;
-                                                font-weight: 500;
-                                                letter-spacing: -0.8px;
-                                                color: #1A1D1F;
-                                                overflow: elide;
-                                            }
-
-                                            Text {
-                                                text: root.header_subtitle;
-                                                font-family: Theme.font-sans;
-                                                font-size: 15px;
-                                                font-weight: 400;
-                                                color: #7A8288;
-                                                wrap: word-wrap;
-                                            }
+                                            text: root.header_title;
+                                            font-family: Theme.font-serif;
+                                            font-size: 40px;
+                                            font-weight: 500;
+                                            letter-spacing: -0.8px;
+                                            color: #1A1D1F;
+                                            vertical-alignment: center;
+                                            overflow: elide;
                                         }
 
-                                        if root.canvas_width >= 680px && (root.active_section == "all" || root.active_section == "working") : HeaderToolbar {
-                                            y: (parent.height - self.height) / 2;
-                                            view_mode <=> root.view_mode;
-                                            is_refreshing: root.is_refreshing;
-                                            view_mode_changed(m) => { root.view_mode_changed(m); }
-                                            refresh_clicked => { root.refresh_clicked(); }
-                                            add_folder_clicked => {
-                                                root.active_section = "folders";
-                                                root.section_changed("folders");
+                                        if root.canvas_width >= 680px && (root.active_section == "all" || root.active_section == "working") : VerticalLayout {
+                                            alignment: center;
+                                            vertical-stretch: 0;
+                                            HeaderToolbar {
+                                                view_mode <=> root.view_mode;
+                                                is_refreshing: root.is_refreshing;
+                                                view_mode_changed(m) => { root.view_mode_changed(m); }
+                                                refresh_clicked => { root.refresh_clicked(); }
+                                                add_folder_clicked => {
+                                                    root.active_section = "folders";
+                                                    root.section_changed("folders");
+                                                }
                                             }
                                         }
                                     }

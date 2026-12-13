@@ -112,7 +112,7 @@ export component CustomizeModal inherits Rectangle {
                         VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; alignment: center; spacing: 2px;
                             Text { text: root.preview_name; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; color: #1A1D1F; overflow: elide; }
-                            Text { text: "Disk folder unchanged: " + root.folder_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
+                            Text { text: root.folder_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
                         }
                     }
                 }
@@ -137,7 +137,6 @@ export component CustomizeModal inherits Rectangle {
                             }
                         }
                     }
-                    Text { text: "Stored in settings.json without renaming the actual directory on disk."; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #8A9298; }
                 }
 
                 // Icon Picker Grid (6x2) + Custom Image option

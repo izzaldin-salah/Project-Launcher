@@ -38,26 +38,16 @@ export component WatchFoldersView inherits VerticalLayout {
                 alignment: space-between;
                 spacing: 16px;
 
-                VerticalLayout {
+                Text {
                     horizontal-stretch: 1;
                     min-width: 0px;
-                    spacing: 2px;
-                    Text {
-                        text: "Watched directories";
-                        font-family: Theme.font-sans;
-                        font-size: 15.5px;
-                        font-weight: 600;
-                        letter-spacing: -0.15px;
-                        color: #1A1D1F;
-                    }
-                    Text {
-                        text: "Changes on disk trigger automatic re-indexing of tech stacks and live Git branch status.";
-                        font-family: Theme.font-sans;
-                        font-size: 13px;
-                        font-weight: 400;
-                        color: #7A8288;
-                        wrap: word-wrap;
-                    }
+                    text: "Watched directories";
+                    font-family: Theme.font-sans;
+                    font-size: 15.5px;
+                    font-weight: 600;
+                    letter-spacing: -0.15px;
+                    color: #1A1D1F;
+                    vertical-alignment: center;
                 }
 
                 Rectangle {
@@ -259,24 +249,13 @@ export component WatchFoldersView inherits VerticalLayout {
             padding: 24px;
             spacing: 14px;
 
-            VerticalLayout {
-                spacing: 2px;
-                Text {
-                    text: "Scaffold new project in PROJECTS directory";
-                    font-family: Theme.font-sans;
-                    font-size: 15.5px;
-                    font-weight: 600;
-                    letter-spacing: -0.15px;
-                    color: #1A1D1F;
-                }
-                Text {
-                    text: "Creates a real project folder with its stack manifest on disk so the watcher discovers it automatically.";
-                    font-family: Theme.font-sans;
-                    font-size: 13px;
-                    font-weight: 400;
-                    color: #7A8288;
-                    wrap: word-wrap;
-                }
+            Text {
+                text: "Scaffold new project in PROJECTS directory";
+                font-family: Theme.font-sans;
+                font-size: 15.5px;
+                font-weight: 600;
+                letter-spacing: -0.15px;
+                color: #1A1D1F;
             }
 
             HorizontalLayout {

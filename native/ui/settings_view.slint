@@ -76,25 +76,16 @@ export component SettingsView inherits VerticalLayout {
                 alignment: space-between;
                 spacing: 12px;
 
-                VerticalLayout {
+                Text {
                     horizontal-stretch: 1;
                     min-width: 0px;
-                    spacing: 2px;
-                    Text {
-                        text: "Default editor for one-click launch";
-                        font-family: Theme.font-sans;
-                        font-size: 15.5px;
-                        font-weight: 600;
-                        letter-spacing: -0.15px;
-                        color: #1A1D1F;
-                    }
-                    Text {
-                        text: "Choose which editor opens immediately when clicking any project card.";
-                        font-family: Theme.font-sans;
-                        font-size: 13px;
-                        font-weight: 400;
-                        color: #7A8288;
-                    }
+                    text: "Default editor for one-click launch";
+                    font-family: Theme.font-sans;
+                    font-size: 15.5px;
+                    font-weight: 600;
+                    letter-spacing: -0.15px;
+                    color: #1A1D1F;
+                    vertical-alignment: center;
                 }
 
                 Rectangle {
@@ -273,16 +264,15 @@ export component SettingsView inherits VerticalLayout {
             padding: 24px;
             spacing: 0px;
 
-            HorizontalLayout {
-                spacing: 8px;
-                MonitorIcon { y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: #1A2423; }
-                Text { text: "Native Windows integration"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; }
-            }
             VerticalLayout {
-                padding-top: 4px; padding-bottom: 18px;
-                Text {
-                    text: "Background system tray behavior, global show/focus hotkey, startup registration, and terminal preferences.";
-                    font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #7A8288; wrap: word-wrap;
+                padding-bottom: 16px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        MonitorIcon { icon_size: 17px; icon_color: #1A2423; }
+                    }
+                    Text { text: "Native Windows integration"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; vertical-alignment: center; }
                 }
             }
 

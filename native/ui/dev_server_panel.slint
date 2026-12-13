@@ -263,27 +263,17 @@ export component DevServerBody inherits VerticalLayout {
                             spacing: 12px;
                             alignment: space-between;
 
-                            VerticalLayout {
+                            Text {
                                 horizontal-stretch: 1;
                                 min-width: 0px;
-                                spacing: 2px;
-                                Text {
-                                    text: "Scripts for " + root.project_name;
-                                    font-family: Theme.font-sans;
-                                    font-size: 15.5px;
-                                    font-weight: 600;
-                                    letter-spacing: -0.15px;
-                                    color: #1A1D1F;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: "Run commands directly inside the project directory and capture live console output.";
-                                    font-family: Theme.font-sans;
-                                    font-size: 12.5px;
-                                    font-weight: 400;
-                                    color: #7A8288;
-                                    overflow: elide;
-                                }
+                                text: "Scripts for " + root.project_name;
+                                font-family: Theme.font-sans;
+                                font-size: 15.5px;
+                                font-weight: 600;
+                                letter-spacing: -0.15px;
+                                color: #1A1D1F;
+                                vertical-alignment: center;
+                                overflow: elide;
                             }
 
                             Rectangle {
