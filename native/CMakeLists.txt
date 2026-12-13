@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProjectLauncher VERSION 1.2.0 LANGUAGES CXX)
+project(ProjectLauncher VERSION 1.3.0 LANGUAGES CXX)
 if(NOT WIN32)
     message(FATAL_ERROR "Project Launcher requires Windows 10/11 x64")
 endif()

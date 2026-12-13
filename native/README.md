@@ -1,6 +1,6 @@
 # Project Launcher for Windows
 
-Native C++20 + Slint launcher for Windows 10/11 x64, version 1.2.0. The React application in `src/` remains the design reference; the native application does not require React, Node.js, Chromium, WebView2 or Electron. Development commands use your own installed tools.
+Native C++20 + Slint launcher for Windows 10/11 x64, version 1.3.0. The React application in `src/` remains the design reference; the native application does not require React, Node.js, Chromium, WebView2 or Electron. Development commands use your own installed tools.
 
 ## Running the release
 
