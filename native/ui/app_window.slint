@@ -214,6 +214,7 @@ export component AppWindow inherits Window {
     in-out property <string> custom_name: "";
     in-out property <string> custom_executable: "";
     in-out property <string> custom_arguments: "";
+    in-out property <string> terminal_shell: "powershell";
     in-out property <string> terminal_executable: "";
     in-out property <string> terminal_arguments: "";
     in-out property <bool> startup_enabled: false;
@@ -303,6 +304,7 @@ export component AppWindow inherits Window {
     callback global_shortcut_toggled(bool);
     callback tray_toggled(bool);
     callback minimize_to_tray_requested();
+    callback terminal_shell_changed(string);
     callback browse_terminal();
     callback save_terminal();
     callback reset_terminal();
@@ -332,10 +334,11 @@ export component AppWindow inherits Window {
     callback copy_external_url(string);
     callback refresh_project_git();
 
-    // Dynamic responsive grid columns matching 1160px container
+    // Dynamic responsive grid columns sized for max 404px x 224px cards
     property <length> canvas_width: root.width - 268px;
     property <length> page_pad_x: root.canvas_width < 720px ? 24px : 44px;
-    property <int> grid_cols: root.canvas_width >= 960px ? 3 : (root.canvas_width >= 600px ? 2 : 1);
+    property <int> grid_cols: root.canvas_width >= 1140px ? 3 : (root.canvas_width >= 720px ? 2 : 1);
+    property <bool> wide_cards: true;
 
     // Header copy per section
     property <string> header_title:
@@ -467,12 +470,12 @@ export component AppWindow inherits Window {
                         padding-bottom: 56px;
                         spacing: 26px;
 
-                        // Constrained max 1160px center column
+                        // Constrained max 1244px center column (3 x 404px cards + 2 x 16px gaps)
                         HorizontalLayout {
                             alignment: center;
 
                             VerticalLayout {
-                                width: min(1160px, max(200px, main-scroll.visible-width - root.page_pad_x * 2));
+                                width: min(1244px, max(200px, main-scroll.visible-width - root.page_pad_x * 2));
                                 alignment: start;
                                 spacing: 26px;
 
@@ -720,6 +723,7 @@ export component AppWindow inherits Window {
                                         property <int> row_count: Math.ceil(root.visible_projects.length / root.grid_cols);
 
                                         for r in row_count : HorizontalLayout {
+                                            width: min(parent.width, root.grid_cols * 404px + (root.grid_cols - 1) * 16px);
                                             spacing: 16px;
                                             for c in root.grid_cols : GridProjectCard {
                                                 property <int> idx: r * root.grid_cols + c;
@@ -727,7 +731,9 @@ export component AppWindow inherits Window {
                                                 horizontal-stretch: 1;
                                                 min-width: 0px;
                                                 preferred-width: 0px;
+                                                max-width: 404px;
                                                 empty_slot: !present;
+                                                wide: root.wide_cards;
                                                 project: present ? root.visible_projects[idx] : { id: -1, name: "", folder: "" };
                                                 editor_label: root.short_editor_label;
                                                 is_copied: present && root.copied_project_path == root.visible_projects[idx].path;
@@ -818,6 +824,7 @@ export component AppWindow inherits Window {
                                     tray_enabled: root.tray_enabled;
                                     global_shortcut_enabled: root.global_shortcut_enabled;
                                     startup_enabled: root.startup_enabled;
+                                    terminal_shell <=> root.terminal_shell;
                                     terminal_executable <=> root.terminal_executable;
                                     terminal_arguments <=> root.terminal_arguments;
                                     settings_file_path: root.settings_file_path;
@@ -833,6 +840,7 @@ export component AppWindow inherits Window {
                                     global_shortcut_toggled(v) => { root.global_shortcut_toggled(v); }
                                     startup_toggled(v) => { root.startup_toggled(v); }
                                     test_tray_mode => { root.minimize_to_tray_requested(); }
+                                    terminal_shell_changed(s) => { root.terminal_shell_changed(s); }
                                     browse_terminal => { root.browse_terminal(); }
                                     save_terminal => { root.save_terminal(); }
                                     reset_terminal => { root.reset_terminal(); }

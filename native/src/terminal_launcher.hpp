@@ -10,11 +10,12 @@ public:
     TerminalLauncher();
     ~TerminalLauncher();
     bool launch(std::wstring directory, std::wstring executable, std::wstring arguments,
-        std::wstring command, Completion completion);
+        std::wstring command, Completion completion, std::string shell = "powershell");
     static std::optional<ProcessCommand> prepare(const std::wstring& directory, const std::wstring& custom_executable,
-        const std::wstring& arguments, const std::wstring& command, const std::wstring& windows_terminal, std::string& error);
+        const std::wstring& arguments, const std::wstring& command, const std::wstring& windows_terminal, std::string& error,
+        const std::string& shell = "powershell");
 private:
-    struct Request { std::wstring directory, executable, arguments, command; Completion completion; };
+    struct Request { std::wstring directory, executable, arguments, command; std::string shell; Completion completion; };
     std::mutex mutex;
     std::condition_variable changed;
     std::deque<Request> requests;

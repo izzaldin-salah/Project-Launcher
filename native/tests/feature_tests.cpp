@@ -9,7 +9,9 @@ int main() {
     const auto root = std::filesystem::current_path() / ".test-fixtures" / ("features-" + std::to_string(GetCurrentProcessId()));
     std::filesystem::create_directories(root);
     auto config = LauncherConfig::load(root / "settings.json");
+    CHECK(config.terminal_shell == "powershell");
     const auto project = Win32Utils::normalize_path((root / L"Project space \u0645\u0634\u0631\u0648\u0639").wstring());
+    config.terminal_shell = "cmd";
     config.terminal_executable = L"C:\\Terminal space\\terminal.exe";
     config.terminal_arguments = L"--directory {path}";
     config.project_icons[project] = L"icons/test.png";
@@ -17,6 +19,7 @@ int main() {
     config.nicknames[project] = L"My nickname";
     CHECK(config.save());
     const auto loaded = LauncherConfig::load(root / "settings.json");
+    CHECK(loaded.terminal_shell == "cmd");
     CHECK(loaded.terminal_executable == config.terminal_executable);
     CHECK(loaded.terminal_arguments == config.terminal_arguments);
     CHECK(loaded.project_icons.at(project) == L"icons/test.png");

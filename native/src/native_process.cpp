@@ -7,7 +7,9 @@
 namespace NativeProcess {
 std::wstring command_line(const ProcessCommand& command) {
     auto line = IDELauncher::quote_argument(command.executable);
-    if (!command.shell_command.empty()) return line + L" /D /S /C \"" + command.shell_command + L"\"";
+    if (!command.shell_command.empty()) {
+        return line + (command.shell_keep_open ? L" /D /S /K \"" : L" /D /S /C \"") + command.shell_command + L"\"";
+    }
     for (const auto& arg : command.arguments) line += L" " + IDELauncher::quote_argument(arg);
     return line;
 }

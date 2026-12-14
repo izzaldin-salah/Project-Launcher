@@ -141,7 +141,11 @@ int main() {
     for (const auto name : {"aperture-web", "northwind-dashboard", "relay-services"}) {
         std::filesystem::create_directories(root / "projects" / name);
         std::ofstream marker(root / "projects" / name / "package.json");
-        marker << R"({"dependencies":{"react":"19"}})";
+        if (std::string(name) == "aperture-web") {
+            marker << R"({"description":"Local developer workspace organizer with instant stack detection and live Git status.","dependencies":{"react":"19","typescript":"5"}})";
+        } else {
+            marker << R"({"dependencies":{"react":"19"}})";
+        }
     }
     auto config = LauncherConfig::load(root / "settings.json");
     config.projects_root = (root / "projects").wstring();
@@ -235,12 +239,14 @@ int main() {
             const auto sz = backend->surface->size();
             std::vector<slint::Rgb8Pixel> px(sz.width * sz.height);
             backend->surface->pixels.render(px, sz.width);
-            for (uint32_t y = std::max(y_from, 4u); y < std::min(y_to, sz.height - 4); ++y) {
+            for (uint32_t y = std::max(y_from, 4u); y < std::min(y_to, sz.height - 8); ++y) {
                 const auto p = px[y * sz.width + x];
                 const auto above = px[(y - 4) * sz.width + x];
-                const auto below = px[(y + 4) * sz.width + x];
-                if (p.r < 245 && p.g < 245 && p.b < 245 &&
-                    above.r >= 254 && below.r >= 248 && below.r <= 252) {
+                const auto below4 = px[(y + 4) * sz.width + x];
+                const auto below8 = px[(y + 8) * sz.width + x];
+                if (p.r >= 210 && p.r < 245 && p.g >= 210 && p.g < 245 && p.b >= 210 && p.b < 245 &&
+                    above.r >= 254 && below4.r >= 248 && below4.r <= 252 &&
+                    below8.r >= 248 && below8.r <= 252) {
                     return y;
                 }
             }
@@ -248,8 +254,8 @@ int main() {
         };
         const auto wn_top_y = find_card_top_y(580, 90, 210);
         const auto card_top_y = find_card_top_y(580, wn_top_y + 130, 440);
-        const auto card_bot_y = find_card_bot_y(580, card_top_y + 140, card_top_y + 260);
-        const float hover_y = static_cast<float>(card_top_y + 72);
+        const auto card_bot_y = find_card_bot_y(580, card_top_y + 180, card_top_y + 260);
+        const float hover_y = static_cast<float>(card_top_y + 74);
         const auto resting_edge = corner_pixel(*backend->surface, 580, card_top_y).r;
         app->window().dispatch_pointer_move_event(slint::LogicalPosition({450.f, hover_y}));
         settle(220);
@@ -269,18 +275,20 @@ int main() {
             backend->pump();
         };
 
-        // Card 0 footer buttons: Open Editor / Terminal / Copy / Actions
-        const float footer_y = static_cast<float>(card_bot_y - 30);
-        click(506.f, footer_y); // Copy path button on Card 0
+        // Card 0 footer buttons: Open Editor / Terminal / Copy / Actions + clickable path (404px card: x=312..716)
+        const float footer_y = static_cast<float>(card_bot_y - 31);
+        click(602.f, footer_y); // Copy path button on Card 0
         CHECK(copied == 1 && opened == 0);
+        click(380.f, static_cast<float>(card_top_y + 54)); // Clickable monospace path copies path
+        CHECK(copied == 2 && opened == 0);
         click(410.f, hover_y); // Click card body -> Open project in editor
         CHECK(opened == 1);
-        click(480.f, footer_y); // Open terminal button on Card 0
+        click(564.f, footer_y); // Open terminal button on Card 0
         CHECK(terminals_opened == 1 && opened == 1);
 
-        // Customize Modal open via Pencil icon on Card 0 top-right (577, card_top_y + 32) + backdrop fade animation
+        // Customize Modal open via Pencil icon on Card 0 top-right (680, card_top_y + 34) + backdrop fade animation
         const auto undimmed = corner_pixel(*backend->surface, 1275, 5).r;
-        click(577.f, static_cast<float>(card_top_y + 32));
+        click(680.f, static_cast<float>(card_top_y + 34));
         CHECK(app->get_customize_modal_open() && opened == 1);
         corner_pixel(*backend->surface, 1275, 5);
         settle(50);
@@ -318,7 +326,7 @@ int main() {
         settle();
 
         // Quick Actions Drawer via Card 0 footer "Actions" button
-        click(556.f, footer_y);
+        click(659.f, footer_y);
         CHECK(app->get_workspace_open() && opened == 1);
         settle();
         CHECK(app->get_workspace_actions()->row_count() == 0);
@@ -525,11 +533,26 @@ int main() {
         controller.hide_to_tray();
         controller.show_and_focus();
         CHECK(app->get_active_section() == "settings" && config.default_ide == "Test editor");
+        CHECK(app->get_terminal_shell() == "powershell");
+        app->invoke_terminal_shell_changed("cmd");
+        CHECK(app->get_terminal_shell() == "cmd" && config.terminal_shell == "cmd");
+        CHECK(LauncherConfig::load(root / "settings.json").terminal_shell == "cmd");
         app->set_terminal_executable(Win32Utils::to_utf8(process_helper).c_str());
         app->set_terminal_arguments("--directory {path} {command}");
         app->invoke_save_terminal();
         CHECK(LauncherConfig::load(root / "settings.json").terminal_executable == process_helper);
-        app->invoke_reset_terminal(); CHECK(config.terminal_executable.empty());
+        CHECK(LauncherConfig::load(root / "settings.json").terminal_shell == "cmd");
+        app->invoke_reset_terminal();
+        CHECK(config.terminal_executable.empty() && config.terminal_shell == "cmd");
+        app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, -520.f);
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-settings-terminal-cmd.bmp"));
+        app->invoke_terminal_shell_changed("powershell");
+        CHECK(app->get_terminal_shell() == "powershell" && LauncherConfig::load(root / "settings.json").terminal_shell == "powershell");
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-settings-terminal-ps.bmp"));
+        app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, 520.f);
+        settle();
         UiTestWindows::copied_text.clear();
         app->invoke_copy_settings_json();
         CHECK(UiTestWindows::copied_text.find(L"Test editor") != std::wstring::npos);
@@ -560,10 +583,12 @@ int main() {
         click(134, 148);
         CHECK(app->get_active_section() == "all");
 
-        // A failed preferences write rolls the displayed layout back.
+        // A failed preferences write rolls the displayed layout and terminal shell back.
         config.settings_file = root / "settings.json" / "cannot-write.json";
         app->set_view_mode("grid"); app->invoke_view_mode_changed("grid");
         CHECK(app->get_view_mode() == "list" && config.view_mode == "list");
+        app->set_terminal_shell("cmd"); app->invoke_terminal_shell_changed("cmd");
+        CHECK(app->get_terminal_shell() == "powershell" && config.terminal_shell == "powershell");
         config.settings_file = root / "settings.json";
 
         // Root switching while a scan is pending must publish only the latest root.
@@ -582,9 +607,9 @@ int main() {
             std::filesystem::create_directories(dir);
             if (i % 5 == 0) {
                 std::ofstream m(dir / "package.json");
-                m << R"({"dependencies":{"react":"19","next":"15"},"scripts":{"build":"next build","dev":"next dev","lint":"eslint"}})";
+                m << R"({"description":"Interactive dashboard with live hot-reloading and modular widgets.","dependencies":{"react":"19","next":"15","typescript":"5"},"scripts":{"build":"next build","dev":"next dev","lint":"eslint"}})";
             }
-            else if (i % 5 == 1) { std::ofstream m(dir / "Cargo.toml"); m << "[package]\nname=\"crate" + std::to_string(i) + "\"\n"; }
+            else if (i % 5 == 1) { std::ofstream m(dir / "Cargo.toml"); m << "[package]\nname=\"crate" + std::to_string(i) + "\"\ndescription=\"Low-latency native Rust service compiled for desktop targets.\"\n"; }
             else if (i % 5 == 2) { std::ofstream m(dir / "go.mod"); m << "module ex" + std::to_string(i) + "\n"; }
             else if (i % 5 == 3) { std::ofstream m(dir / "pyproject.toml"); m << "[project]\nname=\"py" + std::to_string(i) + "\"\n"; }
             else { std::ofstream m(dir / "pubspec.yaml"); m << "name: fl" + std::to_string(i) + "\n"; }
@@ -599,11 +624,11 @@ int main() {
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();
         CHECK(snapshot(*backend->surface, images / "native-grid-multirow.bmp"));
-        const auto m_wn_top = find_card_top_y(1150, 90, 220);
-        const auto m_wn_bot = find_card_bot_y(1150, m_wn_top + 165, 420);
-        const auto m_row0_top = find_card_top_y(1150, m_wn_bot + 10, 480);
-        const auto m_row0_bot = find_card_bot_y(1150, m_row0_top + 140, 720);
-        const auto m_row1_top = find_card_top_y(1150, m_row0_bot + 5, 760);
+        const auto m_wn_top = find_card_top_y(1000, 90, 220);
+        const auto m_wn_bot = find_card_bot_y(1000, m_wn_top + 165, 420);
+        const auto m_row0_top = find_card_top_y(1000, m_wn_bot + 10, 480);
+        const auto m_row0_bot = find_card_bot_y(1000, m_row0_top + 140, 720);
+        const auto m_row1_top = find_card_top_y(1000, m_row0_bot + 5, 760);
         CHECK(m_row0_top >= m_wn_bot + 60);
         CHECK(m_row0_bot >= m_row0_top + 165);
         CHECK(m_row1_top >= m_row0_bot + 12);

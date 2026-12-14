@@ -16,6 +16,7 @@ struct ProcessCommand {
     std::wstring directory;
     std::vector<std::pair<std::wstring, std::wstring>> environment; // Empty values remove inherited variables.
     std::wstring shell_command; // Intentional user-authored cmd source; never includes an inserted project path.
+    bool shell_keep_open = false; // When true, run cmd.exe with /K instead of /C.
 };
 struct ProcessResult {
     std::string output, error;

@@ -33,7 +33,7 @@ void WorkspaceController::launch_terminal(const std::wstring& project, const Qui
                 hooks.toast(success ? "Opened in terminal" : error, !success);
                 git->request(project, true); update();
             });
-        });
+        }, config.terminal_shell);
     if (!queued) {
         if (!id.empty()) { terminal_states[id].state = ActionState::Failed; terminal_states[id].error = "The terminal queue is busy."; }
         hooks.toast("The terminal queue is busy. Try again.", true);
@@ -216,6 +216,17 @@ void WorkspaceController::wire() {
         if (index < 0 || static_cast<size_t>(index) >= selected_urls.size()) return;
         app->set_action_url_index(index); app->set_selected_action_url(selected_urls[index].url.c_str());
     });
+    app->on_terminal_shell_changed([this](slint::SharedString value) {
+        const std::string shell = str(value) == "cmd" ? "cmd" : "powershell";
+        auto candidate = config;
+        candidate.terminal_shell = shell;
+        if (!hooks.save(std::move(candidate))) {
+            app->set_terminal_shell(config.terminal_shell.c_str());
+            return;
+        }
+        app->set_terminal_shell(config.terminal_shell.c_str());
+        hooks.toast(shell == "cmd" ? "Default terminal set to CMD" : "Default terminal set to PowerShell", false);
+    });
     app->on_browse_terminal([this] { std::wstring path; if (hooks.pick_executable(path)) app->set_terminal_executable(Win32Utils::to_utf8(path).c_str()); });
     app->on_save_terminal([this] {
         auto candidate = config;
@@ -226,6 +237,7 @@ void WorkspaceController::wire() {
     app->on_reset_terminal([this] {
         auto candidate = config; candidate.terminal_executable.clear(); candidate.terminal_arguments.clear();
         if (!hooks.save(std::move(candidate))) return;
-        app->set_terminal_executable(""); app->set_terminal_arguments(""); hooks.toast("Automatic terminal selection restored", false);
+        app->set_terminal_executable(""); app->set_terminal_arguments("");
+        hooks.toast(config.terminal_shell == "cmd" ? "Using default terminal (CMD)" : "Using default terminal (PowerShell)", false);
     });
 }

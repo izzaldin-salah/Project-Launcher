@@ -68,6 +68,16 @@ std::string make_short_path(const std::filesystem::path& p, size_t max_len = 34)
     const auto folder = p.filename().wstring();
     const auto parent = p.parent_path().filename().wstring();
     if (parent.empty() || folder.empty()) return utf8;
+    const wchar_t* profile = _wgetenv(L"USERPROFILE");
+    if (profile && *profile) {
+        std::wstring norm_p = Win32Utils::normalize_path(p.wstring());
+        std::wstring norm_home = Win32Utils::normalize_path(profile);
+        if (norm_p.size() > norm_home.size()
+            && _wcsnicmp(norm_p.c_str(), norm_home.c_str(), norm_home.size()) == 0
+            && (norm_p[norm_home.size()] == L'\\' || norm_p[norm_home.size()] == L'/')) {
+            return "~/" + Win32Utils::to_utf8(parent) + "/" + Win32Utils::to_utf8(folder);
+        }
+    }
     return "\xE2\x80\xA6/" + Win32Utils::to_utf8(parent) + "/" + Win32Utils::to_utf8(folder);
 }
 

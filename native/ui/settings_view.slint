@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { EditorCardItem, EditorLogoBadge, DarkToggleSwitch } from "components.slint";
-import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, CopyIcon, DownloadIcon, MinimizeIcon } from "icons.slint";
+import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, CopyIcon, DownloadIcon, MinimizeIcon, TerminalIcon } from "icons.slint";
 
 export component SettingsView inherits VerticalLayout {
     in property <[EditorCardItem]> editor_cards: [];
@@ -15,6 +15,7 @@ export component SettingsView inherits VerticalLayout {
     in property <bool> tray_enabled: true;
     in property <bool> global_shortcut_enabled: true;
     in property <bool> startup_enabled: false;
+    in-out property <string> terminal_shell: "powershell";
     in-out property <string> terminal_executable: "";
     in-out property <string> terminal_arguments: "";
     in property <string> settings_file_path: "%LOCALAPPDATA%\\ProjectLauncher\\settings.json";
@@ -32,6 +33,7 @@ export component SettingsView inherits VerticalLayout {
     callback global_shortcut_toggled(bool);
     callback startup_toggled(bool);
     callback test_tray_mode();
+    callback terminal_shell_changed(string);
     callback browse_terminal();
     callback save_terminal();
     callback reset_terminal();
@@ -365,17 +367,114 @@ export component SettingsView inherits VerticalLayout {
 
             Rectangle { height: 1px; background: #F1F2F2; }
 
-            // Terminal Launcher Configuration
+            // Default Terminal Shell (PowerShell / CMD)
+            Rectangle {
+                min-height: 60px;
+                HorizontalLayout {
+                    padding-top: 14px; padding-bottom: 10px; spacing: 16px; alignment: space-between;
+                    HorizontalLayout {
+                        horizontal-stretch: 1; min-width: 0px; spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            TerminalIcon { icon_size: 15px; icon_color: #6C737A; }
+                        }
+                        Text {
+                            text: "Default terminal shell";
+                            font-family: Theme.font-sans;
+                            font-size: 14px;
+                            font-weight: 500;
+                            color: #1A1D1F;
+                            vertical-alignment: center;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: shell-seg.preferred-width;
+                            height: 36px;
+                            border-radius: 10px;
+                            background: #EFEFEF;
+                            border-width: 1px;
+                            border-color: #E6E7E7;
+
+                            shell-seg := HorizontalLayout {
+                                padding: 3px;
+                                spacing: 2px;
+
+                                Rectangle {
+                                    width: ps-lbl.preferred-width + 24px;
+                                    height: 28px;
+                                    border-radius: 7px;
+                                    background: root.terminal_shell != "cmd" ? #FFFFFF : transparent;
+                                    drop-shadow-offset-y: root.terminal_shell != "cmd" ? 1px : 0px;
+                                    drop-shadow-blur: root.terminal_shell != "cmd" ? 2px : 0px;
+                                    drop-shadow-color: #00000012;
+
+                                    ps-lbl := Text {
+                                        text: "PowerShell";
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
+                                        font-weight: 500;
+                                        color: root.terminal_shell != "cmd" ? #1A1D1F : (ps-t.has-hover ? #1A1D1F : #6C737A);
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    ps-t := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.terminal_shell = "powershell";
+                                            root.terminal_shell_changed("powershell");
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: cmd-lbl.preferred-width + 24px;
+                                    height: 28px;
+                                    border-radius: 7px;
+                                    background: root.terminal_shell == "cmd" ? #FFFFFF : transparent;
+                                    drop-shadow-offset-y: root.terminal_shell == "cmd" ? 1px : 0px;
+                                    drop-shadow-blur: root.terminal_shell == "cmd" ? 2px : 0px;
+                                    drop-shadow-color: #00000012;
+
+                                    cmd-lbl := Text {
+                                        text: "CMD";
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
+                                        font-weight: 500;
+                                        color: root.terminal_shell == "cmd" ? #1A1D1F : (cmd-t.has-hover ? #1A1D1F : #6C737A);
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    cmd-t := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.terminal_shell = "cmd";
+                                            root.terminal_shell_changed("cmd");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Optional Custom Terminal Executable Override
             VerticalLayout {
-                padding-top: 16px;
+                padding-top: 6px;
                 spacing: 8px;
-                Text { text: "Terminal application (optional custom executable)"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
+                Text { text: "Custom terminal executable (optional)"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                 HorizontalLayout {
                     spacing: 10px;
                     Rectangle {
                         horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: 10px;
                         background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
-                        if root.terminal_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Automatic · Windows Terminal / PowerShell"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
+                        if root.terminal_executable == "" : Text {
+                            x: 12px; width: parent.width - 24px; height: parent.height;
+                            text: root.terminal_shell == "cmd" ? "Default · Windows Terminal / Command Prompt (cmd.exe)" : "Default · Windows Terminal / PowerShell";
+                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; overflow: elide;
+                        }
                         te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                     }
                     Rectangle {
@@ -385,9 +484,9 @@ export component SettingsView inherits VerticalLayout {
                         bt-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_terminal(); } }
                     }
                     Rectangle {
-                        width: 96px; height: 38px; border-radius: 10px;
+                        width: 68px; height: 38px; border-radius: 10px;
                         background: rt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                        Text { text: "Automatic"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                        Text { text: "Clear"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         rt-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_terminal(); } }
                     }
                     Rectangle {

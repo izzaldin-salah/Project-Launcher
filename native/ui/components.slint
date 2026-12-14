@@ -14,6 +14,8 @@ export struct ProjectData {
     description: string,
     project_type: string,
     stacks_label: string,
+    primary_stack: string,
+    secondary_stack: string,
     color: color,
     initial: string,
     preset_icon: string,
@@ -125,8 +127,9 @@ export component EditorLogoBadge inherits Rectangle {
 export component StackOutlineIcon inherits Rectangle {
     in property <string> stack;
     in property <brush> icon_color: #FFFFFFA6;
-    width: 16px;
-    height: 16px;
+    in property <length> icon_size: 16px;
+    width: root.icon_size;
+    height: root.icon_size;
     background: transparent;
 
     property <bool> has_svg:
@@ -151,8 +154,8 @@ export component StackOutlineIcon inherits Rectangle {
     if root.has_svg : Image {
         x: 0px;
         y: 0px;
-        width: 16px;
-        height: 16px;
+        width: root.icon_size;
+        height: root.icon_size;
         image-fit: contain;
         colorize: root.icon_color;
         source: root.stack == "React" || root.stack == "React Native" ? @image-url("../assets/icons/react.svg")
@@ -204,7 +207,80 @@ export component StackOutlineIcon inherits Rectangle {
     }
 
     if !root.has_svg : Code2Icon {
-        x: 0px; y: 0px; icon_size: 16px; stroke_w: 1.7px; icon_color: root.icon_color;
+        x: 0px; y: 0px; icon_size: root.icon_size; stroke_w: 1.7px; icon_color: root.icon_color;
+    }
+}
+
+export component StackBrandIcon inherits Rectangle {
+    in property <string> stack;
+    in property <length> icon_size: 15px;
+    width: root.icon_size;
+    height: root.icon_size;
+    background: transparent;
+
+    property <color> brand_color:
+        root.stack == "React" || root.stack == "React Native" ? #38BDF8
+        : root.stack == "TypeScript" ? #3178C6
+        : root.stack == "Next.js" ? #111111
+        : root.stack == "JavaScript" ? #CA8A04
+        : root.stack == "Node.js" ? #339933
+        : root.stack == "Vue" ? #41B883
+        : root.stack == "Angular" ? #DD0031
+        : root.stack == "Astro" ? #FF5D01
+        : root.stack == "Svelte" ? #FF3E00
+        : root.stack == "Vite" ? #646CFF
+        : root.stack == "Electron" ? #47848F
+        : root.stack == "Rust" ? #CE412B
+        : root.stack == "Go" ? #00ADD8
+        : root.stack == "Python" ? #3776AB
+        : root.stack == "C++" ? #00599C
+        : root.stack == "C" ? #555555
+        : root.stack == "Flutter" ? #02569B
+        : root.stack == "Dart" ? #0175C2
+        : root.stack == ".NET" || root.stack == "C#" ? #512BD4
+        : root.stack == "Java" ? #EA580C
+        : root.stack == "Kotlin" ? #7F52FF
+        : root.stack == "Swift" ? #F05138
+        : root.stack == "PHP" ? #777BB4
+        : root.stack == "Ruby" ? #CC342D
+        : root.stack == "Zig" ? #EA8C15
+        : root.stack == "Elixir" ? #6E4A7E
+        : root.stack == "Erlang" ? #A90533
+        : root.stack == "Scala" ? #DC322F
+        : root.stack == "Haskell" ? #5D4F85
+        : root.stack == "Lua" ? #2C2D72
+        : root.stack == "Solidity" ? #363636
+        : root.stack == "GraphQL" ? #E10098
+        : root.stack == "HTML" ? #E34F26
+        : root.stack == "CSS" ? #1572B6
+        : root.stack == "Shell" || root.stack == "Bash" ? #4EAA25
+        : root.stack == "R" ? #276DC3
+        : root.stack == "Julia" ? #9558B2
+        : root.stack == "Perl" ? #39457E
+        : root.stack == "Nim" ? #CA8A04
+        : root.stack == "Clojure" ? #5881D8
+        : root.stack == "OCaml" ? #EC6813
+        : root.stack == "F#" ? #378BBA
+        : root.stack == "Fortran" ? #734F96
+        : root.stack == "Groovy" ? #4298B8
+        : root.stack == "WebAssembly" ? #654FF0
+        : root.stack == "Markdown" ? #111111
+        : #63636B;
+
+    if root.stack != "" && root.stack != "Folder" : StackOutlineIcon {
+        x: 0px;
+        y: 0px;
+        stack: root.stack;
+        icon_size: root.icon_size;
+        icon_color: root.brand_color;
+    }
+
+    if root.stack == "" || root.stack == "Folder" : FolderCodeIcon {
+        x: 0px;
+        y: 0px;
+        icon_size: root.icon_size;
+        stroke_w: 1.7px;
+        icon_color: #63636B;
     }
 }
 

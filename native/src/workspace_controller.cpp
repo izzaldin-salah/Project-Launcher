@@ -84,6 +84,7 @@ WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> windo
     const auto profile_directory = config.settings_file.empty() ? LauncherConfig::get_config_dir() : config.settings_file.parent_path();
     icons = std::make_unique<ProjectIconManager>(profile_directory,
         [this, guard = alive](const auto&) { if (guard->load()) schedule_update(); });
+    app->set_terminal_shell(config.terminal_shell.c_str());
     app->set_terminal_executable(Win32Utils::to_utf8(config.terminal_executable).c_str());
     app->set_terminal_arguments(Win32Utils::to_utf8(config.terminal_arguments).c_str());
     wire();
@@ -312,9 +313,11 @@ void WorkspaceController::refresh_customize_image(const std::wstring& path) {
 }
 void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
     data.running = false; data.has_icon = false; data.run_label = ""; data.running_action_id = "";
-    data.short_path = (project.name != project.folder ? project.folder : project.short_path).c_str();
+    data.short_path = project.short_path.c_str();
     data.description = project.description.c_str();
     data.stacks_label = project.stacks_label.c_str();
+    data.primary_stack = (!project.stacks.empty() ? project.stacks[0] : project.type).c_str();
+    data.secondary_stack = (project.stacks.size() > 1 ? project.stacks[1] : "").c_str();
     const auto preset = association(config.project_presets, project.wpath);
     if (preset != config.project_presets.end()) {
         data.preset_icon = preset->second.icon.c_str();

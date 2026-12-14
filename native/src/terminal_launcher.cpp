@@ -30,14 +30,16 @@ TerminalLauncher::~TerminalLauncher() {
     changed.notify_one(); worker.join();
 }
 bool TerminalLauncher::launch(std::wstring directory, std::wstring executable, std::wstring arguments,
-    std::wstring command, Completion completion) {
+    std::wstring command, Completion completion, std::string shell) {
     { std::lock_guard lock(mutex);
       if (stopping || requests.size() >= 16) return false;
-      requests.push_back({std::move(directory), std::move(executable), std::move(arguments), std::move(command), std::move(completion)}); }
+      requests.push_back({std::move(directory), std::move(executable), std::move(arguments), std::move(command),
+          shell == "cmd" ? "cmd" : "powershell", std::move(completion)}); }
     changed.notify_one(); return true;
 }
 std::optional<ProcessCommand> TerminalLauncher::prepare(const std::wstring& directory, const std::wstring& executable,
-    const std::wstring& arguments, const std::wstring& command, const std::wstring& windows_terminal, std::string& error) {
+    const std::wstring& arguments, const std::wstring& command, const std::wstring& windows_terminal, std::string& error,
+    const std::string& shell) {
     error.clear();
     std::error_code ec;
     if (!std::filesystem::is_directory(directory, ec)) { error = "Project directory is missing or inaccessible."; return {}; }
@@ -66,20 +68,48 @@ std::optional<ProcessCommand> TerminalLauncher::prepare(const std::wstring& dire
         }
         LocalFree(tokens); return result;
     }
-    const auto powershell = (std::filesystem::path(ProcessRunner::shell_executable()).parent_path() /
+    const auto cmd = ProcessRunner::shell_executable();
+    const auto powershell = (std::filesystem::path(cmd).parent_path() /
         L"WindowsPowerShell/v1.0/powershell.exe").wstring();
+    const bool use_cmd = shell == "cmd";
+
+    if (use_cmd) {
+        if (command.empty()) {
+            if (!windows_terminal.empty()) {
+                result.executable = windows_terminal;
+                result.arguments = {L"-d", directory, cmd};
+            } else {
+                result.executable = cmd;
+            }
+            return result;
+        }
+        if (windows_terminal.empty()) {
+            result.executable = cmd;
+            result.shell_command = command;
+            result.shell_keep_open = true;
+            return result;
+        }
+        auto script = L"Set-Location -LiteralPath " + literal(directory) + L";"
+            + L"$p=New-Object System.Diagnostics.ProcessStartInfo; $p.FileName=" + literal(cmd)
+            + L"; $p.Arguments=" + literal(L"/D /S /K \"" + command + L"\"")
+            + L"; $p.WorkingDirectory=" + literal(directory)
+            + L"; $p.UseShellExecute=$false; $child=[System.Diagnostics.Process]::Start($p); $child.WaitForExit();";
+        result.executable = windows_terminal;
+        result.arguments = {L"-d", directory, powershell, L"-NoLogo", L"-NoProfile", L"-NonInteractive",
+            L"-EncodedCommand", encoded(script)};
+        return result;
+    }
+
     auto script = L"Set-Location -LiteralPath " + literal(directory) + L";";
     if (!command.empty()) {
-        script += L"$p=New-Object System.Diagnostics.ProcessStartInfo; $p.FileName=" + literal(ProcessRunner::shell_executable())
+        script += L"$p=New-Object System.Diagnostics.ProcessStartInfo; $p.FileName=" + literal(cmd)
             + L"; $p.Arguments=" + literal(L"/D /S /K \"" + command + L"\"")
             + L"; $p.WorkingDirectory=" + literal(directory)
             + L"; $p.UseShellExecute=$false; $child=[System.Diagnostics.Process]::Start($p); $child.WaitForExit();";
     }
     if (!windows_terminal.empty()) {
         result.executable = windows_terminal;
-        result.arguments = {L"-d", directory};
-        if (!command.empty()) result.arguments.insert(result.arguments.end(),
-            {powershell, L"-NoLogo", L"-NoExit", L"-EncodedCommand", encoded(script)});
+        result.arguments = {L"-d", directory, powershell, L"-NoLogo", L"-NoExit", L"-EncodedCommand", encoded(script)};
     } else {
         result.executable = powershell;
         result.arguments = {L"-NoLogo", L"-NoExit", L"-EncodedCommand", encoded(script)};
@@ -94,7 +124,7 @@ void TerminalLauncher::run() {
           request = std::move(requests.front()); requests.pop_front(); }
         std::string error;
         const auto plan = prepare(request.directory, request.executable, request.arguments,
-            request.command, ProcessRunner::find_executable(L"wt.exe"), error);
+            request.command, ProcessRunner::find_executable(L"wt.exe"), error, request.shell);
         bool success = false;
         if (plan) {
             auto line = NativeProcess::command_line(*plan);

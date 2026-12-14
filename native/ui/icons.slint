@@ -1,182 +1,175 @@
-// Lucide-style stroke icons matching NEW UI cleanly with zero per-component duplication
+// Embedded SVG UI icons (loaded from native/ui/icons/ui/*.svg and tinted via Slint colorize)
 
-export component StrokeIcon inherits Path {
+export component StrokeIcon inherits Image {
     in property <brush> icon_color: #1A1D1F;
     in property <length> icon_size: 16px;
     in property <length> stroke_w: 1.8px;
     width: root.icon_size;
     height: root.icon_size;
-    viewbox-x: 0;
-    viewbox-y: 0;
-    viewbox-width: 24;
-    viewbox-height: 24;
-    stroke: root.icon_color;
-    stroke-width: root.stroke_w;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    fill: transparent;
+    image-fit: contain;
+    colorize: root.icon_color;
 }
 
 export component AppGridIcon inherits StrokeIcon {
-    commands: "M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM14 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2zM3 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM14 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z";
+    source: @image-url("icons/ui/app-grid.svg");
 }
 
 export component ListRowsIcon inherits StrokeIcon {
-    commands: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
+    source: @image-url("icons/ui/list-rows.svg");
 }
 
 export component PinIcon inherits StrokeIcon {
-    commands: "M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z";
+    source: @image-url("icons/ui/pin.svg");
 }
 
 export component TerminalIcon inherits StrokeIcon {
-    commands: "m4 17 6-6-6-6M12 19h8";
+    source: @image-url("icons/ui/terminal.svg");
 }
 
 export component FolderSearchIcon inherits StrokeIcon {
-    commands: "M10.7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v4.1M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm2.5 5.5 2 2";
+    source: @image-url("icons/ui/folder-search.svg");
 }
 
 export component FolderPlusIcon inherits StrokeIcon {
-    commands: "M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
+    source: @image-url("icons/ui/folder-plus.svg");
 }
 
 export component FolderCodeIcon inherits StrokeIcon {
-    commands: "M10 10.5 8 13l2 2.5M14 10.5l2 2.5-2 2.5M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z";
+    source: @image-url("icons/ui/folder-code.svg");
 }
 
 export component SlidersIcon inherits StrokeIcon {
-    commands: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4";
+    source: @image-url("icons/ui/sliders.svg");
 }
 
 export component BellIcon inherits StrokeIcon {
-    commands: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0";
+    source: @image-url("icons/ui/bell.svg");
 }
 
 export component SearchIcon inherits StrokeIcon {
-    commands: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-4.35-4.35";
+    source: @image-url("icons/ui/search.svg");
 }
 
 export component CloseIcon inherits StrokeIcon {
-    commands: "M18 6 6 18M6 6l12 12";
+    source: @image-url("icons/ui/close.svg");
 }
 
 export component ChevronDownIcon inherits StrokeIcon {
-    commands: "m6 9 6 6 6-6";
+    source: @image-url("icons/ui/chevron-down.svg");
 }
 
 export component ChevronRightIcon inherits StrokeIcon {
-    commands: "m9 18 6-6-6-6";
+    source: @image-url("icons/ui/chevron-right.svg");
 }
 
 export component MinimizeIcon inherits StrokeIcon {
-    commands: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7";
+    source: @image-url("icons/ui/minimize.svg");
 }
 
 export component MaximizeIcon inherits StrokeIcon {
-    commands: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7";
+    source: @image-url("icons/ui/maximize.svg");
 }
 
 export component RefreshIcon inherits StrokeIcon {
-    commands: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M3 21v-5h5";
+    source: @image-url("icons/ui/refresh.svg");
 }
 
 export component ExternalLinkIcon inherits StrokeIcon {
-    commands: "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6";
+    source: @image-url("icons/ui/external-link.svg");
 }
 
 export component CopyIcon inherits StrokeIcon {
-    commands: "M8 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2";
+    source: @image-url("icons/ui/copy.svg");
 }
 
 export component CheckIcon inherits StrokeIcon {
-    commands: "M20 6 9 17l-5-5";
+    source: @image-url("icons/ui/check.svg");
 }
 
 export component CheckCircleIcon inherits StrokeIcon {
-    commands: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-3 10 2 2 4-4";
+    source: @image-url("icons/ui/check-circle.svg");
 }
 
 export component PencilIcon inherits StrokeIcon {
-    commands: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z";
+    source: @image-url("icons/ui/pencil.svg");
 }
 
 export component GitBranchIcon inherits StrokeIcon {
-    commands: "M6 3v12M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm12-6a9 9 0 0 1-9 9";
+    source: @image-url("icons/ui/git-branch.svg");
 }
 
 export component PlayIcon inherits StrokeIcon {
-    commands: "m6 3 14 9-14 9V3z";
+    source: @image-url("icons/ui/play.svg");
 }
 
 export component GlobeIcon inherits StrokeIcon {
-    commands: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20zM2 12h20";
+    source: @image-url("icons/ui/globe.svg");
 }
 
 export component CpuIcon inherits StrokeIcon {
-    commands: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 9h6v6H9zm6-7v2m0 16v2M2 15h2M2 9h2m16 6h2m-2-6h2M9 2v2m0 16v2";
+    source: @image-url("icons/ui/cpu.svg");
 }
 
 export component LayersIcon inherits StrokeIcon {
-    commands: "m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17";
+    source: @image-url("icons/ui/layers.svg");
 }
 
 export component RocketIcon inherits StrokeIcon {
-    commands: "M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09zM12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2zM9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5";
+    source: @image-url("icons/ui/rocket.svg");
 }
 
 export component DatabaseIcon inherits StrokeIcon {
-    commands: "M3 5a9 3 0 1 0 18 0A9 3 0 1 0 3 5m0 7a9 3 0 0 0 18 0m-18 7a9 3 0 0 0 18 0M3 5v14M21 5v14";
+    source: @image-url("icons/ui/database.svg");
 }
 
 export component BoxIcon inherits StrokeIcon {
-    commands: "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z M3.3 7l8.7 5 8.7-5M12 22V12";
+    source: @image-url("icons/ui/box.svg");
 }
 
 export component ShieldIcon inherits StrokeIcon {
-    commands: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z";
+    source: @image-url("icons/ui/shield.svg");
 }
 
 export component FlameIcon inherits StrokeIcon {
-    commands: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z";
+    source: @image-url("icons/ui/flame.svg");
 }
 
 export component CompassIcon inherits StrokeIcon {
-    commands: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.24 5.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z";
+    source: @image-url("icons/ui/compass.svg");
 }
 
 export component Code2Icon inherits StrokeIcon {
-    commands: "m18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16";
+    source: @image-url("icons/ui/code-2.svg");
 }
 
 export component SmartphoneIcon inherits StrokeIcon {
-    commands: "M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zm7 14h.01";
+    source: @image-url("icons/ui/smartphone.svg");
 }
 
 export component PlusIcon inherits StrokeIcon {
-    commands: "M5 12h14M12 5v14";
+    source: @image-url("icons/ui/plus.svg");
 }
 
 export component TrashIcon inherits StrokeIcon {
-    commands: "M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6";
+    source: @image-url("icons/ui/trash.svg");
 }
 
 export component RotateCcwIcon inherits StrokeIcon {
-    commands: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
+    source: @image-url("icons/ui/rotate-ccw.svg");
 }
 
 export component MonitorIcon inherits StrokeIcon {
-    commands: "M2 5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm6 16h8M12 17v4";
+    source: @image-url("icons/ui/monitor.svg");
 }
 
 export component KeyboardIcon inherits StrokeIcon {
-    commands: "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm8 2h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01";
+    source: @image-url("icons/ui/keyboard.svg");
 }
 
 export component PowerIcon inherits StrokeIcon {
-    commands: "M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04";
+    source: @image-url("icons/ui/power.svg");
 }
 
 export component DownloadIcon inherits StrokeIcon {
-    commands: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3";
+    source: @image-url("icons/ui/download.svg");
 }
