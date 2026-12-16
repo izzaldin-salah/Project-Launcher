@@ -72,7 +72,7 @@ export component DevServerBody inherits VerticalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
 
         act-proc-col := VerticalLayout {
                         padding: 20px;
@@ -166,7 +166,7 @@ export component DevServerBody inherits VerticalLayout {
                                         if proc.url != "" : Rectangle {
                                             width: min(open-u.preferred-width, 220px);
                                             height: 30px;
-                                            border-radius: 8px;
+                                            border-radius: Theme.radius-control;
                                             background: ou-touch.has-hover ? #DCFCE7 : #F0FDF4;
                                             open-u := HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px; spacing: 6px;
@@ -182,7 +182,7 @@ export component DevServerBody inherits VerticalLayout {
                                         Rectangle {
                                             width: stp-r.preferred-width;
                                             height: 30px;
-                                            border-radius: 8px;
+                                            border-radius: Theme.radius-control;
                                             background: sp-touch.has-hover ? #FEE2E2 : #FEF2F2;
                                             stp-r := HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px; spacing: 6px;
@@ -217,7 +217,7 @@ export component DevServerBody inherits VerticalLayout {
                             height: 34px;
                             visible: present;
                             clip: true;
-                            border-radius: 10px;
+                            border-radius: Theme.radius-subcard;
                             background: is_sel ? #E5A910 : #FFFFFF;
                             border-width: is_sel ? 0px : 1px;
                             border-color: ps-touch.has-hover ? #D0D3D4 : #EAEBEB;
@@ -253,7 +253,7 @@ export component DevServerBody inherits VerticalLayout {
                     background: #FFFFFF;
                     border-width: 1px;
                     border-color: #EAEBEB;
-                    border-radius: 16px;
+                    border-radius: Theme.radius-card;
 
                     scr-card-col := VerticalLayout {
                         padding: 20px;
@@ -280,7 +280,7 @@ export component DevServerBody inherits VerticalLayout {
                                 width: add-cmd-r.preferred-width;
                                 height: 32px;
                                 y: (parent.height - self.height) / 2;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-control;
                                 background: addc-touch.has-hover ? #F5F6F6 : #FFFFFF;
                                 border-width: 1px;
                                 border-color: #E2E4E5;
@@ -301,7 +301,7 @@ export component DevServerBody inherits VerticalLayout {
                             background: #F8F9F9;
                             border-width: 1px;
                             border-color: #EAEBEB;
-                            border-radius: 12px;
+                            border-radius: Theme.radius-subcard;
 
                             VerticalLayout {
                                 padding: 16px;
@@ -315,7 +315,7 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 4px;
                                         Text { text: "Action name"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
                                         Rectangle {
-                                            height: 36px; border-radius: 8px; background: #FFFFFF; border-width: 1px;
+                                            height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: name-in.has-focus ? #1A2423 : #D8DCDD;
                                             name-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
@@ -331,7 +331,7 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 4px;
                                         Text { text: "Shell command"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
                                         Rectangle {
-                                            height: 36px; border-radius: 8px; background: #FFFFFF; border-width: 1px;
+                                            height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: cmd-in.has-focus ? #1A2423 : #D8DCDD;
                                             cmd-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
@@ -353,7 +353,7 @@ export component DevServerBody inherits VerticalLayout {
                                         HorizontalLayout {
                                             spacing: 6px;
                                             Rectangle {
-                                                horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: 8px;
+                                                horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
                                                 background: #FFFFFF; border-width: 1px; border-color: #D8DCDD;
                                                 dir-in := TextInput {
                                                     x: 10px; width: parent.width - 20px; height: parent.height;
@@ -362,7 +362,7 @@ export component DevServerBody inherits VerticalLayout {
                                                 }
                                             }
                                             Rectangle {
-                                                width: max(76px, br-txt.preferred-width + 20px); height: 34px; border-radius: 8px;
+                                                width: max(76px, br-txt.preferred-width + 20px); height: 34px; border-radius: Theme.radius-control;
                                                 background: br-touch.has-hover ? #EFEFEF : #FFFFFF; border-width: 1px; border-color: #D8DCDD;
                                                 br-txt := Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                                                 br-touch := TouchArea { mouse-cursor: pointer; clicked => { root.browse_directory(); } }
@@ -375,7 +375,7 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 4px;
                                         Text { text: "Optional URL"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
                                         Rectangle {
-                                            height: 34px; border-radius: 8px; background: #FFFFFF; border-width: 1px;
+                                            height: 34px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: url-in.has-focus ? #1A2423 : #D8DCDD;
                                             url-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
@@ -391,7 +391,7 @@ export component DevServerBody inherits VerticalLayout {
                                     HorizontalLayout {
                                         spacing: 12px;
                                         Rectangle {
-                                            width: m-txt.preferred-width + 18px; height: 28px; border-radius: 7px;
+                                            width: m-txt.preferred-width + 18px; height: 28px; border-radius: Theme.radius-control;
                                             background: root.draft_managed ? #1A2423 : #FFFFFF;
                                             border-width: 1px; border-color: #D8DCDD;
                                             m-txt := Text {
@@ -407,13 +407,13 @@ export component DevServerBody inherits VerticalLayout {
                                     HorizontalLayout {
                                         spacing: 8px;
                                         Rectangle {
-                                            width: 68px; height: 32px; border-radius: 8px;
+                                            width: 68px; height: 32px; border-radius: Theme.radius-control;
                                             background: cnl-t.has-hover ? #EAEBEB : transparent;
                                             Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #6C737A; horizontal-alignment: center; vertical-alignment: center; }
                                             cnl-t := TouchArea { mouse-cursor: pointer; clicked => { root.editor_open = false; } }
                                         }
                                         Rectangle {
-                                            width: 98px; height: 32px; border-radius: 8px;
+                                            width: 98px; height: 32px; border-radius: Theme.radius-control;
                                             background: sav-t.has-hover ? #263433 : #1A2423;
                                             Text { text: "Save Script"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                                             sav-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_action(); } }
@@ -503,13 +503,13 @@ export component DevServerBody inherits VerticalLayout {
                                         if !act.detected : HorizontalLayout {
                                             spacing: 2px;
                                             Rectangle {
-                                                width: 28px; height: 32px; border-radius: 7px;
+                                                width: 28px; height: 32px; border-radius: Theme.radius-icon;
                                                 background: ae-touch.has-hover ? #F0F1F1 : transparent;
                                                 PencilIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #6C737A; }
                                                 ae-touch := TouchArea { mouse-cursor: pointer; clicked => { root.edit_action(act.id); } }
                                             }
                                             if !act.active : Rectangle {
-                                                width: 28px; height: 32px; border-radius: 7px;
+                                                width: 28px; height: 32px; border-radius: Theme.radius-icon;
                                                 background: ad-touch.has-hover ? #FEF2F2 : transparent;
                                                 TrashIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: ad-touch.has-hover ? #DC2626 : #9CA3AF; }
                                                 ad-touch := TouchArea { mouse-cursor: pointer; clicked => { root.delete_action(act.id); } }
@@ -521,7 +521,7 @@ export component DevServerBody inherits VerticalLayout {
                                             Rectangle {
                                                 width: vl-txt.preferred-width + 20px;
                                                 height: 32px;
-                                                border-radius: 8px;
+                                                border-radius: Theme.radius-control;
                                                 background: vl-touch.has-hover ? #E7E9E9 : #F3F4F4;
                                                 vl-txt := Text {
                                                     text: "View Logs"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #374151;
@@ -533,7 +533,7 @@ export component DevServerBody inherits VerticalLayout {
                                             Rectangle {
                                                 width: st-row.preferred-width;
                                                 height: 32px;
-                                                border-radius: 8px;
+                                                border-radius: Theme.radius-control;
                                                 background: act.stopping ? #991B1B : (st-touch.has-hover ? #B91C1C : #DC2626);
                                                 st-row := HorizontalLayout {
                                                     padding-left: 12px; padding-right: 12px; spacing: 6px;
@@ -547,7 +547,7 @@ export component DevServerBody inherits VerticalLayout {
                                         if !act.active : Rectangle {
                                             width: rn-row.preferred-width;
                                             height: 32px;
-                                            border-radius: 8px;
+                                            border-radius: Theme.radius-control;
                                             background: rn-touch.has-hover ? #263433 : #1A2423;
                                             rn-row := HorizontalLayout {
                                                 padding-left: 14px; padding-right: 14px; spacing: 6px;
@@ -569,7 +569,7 @@ export component DevServerBody inherits VerticalLayout {
                     background: #141D1D;
                     border-width: 1px;
                     border-color: #232F2E;
-                    border-radius: 16px;
+                    border-radius: Theme.radius-card;
                     clip: true;
 
                     con-col := VerticalLayout {
@@ -624,7 +624,7 @@ export component DevServerBody inherits VerticalLayout {
                                     if root.selected_action_active : Rectangle {
                                         width: cs-r.preferred-width;
                                         height: 28px;
-                                        border-radius: 8px;
+                                        border-radius: Theme.radius-control;
                                         background: cs-t.has-hover ? #B91C1C : #DC2626;
                                         cs-r := HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
@@ -637,7 +637,7 @@ export component DevServerBody inherits VerticalLayout {
                                     if !root.selected_action_active : Rectangle {
                                         width: cr-r.preferred-width;
                                         height: 28px;
-                                        border-radius: 8px;
+                                        border-radius: Theme.radius-control;
                                         background: cr-t.has-hover ? #FFFFFF33 : #FFFFFF1F;
                                         cr-r := HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
@@ -650,7 +650,7 @@ export component DevServerBody inherits VerticalLayout {
                                     Rectangle {
                                         width: 28px;
                                         height: 28px;
-                                        border-radius: 8px;
+                                        border-radius: Theme.radius-icon;
                                         background: ct-t.has-hover ? #FFFFFF14 : transparent;
                                         TrashIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: ct-t.has-hover ? #FFFFFF : #FFFFFF99; }
                                         ct-t := TouchArea { mouse-cursor: pointer; clicked => { root.clear_logs(); } }
@@ -707,7 +707,7 @@ export component DevServerBody inherits VerticalLayout {
                                     Rectangle {
                                         width: cu-r.preferred-width;
                                         height: 28px;
-                                        border-radius: 8px;
+                                        border-radius: Theme.radius-control;
                                         background: cu-t.has-hover ? #FFFFFF24 : #FFFFFF14;
                                         cu-r := HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 5px;
@@ -727,7 +727,7 @@ export component DevServerBody inherits VerticalLayout {
                                     Rectangle {
                                         width: ob-r.preferred-width;
                                         height: 28px;
-                                        border-radius: 8px;
+                                        border-radius: Theme.radius-control;
                                         background: ob-t.has-hover ? #C8F752 : #B8F230;
                                         ob-r := HorizontalLayout {
                                             padding-left: 12px; padding-right: 12px; spacing: 6px;
@@ -910,7 +910,7 @@ export component DevServerDrawer inherits Rectangle {
                     width: 34px;
                     height: 34px;
                     y: (parent.height - self.height) / 2;
-                    border-radius: 8px;
+                    border-radius: Theme.radius-control;
                     background: close-touch.has-hover ? #F3F4F4 : transparent;
                     CloseIcon {
                         x: (parent.width - self.width) / 2;

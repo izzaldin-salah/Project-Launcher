@@ -56,7 +56,7 @@ export component CustomizeModal inherits Rectangle {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
         drop-shadow-offset-y: 12px;
         drop-shadow-blur: 24px;
         drop-shadow-color: #0000002B;
@@ -82,7 +82,7 @@ export component CustomizeModal inherits Rectangle {
                         vertical-alignment: center;
                     }
                     Rectangle {
-                        width: 30px; height: 30px; y: (parent.height - self.height) / 2; border-radius: 8px;
+                        width: 30px; height: 30px; y: (parent.height - self.height) / 2; border-radius: Theme.radius-icon;
                         background: mc-t.has-hover ? #F3F4F4 : transparent;
                         CloseIcon { x: 6px; y: 6px; icon_size: 18px; icon_color: mc-t.has-hover ? #1A1D1F : #6C737A; }
                         mc-t := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
@@ -97,7 +97,7 @@ export component CustomizeModal inherits Rectangle {
                 // Live Preview Header
                 Rectangle {
                     height: 76px;
-                    border-radius: 12px;
+                    border-radius: Theme.radius-subcard;
                     background: #F8F9F9;
                     border-width: 1px;
                     border-color: #EAEBEB;
@@ -126,7 +126,7 @@ export component CustomizeModal inherits Rectangle {
                     spacing: 6px;
                     Text { text: "Custom nickname"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #1A1D1F; }
                     Rectangle {
-                        height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                        height: 40px; border-radius: Theme.radius-subcard; background: #FAFAFA; border-width: 1px;
                         border-color: nick-input.has-focus ? #1A2423 : #DCDFE0;
                         if root.nickname_val == "" : Text {
                             x: 14px; width: parent.width - 28px; height: parent.height;
@@ -152,13 +152,13 @@ export component CustomizeModal inherits Rectangle {
                         HorizontalLayout {
                             spacing: 8px;
                             Rectangle {
-                                width: ci-txt.preferred-width + 14px; height: 24px; border-radius: 6px;
+                                width: ci-txt.preferred-width + 14px; height: 24px; border-radius: Theme.radius-icon;
                                 background: ci-t.has-hover ? #EAEBEB : #F4F5F5;
                                 ci-txt := Text { text: "Image file…"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                                 ci-t := TouchArea { mouse-cursor: pointer; clicked => { root.choose_image_file(); } }
                             }
                             if root.has_image : Rectangle {
-                                width: ri-txt.preferred-width + 12px; height: 24px; border-radius: 6px;
+                                width: ri-txt.preferred-width + 12px; height: 24px; border-radius: Theme.radius-icon;
                                 background: ri-t.has-hover ? #FEE2E2 : #FEF2F2;
                                 ri-txt := Text { text: "Clear img"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
                                 ri-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_image_file(); } }
@@ -175,7 +175,7 @@ export component CustomizeModal inherits Rectangle {
                                 property <string> pid: root.preset_ids[row * 6 + col];
                                 property <bool> is_act: root.custom_symbol == "" && root.selected_icon == pid;
                                 height: 40px;
-                                border-radius: 12px;
+                                border-radius: Theme.radius-subcard;
                                 background: is_act ? #1A2423 : #FFFFFF;
                                 border-width: 1px;
                                 border-color: is_act ? #1A2423 : (pt.has-hover ? #C5C8CA : #EAEBEB);
@@ -203,7 +203,7 @@ export component CustomizeModal inherits Rectangle {
                         padding-top: 4px;
                         Text { text: "Or 1–2 char label:"; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #6C737A; vertical-alignment: center; }
                         Rectangle {
-                            width: 110px; height: 34px; border-radius: 8px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
+                            width: 110px; height: 34px; border-radius: Theme.radius-control; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
                             if root.custom_symbol == "" : Text { x: 10px; width: parent.width - 20px; height: parent.height; text: "e.g. RS, AI"; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                             sym-in := TextInput { x: 10px; width: parent.width - 20px; height: parent.height; text <=> root.custom_symbol; font-family: Theme.font-mono; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                         }
@@ -257,13 +257,13 @@ export component CustomizeModal inherits Rectangle {
                     HorizontalLayout {
                         spacing: 8px;
                         Rectangle {
-                            width: 72px; height: 36px; border-radius: 12px;
+                            width: 72px; height: 36px; border-radius: Theme.radius-subcard;
                             background: ca-touch.has-hover ? #F3F4F4 : transparent;
                             Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; horizontal-alignment: center; vertical-alignment: center; }
                             ca-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
                         }
                         Rectangle {
-                            width: 118px; height: 36px; border-radius: 12px;
+                            width: 118px; height: 36px; border-radius: Theme.radius-subcard;
                             background: sc-touch.has-hover ? #263433 : #1A2423;
                             Text { text: "Save Changes"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                             sc-touch := TouchArea {

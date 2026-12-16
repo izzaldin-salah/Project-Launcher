@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { StackNavItem, StackOutlineIcon } from "components.slint";
 import {
-    BellIcon, SearchIcon, CloseIcon, AppGridIcon, PinIcon, TerminalIcon,
+    BellIcon, AppGridIcon, PinIcon, TerminalIcon,
     FolderSearchIcon, SlidersIcon, ChevronDownIcon, ChevronRightIcon, MinimizeIcon
 } from "icons.slint";
 
@@ -15,7 +15,7 @@ component PrimaryNavRow inherits Rectangle {
     callback clicked();
 
     height: 40px;
-    border-radius: 12px;
+    border-radius: Theme.radius-subcard;
     background: root.active ? #FFFFFF2E : (touch.has-hover ? #FFFFFF12 : transparent);
     animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
 
@@ -77,7 +77,6 @@ component PrimaryNavRow inherits Rectangle {
 export component Sidebar inherits Rectangle {
     in property <string> active_section: "all";
     in property <string> active_stack: "All";
-    in-out property <string> search_query: "";
     in property <int> all_count: 0;
     in property <int> pinned_count: 0;
     in property <int> running_count: 0;
@@ -90,13 +89,8 @@ export component Sidebar inherits Rectangle {
 
     callback select_section(string);
     callback select_stack(string);
-    callback search_changed(string);
     callback toggle_activity_popover();
     callback minimize_to_tray();
-
-    public function focus_search() {
-        sidebar-search.focus();
-    }
 
     property <int> bell_count: root.running_count > 0 ? root.running_count : root.recent_event_count;
 
@@ -138,7 +132,7 @@ export component Sidebar inherits Rectangle {
             Rectangle {
                 width: 36px;
                 height: 36px;
-                border-radius: 8px;
+                border-radius: Theme.radius-control;
                 background: bell-touch.has-hover ? #FFFFFF14 : transparent;
 
                 BellIcon {
@@ -174,108 +168,6 @@ export component Sidebar inherits Rectangle {
                 bell-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { root.toggle_activity_popover(); }
-                }
-            }
-        }
-
-        // Dark Search Bar
-        Rectangle {
-            height: 58px;
-            background: transparent;
-
-            search-pill := Rectangle {
-                x: 16px;
-                y: 0px;
-                width: parent.width - 32px;
-                height: 42px;
-                border-radius: 12px;
-                background: sidebar-search.has-focus ? #FFFFFF17 : #FFFFFF0F;
-                border-width: 1px;
-                border-color: sidebar-search.has-focus ? #FFFFFF4D : (search-hover.has-hover ? #FFFFFF29 : #FFFFFF1A);
-                animate background, border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
-
-                search-hover := TouchArea {
-                    clicked => { sidebar-search.focus(); }
-                }
-
-                SearchIcon {
-                    x: 12px;
-                    y: (parent.height - self.height) / 2;
-                    icon_size: 15px;
-                    stroke_w: 1.8px;
-                    icon_color: #FFFFFF8C;
-                }
-
-                if root.search_query == "" : Text {
-                    x: 37px;
-                    y: 0px;
-                    width: parent.width - 88px;
-                    height: parent.height;
-                    text: "Search";
-                    color: #98A3A1;
-                    font-family: Theme.font-sans;
-                    font-size: 13.5px;
-                    font-weight: 400;
-                    vertical-alignment: center;
-                }
-
-                sidebar-search := TextInput {
-                    x: 37px;
-                    y: 0px;
-                    width: parent.width - (root.search_query != "" ? 68px : 88px);
-                    height: parent.height;
-                    text <=> root.search_query;
-                    color: #FFFFFF;
-                    font-family: Theme.font-sans;
-                    font-size: 13.5px;
-                    font-weight: 400;
-                    vertical-alignment: center;
-                    single-line: true;
-                    edited => { root.search_changed(self.text); }
-                }
-
-                if root.search_query != "" : Rectangle {
-                    x: parent.width - 30px;
-                    y: (parent.height - self.height) / 2;
-                    width: 22px;
-                    height: 22px;
-                    border-radius: 6px;
-                    background: clr-touch.has-hover ? #FFFFFF1A : transparent;
-
-                    CloseIcon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        icon_size: 14px;
-                        icon_color: clr-touch.has-hover ? #FFFFFF : #FFFFFF99;
-                    }
-
-                    clr-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.search_query = "";
-                            root.search_changed("");
-                            sidebar-search.focus();
-                        }
-                    }
-                }
-
-                if root.search_query == "" : Rectangle {
-                    x: parent.width - self.width - 10px;
-                    y: (parent.height - self.height) / 2;
-                    width: kbd-txt.preferred-width + 12px;
-                    height: 22px;
-                    border-radius: 6px;
-                    background: #FFFFFF1A;
-
-                    kbd-txt := Text {
-                        text: "Ctrl K";
-                        color: #FFFFFFBF;
-                        font-family: Theme.font-sans;
-                        font-size: 11px;
-                        font-weight: 500;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
                 }
             }
         }
@@ -410,7 +302,7 @@ export component Sidebar inherits Rectangle {
 
                     for item in root.stack_counts : Rectangle {
                         height: 36px;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-subcard;
                         property <bool> is_sel: root.active_section == "all" && root.active_stack == item.name;
                         background: is_sel ? #FFFFFF29 : (st-touch.has-hover ? #FFFFFF12 : transparent);
                         animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
@@ -494,7 +386,7 @@ export component Sidebar inherits Rectangle {
                 y: 11px;
                 width: parent.width - 32px;
                 height: 36px;
-                border-radius: 8px;
+                border-radius: Theme.radius-control;
                 background: tray-touch.has-hover ? #FFFFFF12 : transparent;
 
                 HorizontalLayout {

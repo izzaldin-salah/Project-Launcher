@@ -43,7 +43,7 @@ export component SettingsView inherits VerticalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
 
         ed-card-col := VerticalLayout {
             padding: 24px;
@@ -68,7 +68,7 @@ export component SettingsView inherits VerticalLayout {
                 Rectangle {
                     width: det-txt.preferred-width + 22px;
                     height: 32px;
-                    border-radius: 8px;
+                    border-radius: Theme.radius-control;
                     background: det-t.has-hover ? #F5F6F6 : #FFFFFF;
                     border-width: 1px;
                     border-color: #E2E4E5;
@@ -95,7 +95,7 @@ export component SettingsView inherits VerticalLayout {
                             property <bool> is_sel: card.index == root.selected_editor_index;
                             width: parent.width;
                             height: 84px;
-                            border-radius: 14px;
+                            border-radius: Theme.radius-subcard;
                             background: is_sel ? #FFFDF5 : #FFFFFF;
                             border-width: is_sel ? 1.5px : 1px;
                             border-color: is_sel ? #E5A910 : (ed-h.has-hover ? #D0D3D4 : #EAEBEB);
@@ -174,7 +174,7 @@ export component SettingsView inherits VerticalLayout {
                         spacing: 4px;
                         Text { text: "Custom editor name"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
                         Rectangle {
-                            height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                            height: 40px; border-radius: Theme.radius-subcard; background: #FAFAFA; border-width: 1px;
                             border-color: cn-in.has-focus ? #1A2423 : #DCDFE0;
                             if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "e.g. Zed"; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                             cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
@@ -187,7 +187,7 @@ export component SettingsView inherits VerticalLayout {
                         spacing: 4px;
                         Text { text: "Custom executable path (.exe)"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; }
                         Rectangle {
-                            height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
+                            height: 40px; border-radius: Theme.radius-subcard; background: #FAFAFA; border-width: 1px;
                             border-color: ce-in.has-focus ? #1A2423 : #DCDFE0;
                             if root.custom_executable == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "C:\\Program Files\\Zed\\zed.exe"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                             ce-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
@@ -199,28 +199,28 @@ export component SettingsView inherits VerticalLayout {
                     spacing: 10px;
 
                     Rectangle {
-                        horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: 12px;
+                        horizontal-stretch: 1; min-width: 0px; height: 40px; border-radius: Theme.radius-subcard;
                         background: #FAFAFA; border-width: 1px; border-color: ca-in.has-focus ? #1A2423 : #DCDFE0;
                         if root.custom_arguments == "" : Text { x: 14px; width: parent.width - 28px; height: parent.height; text: "Optional arguments (e.g. --new-window {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                         ca-in := TextInput { x: 14px; width: parent.width - 28px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                     }
 
                     Rectangle {
-                        width: 82px; height: 40px; border-radius: 12px;
+                        width: 82px; height: 40px; border-radius: Theme.radius-subcard;
                         background: be-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
                         Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         be-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_editor(); } }
                     }
 
                     if root.custom_selected : Rectangle {
-                        width: 78px; height: 40px; border-radius: 12px;
+                        width: 78px; height: 40px; border-radius: Theme.radius-subcard;
                         background: re-t.has-hover ? #FEE2E2 : #FEF2F2;
                         Text { text: "Remove"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
                         re-t := TouchArea { mouse-cursor: pointer; clicked => { root.remove_editor(); } }
                     }
 
                     Rectangle {
-                        width: uc-txt.preferred-width + 28px; height: 40px; border-radius: 12px;
+                        width: uc-txt.preferred-width + 28px; height: 40px; border-radius: Theme.radius-subcard;
                         background: uc-t.has-hover ? #263433 : #1A2423;
                         uc-txt := Text { text: "Use Custom .exe"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                         uc-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_editor(); } }
@@ -236,7 +236,7 @@ export component SettingsView inherits VerticalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
 
         nat-card-col := VerticalLayout {
             padding: 24px;
@@ -267,7 +267,7 @@ export component SettingsView inherits VerticalLayout {
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
                         if root.tray_enabled : Rectangle {
-                            width: tt-r.preferred-width; height: 32px; border-radius: 8px;
+                            width: tt-r.preferred-width; height: 32px; border-radius: Theme.radius-control;
                             background: tt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
                             tt-r := HorizontalLayout {
                                 padding-left: 12px; padding-right: 12px; spacing: 6px;
@@ -304,7 +304,7 @@ export component SettingsView inherits VerticalLayout {
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
                         Rectangle {
-                            width: hk-txt.preferred-width + 20px; height: 30px; border-radius: 8px;
+                            width: hk-txt.preferred-width + 20px; height: 30px; border-radius: Theme.radius-control;
                             background: #F4F5F5; border-width: 1px; border-color: #E2E4E5;
                             hk-txt := Text { text: "Ctrl+Shift+P"; font-family: Theme.font-mono; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         }
@@ -400,7 +400,7 @@ export component SettingsView inherits VerticalLayout {
                         Rectangle {
                             width: shell-seg.preferred-width;
                             height: 36px;
-                            border-radius: 10px;
+                            border-radius: Theme.radius-subcard;
                             background: #EFEFEF;
                             border-width: 1px;
                             border-color: #E6E7E7;
@@ -478,7 +478,7 @@ export component SettingsView inherits VerticalLayout {
                 HorizontalLayout {
                     spacing: 10px;
                     Rectangle {
-                        horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: 10px;
+                        horizontal-stretch: 1; min-width: 0px; height: 38px; border-radius: Theme.radius-subcard;
                         background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
                         if root.terminal_executable == "" : Text {
                             x: 12px; width: parent.width - 24px; height: parent.height;
@@ -488,26 +488,26 @@ export component SettingsView inherits VerticalLayout {
                         te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                     }
                     Rectangle {
-                        width: 78px; height: 38px; border-radius: 10px;
+                        width: 78px; height: 38px; border-radius: Theme.radius-subcard;
                         background: bt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
                         Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         bt-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_terminal(); } }
                     }
                     Rectangle {
-                        width: 68px; height: 38px; border-radius: 10px;
+                        width: 68px; height: 38px; border-radius: Theme.radius-subcard;
                         background: rt-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
                         Text { text: "Clear"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
                         rt-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset_terminal(); } }
                     }
                     Rectangle {
-                        width: 76px; height: 38px; border-radius: 10px;
+                        width: 76px; height: 38px; border-radius: Theme.radius-subcard;
                         background: st-t.has-hover ? #263433 : #1A2423;
                         Text { text: "Save"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                         st-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_terminal(); } }
                     }
                 }
                 Rectangle {
-                    height: 36px; border-radius: 10px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
+                    height: 36px; border-radius: Theme.radius-subcard; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
                     if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments template, e.g. --directory {path}"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                     ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
                 }

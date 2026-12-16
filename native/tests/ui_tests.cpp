@@ -253,7 +253,8 @@ int main() {
             return y_from;
         };
         const auto wn_top_y = find_card_top_y(580, 90, 210);
-        const auto card_top_y = find_card_top_y(580, wn_top_y + 130, 440);
+        const auto wn_bot_y = find_card_bot_y(580, wn_top_y + 60, 260);
+        const auto card_top_y = find_card_top_y(580, wn_bot_y + 72, 440);
         const auto card_bot_y = find_card_bot_y(580, card_top_y + 180, card_top_y + 260);
         const float hover_y = static_cast<float>(card_top_y + 74);
         const auto resting_edge = corner_pixel(*backend->surface, 580, card_top_y).r;
@@ -418,7 +419,7 @@ int main() {
 
         // Test Dev Servers full page while server is actively streaming
         app->set_workspace_open(false);
-        click(134, 236); // Sidebar -> Dev Servers
+        click(134, 182); // Sidebar -> Dev Servers
         CHECK(app->get_active_section() == "servers");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
@@ -442,7 +443,7 @@ int main() {
         CloseHandle(output_event);
 
         // Custom SVG image icon upload/reset + missing managed icon recovery via CustomizeModal
-        click(134, 148); // Back to All Projects
+        click(134, 94); // Back to All Projects
         settle();
         const auto icon_source = root / "custom icon.svg";
         { std::ofstream svg(icon_source); svg << R"(<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="10" fill="#b35a83"/></svg>)"; }
@@ -494,7 +495,7 @@ int main() {
         CHECK(app->get_pinned_count() == 0);
 
         // Watch Folders page + adding extra folder
-        click(134, 280); // Sidebar -> Watch Folders
+        click(134, 226); // Sidebar -> Watch Folders
         CHECK(app->get_active_section() == "folders");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-folders.bmp"));
@@ -509,7 +510,7 @@ int main() {
         CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
 
         // Settings / Preferences page + Custom Editor CRUD + Terminal + Windows Integrations
-        click(134, 324); // Sidebar -> Settings
+        click(134, 270); // Sidebar -> Settings
         CHECK(app->get_active_section() == "settings");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-settings.bmp"));
@@ -585,7 +586,7 @@ int main() {
         CHECK(!UiTestWindows::startup && !UiTestWindows::hotkey);
 
         // Return to All Projects via Sidebar nav
-        click(134, 148);
+        click(134, 94);
         CHECK(app->get_active_section() == "all");
 
         // A failed preferences write rolls the displayed layout and terminal shell back.
@@ -631,7 +632,7 @@ int main() {
         CHECK(snapshot(*backend->surface, images / "native-grid-multirow.bmp"));
         const auto m_wn_top = find_card_top_y(1000, 90, 220);
         const auto m_wn_bot = find_card_bot_y(1000, m_wn_top + 165, 420);
-        const auto m_row0_top = find_card_top_y(1000, m_wn_bot + 10, 480);
+        const auto m_row0_top = find_card_top_y(1000, m_wn_bot + 72, 480);
         const auto m_row0_bot = find_card_bot_y(1000, m_row0_top + 140, 720);
         const auto m_row1_top = find_card_top_y(1000, m_row0_bot + 5, 760);
         CHECK(m_row0_top >= m_wn_bot + 60);
@@ -651,10 +652,10 @@ int main() {
         for (const auto size : {slint::PhysicalSize({820, 580}), slint::PhysicalSize({960, 640}), slint::PhysicalSize({1440, 900})}) {
             backend->surface->set_size(size); settle();
             CHECK(snapshot(*backend->surface, images / ("native-resize-" + std::to_string(size.width) + ".bmp")));
-            click(134, 324);
+            click(134, 270);
             settle();
             CHECK(snapshot(*backend->surface, images / ("native-settings-" + std::to_string(size.width) + ".bmp")));
-            click(134, 148);
+            click(134, 94);
         }
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();

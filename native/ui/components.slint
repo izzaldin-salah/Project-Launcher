@@ -76,13 +76,6 @@ export struct StackNavItem {
     count: int,
 }
 
-export struct FilterChipItem {
-    id: string,
-    name: string,
-    dot_color: color,
-    show_dot: bool,
-}
-
 export struct EditorCardItem {
     index: int,
     label: string,
@@ -99,7 +92,7 @@ export component EditorLogoBadge inherits Rectangle {
 
     width: 38px;
     height: 38px;
-    border-radius: 10px;
+    border-radius: Theme.radius-control;
     background: root.icon_id == "vscode" ? #EEF6FF
         : (root.icon_id == "antigravity" ? #F5F7FC
         : (root.icon_id == "cursor" ? #F3F4F6
@@ -316,7 +309,7 @@ export component ProjectIconView inherits Rectangle {
 
     width: root.size_mode == "sm" ? 32px : (root.size_mode == "lg" ? 48px : 40px);
     height: root.width;
-    border-radius: root.size_mode == "sm" ? 8px : 12px;
+    border-radius: root.size_mode == "sm" ? Theme.radius-control : Theme.radius-subcard;
     border-width: 1px;
     border-color: #0000000F;
     background: root.has_icon ? #FFFFFF : root.accent.with-alpha(0.08);

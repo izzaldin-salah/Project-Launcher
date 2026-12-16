@@ -16,7 +16,7 @@ export component WorkingNowCard inherits Rectangle {
     background: #FFFFFF;
     border-width: 1px;
     border-color: #EAEBEB;
-    border-radius: 16px;
+    border-radius: Theme.radius-card;
     height: inner-col.preferred-height;
 
     inner-col := VerticalLayout {
@@ -197,7 +197,7 @@ export component WorkingNowCard inherits Rectangle {
                                 Rectangle {
                                     width: run-pill-txt.preferred-width + 20px;
                                     height: 28px;
-                                    border-radius: 8px;
+                                    border-radius: Theme.radius-control;
                                     background: run-pill-touch.has-hover ? #DCFCE7 : #F0FDF4;
                                     run-pill-txt := Text {
                                         text: proj.run_label != "" ? proj.run_label : "running";
@@ -217,7 +217,7 @@ export component WorkingNowCard inherits Rectangle {
                                 Rectangle {
                                     width: 26px;
                                     height: 28px;
-                                    border-radius: 8px;
+                                    border-radius: Theme.radius-icon;
                                     background: stop-touch.has-hover ? #FEF2F2 : transparent;
                                     Rectangle {
                                         x: (parent.width - 10px) / 2;
@@ -237,7 +237,7 @@ export component WorkingNowCard inherits Rectangle {
                             if !proj.running && proj.default_action_name != "" : Rectangle {
                                 width: scr-row.preferred-width;
                                 height: 28px;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-control;
                                 background: scr-touch.has-hover ? #F3F4F4 : transparent;
                                 scr-row := HorizontalLayout {
                                     padding-left: 10px;
@@ -267,7 +267,7 @@ export component WorkingNowCard inherits Rectangle {
                             Rectangle {
                                 width: open-row.preferred-width;
                                 height: 28px;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-control;
                                 background: open-touch.has-hover ? #E7E9E9 : #F4F5F5;
                                 open-row := HorizontalLayout {
                                     padding-left: 10px;
@@ -297,7 +297,7 @@ export component WorkingNowCard inherits Rectangle {
                             Rectangle {
                                 width: 28px;
                                 height: 28px;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-icon;
                                 background: unpin-touch.has-hover ? #F3F4F4 : transparent;
                                 PinIcon {
                                     x: (parent.width - self.width) / 2;

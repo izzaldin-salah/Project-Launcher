@@ -22,7 +22,7 @@ export component WatchFoldersView inherits VerticalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
 
         wf-c1 := VerticalLayout {
             padding: 24px;
@@ -48,7 +48,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     width: rs-row.preferred-width;
                     height: 36px;
                     y: (parent.height - self.height) / 2;
-                    border-radius: 12px;
+                    border-radius: Theme.radius-subcard;
                     background: rs-touch.has-hover ? #263433 : #1A2423;
                     rs-row := HorizontalLayout {
                         padding-left: 14px; padding-right: 14px; spacing: 8px;
@@ -82,7 +82,7 @@ export component WatchFoldersView inherits VerticalLayout {
                                 width: 36px;
                                 height: 36px;
                                 y: (parent.height - self.height) / 2;
-                                border-radius: 10px;
+                                border-radius: Theme.radius-subcard;
                                 background: #F4F5F5;
                                 FolderSearchIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: #1A2423; }
                             }
@@ -130,7 +130,7 @@ export component WatchFoldersView inherits VerticalLayout {
                             if folder.is_primary : Rectangle {
                                 width: ch-txt.preferred-width + 20px;
                                 height: 30px;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-control;
                                 background: ch-t.has-hover ? #F5F6F6 : #FFFFFF;
                                 border-width: 1px;
                                 border-color: #E2E4E5;
@@ -141,7 +141,7 @@ export component WatchFoldersView inherits VerticalLayout {
                             if !folder.is_primary : Rectangle {
                                 width: rm-r.preferred-width;
                                 height: 30px;
-                                border-radius: 8px;
+                                border-radius: Theme.radius-control;
                                 background: rm-t.has-hover ? #FEF2F2 : transparent;
                                 rm-r := HorizontalLayout {
                                     padding-left: 10px; padding-right: 10px; spacing: 6px;
@@ -176,7 +176,7 @@ export component WatchFoldersView inherits VerticalLayout {
                         horizontal-stretch: 1;
                         min-width: 0px;
                         height: 40px;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-subcard;
                         background: #FAFAFA;
                         border-width: 1px;
                         border-color: fp-in.has-focus ? #1A2423 : #DCDFE0;
@@ -196,7 +196,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     Rectangle {
                         width: 84px;
                         height: 40px;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-subcard;
                         background: bf-t.has-hover ? #F5F6F6 : #FFFFFF;
                         border-width: 1px;
                         border-color: #E2E4E5;
@@ -207,7 +207,7 @@ export component WatchFoldersView inherits VerticalLayout {
                     Rectangle {
                         width: af-r.preferred-width;
                         height: 40px;
-                        border-radius: 12px;
+                        border-radius: Theme.radius-subcard;
                         background: af-t.has-hover ? #D39A0D : #E5A910;
                         af-r := HorizontalLayout {
                             padding-left: 16px; padding-right: 16px; spacing: 6px;
@@ -237,7 +237,7 @@ export component WatchFoldersView inherits VerticalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
-        border-radius: 16px;
+        border-radius: Theme.radius-card;
 
         wf-c3 := VerticalLayout {
             padding: 24px;

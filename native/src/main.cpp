@@ -25,34 +25,6 @@ slint::Color parse_color(const std::string& hex) {
     return slint::Color::from_rgb_uint8(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
 }
 std::string text(const slint::SharedString& value) { return std::string(value.data(), value.size()); }
-slint::Color stack_dot_color(const std::string& stack) {
-    if (stack == "React") return parse_color("#2563EB");
-    if (stack == "Next.js") return parse_color("#1A1D1F");
-    if (stack == "Rust") return parse_color("#D97706");
-    if (stack == "Go") return parse_color("#0891B2");
-    if (stack == "Python") return parse_color("#16A34A");
-    if (stack == "C++") return parse_color("#7C3AED");
-    if (stack == "Flutter") return parse_color("#0284C7");
-    if (stack == "TypeScript") return parse_color("#3B82F6");
-    if (stack == "Node.js") return parse_color("#15803D");
-    if (stack == "Vue") return parse_color("#3F9F79");
-    if (stack == "Svelte") return parse_color("#EA580C");
-    if (stack == "Angular") return parse_color("#DC2626");
-    if (stack == "Astro") return parse_color("#D5678B");
-    if (stack == "Vite") return parse_color("#7C3AED");
-    if (stack == "Electron") return parse_color("#0891B2");
-    if (stack == "JavaScript") return parse_color("#CA8A04");
-    if (stack == "Dart") return parse_color("#0284C7");
-    if (stack == "Java" || stack == "Swift" || stack == "HTML") return parse_color("#EA580C");
-    if (stack == "Kotlin" || stack == ".NET" || stack == "F#" || stack == "Elixir") return parse_color("#7C3AED");
-    if (stack == "PHP") return parse_color("#4F46E5");
-    if (stack == "Ruby") return parse_color("#DC2626");
-    if (stack == "Zig") return parse_color("#D97706");
-    if (stack == "CSS") return parse_color("#2563EB");
-    if (stack == "C") return parse_color("#475569");
-    if (stack == "Shell") return parse_color("#0F766E");
-    return parse_color("#1A1D1F");
-}
 std::string short_editor(const std::string& name) {
     if (name == "Visual Studio Code") return "VS Code";
     if (name == "System default") return "System Default";
@@ -328,7 +300,7 @@ private:
             visible.push_back(std::move(d));
         }
 
-        // Sidebar STACKS + Main Filter Chips (supports every detected language/framework)
+        // Sidebar STACKS (supports every detected language/framework)
         static const char* SIDEBAR_STACK_ORDER[] = {
             "React", "Next.js", "TypeScript", "JavaScript", "Vue", "Svelte", "Angular", "Astro",
             "Node.js", "Vite", "Electron", "React Native", "Rust", "Go", "Python", "C++", "C",
@@ -356,16 +328,6 @@ private:
         for (const auto& [name, cnt] : stack_totals) {
             if (cnt > 0 && !added_stacks.contains(name)) stack_nav.push_back({ name.c_str(), cnt });
         }
-        std::vector<FilterChipItem> chips;
-        chips.push_back({ "All", "All", slint::Color::from_rgb_uint8(0xE5, 0xA9, 0x10), false });
-        for (size_t i = 0; i < stack_nav.size() && chips.size() < 8; ++i) {
-            const std::string name = text(stack_nav[i].name);
-            chips.push_back({ name.c_str(), name.c_str(), stack_dot_color(name), true });
-        }
-        if (dirty_git_total > 0) {
-            chips.push_back({ "Dirty", ("Dirty Git (" + std::to_string(dirty_git_total) + ")").c_str(),
-                slint::Color::from_rgb_uint8(0xEA, 0x58, 0x0C), true });
-        }
 
         // Watched Folders list
         std::vector<WatchedFolderData> folders;
@@ -390,7 +352,6 @@ private:
         app->set_working_projects(std::make_shared<slint::VectorModel<ProjectData>>(working));
         app->set_visible_projects(std::make_shared<slint::VectorModel<ProjectData>>(visible));
         app->set_stack_counts(std::make_shared<slint::VectorModel<StackNavItem>>(stack_nav));
-        app->set_filter_chips(std::make_shared<slint::VectorModel<FilterChipItem>>(chips));
         app->set_watched_folders(std::make_shared<slint::VectorModel<WatchedFolderData>>(folders));
         app->set_watched_folder_count(static_cast<int>(folders.size()));
         app->set_dirty_count(dirty_git_total);

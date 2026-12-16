@@ -4,7 +4,7 @@ import { Theme } from "theme.slint";
 
 import {
     ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
-    ActivityEventData, StackNavItem, FilterChipItem, EditorCardItem
+    ActivityEventData, StackNavItem, EditorCardItem
 } from "components.slint";
 import {
     AppGridIcon, ListRowsIcon, RefreshIcon, FolderPlusIcon, SearchIcon,
@@ -34,7 +34,7 @@ component HeaderToolbar inherits HorizontalLayout {
     Rectangle {
         width: seg-row.preferred-width;
         height: 38px;
-        border-radius: 12px;
+        border-radius: Theme.radius-subcard;
         background: #EFEFEF;
         border-width: 1px;
         border-color: #E6E7E7;
@@ -46,7 +46,7 @@ component HeaderToolbar inherits HorizontalLayout {
             Rectangle {
                 width: g-row.preferred-width;
                 height: 30px;
-                border-radius: 8px;
+                border-radius: Theme.radius-icon;
                 background: root.view_mode == "grid" ? #FFFFFF : transparent;
                 drop-shadow-offset-y: root.view_mode == "grid" ? 1px : 0px;
                 drop-shadow-blur: root.view_mode == "grid" ? 2px : 0px;
@@ -74,7 +74,7 @@ component HeaderToolbar inherits HorizontalLayout {
             Rectangle {
                 width: l-row.preferred-width;
                 height: 30px;
-                border-radius: 8px;
+                border-radius: Theme.radius-icon;
                 background: root.view_mode == "list" ? #FFFFFF : transparent;
                 drop-shadow-offset-y: root.view_mode == "list" ? 1px : 0px;
                 drop-shadow-blur: root.view_mode == "list" ? 2px : 0px;
@@ -105,7 +105,7 @@ component HeaderToolbar inherits HorizontalLayout {
     Rectangle {
         width: rsc-row.preferred-width;
         height: 38px;
-        border-radius: 12px;
+        border-radius: Theme.radius-subcard;
         background: #FFFFFF;
         border-width: 1px;
         border-color: root.is_refreshing ? #E5A910 : (rsc-t.has-hover ? #D0D3D4 : #EAEBEB);
@@ -151,7 +151,7 @@ component HeaderToolbar inherits HorizontalLayout {
         width: addf-row.preferred-width;
         height: 38px;
         y: addf-t.pressed && Motion.enabled ? 1px : 0px;
-        border-radius: 12px;
+        border-radius: Theme.radius-subcard;
         background: addf-t.has-hover ? #263433 : #1A2423;
         animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
         animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
@@ -165,6 +165,181 @@ component HeaderToolbar inherits HorizontalLayout {
             mouse-cursor: pointer;
             clicked => { root.add_folder_clicked(); }
         }
+    }
+}
+
+component ProjectSearchBar inherits HorizontalLayout {
+    in-out property <string> query: "";
+    in property <string> active_stack: "All";
+    in property <int> visible_count: 0;
+    in property <int> total_count: 0;
+    in property <int> focus_nonce: 0;
+    in-out property <bool> pending_focus: false;
+
+    callback query_changed(string);
+    callback clear_stack_filter();
+
+    changed focus_nonce => {
+        search-in.focus();
+        root.pending_focus = false;
+    }
+
+    init => {
+        if (root.pending_focus) {
+            search-in.focus();
+            root.pending_focus = false;
+        }
+    }
+
+    height: 42px;
+    spacing: 10px;
+
+    // Full-width Search Input (matches Working now width edge-to-edge)
+    Rectangle {
+        horizontal-stretch: 1;
+        min-width: 180px;
+        height: 42px;
+        border-radius: Theme.radius-subcard;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: search-in.has-focus ? #1A2423 : (search-hover.has-hover ? #C4C4CC : #E4E4E7);
+        animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+        search-hover := TouchArea {
+            mouse-cursor: text;
+            clicked => { search-in.focus(); }
+        }
+
+        SearchIcon {
+            x: 15px;
+            y: (parent.height - self.height) / 2;
+            icon_size: 15px;
+            stroke_w: 1.8px;
+            icon_color: search-in.has-focus ? #1A1D1F : #8A9298;
+        }
+
+        if root.query == "" : Text {
+            x: 40px;
+            y: 0px;
+            width: parent.width - 102px;
+            height: parent.height;
+            text: "Search projects…";
+            color: #9CA3AF;
+            font-family: Theme.font-sans;
+            font-size: 13.5px;
+            font-weight: 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        search-in := TextInput {
+            x: 40px;
+            y: 0px;
+            width: parent.width - (root.query != "" ? 76px : 102px);
+            height: parent.height;
+            text <=> root.query;
+            color: #1A1D1F;
+            font-family: Theme.font-sans;
+            font-size: 13.5px;
+            font-weight: 400;
+            vertical-alignment: center;
+            single-line: true;
+            edited => { root.query_changed(self.text); }
+        }
+
+        if root.query != "" : Rectangle {
+            x: parent.width - 30px;
+            y: (parent.height - self.height) / 2;
+            width: 22px;
+            height: 22px;
+            border-radius: Theme.radius-icon;
+            background: clr-t.has-hover ? #F4F4F5 : transparent;
+            animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+            CloseIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                icon_size: 13px;
+                icon_color: clr-t.has-hover ? #1A1D1F : #63636B;
+            }
+
+            clr-t := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.query = "";
+                    root.query_changed("");
+                    search-in.focus();
+                }
+            }
+        }
+
+        if root.query == "" : Rectangle {
+            x: parent.width - self.width - 12px;
+            y: (parent.height - self.height) / 2;
+            width: kbd-t.preferred-width + 12px;
+            height: 22px;
+            border-radius: Theme.radius-icon;
+            background: #F4F4F5;
+            border-width: 1px;
+            border-color: #E4E4E7;
+
+            kbd-t := Text {
+                text: "Ctrl K";
+                color: #63636B;
+                font-family: Theme.font-sans;
+                font-size: 11px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Active sidebar stack filter indicator with one-click reset
+    if root.active_stack != "All" : VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: st-chip.preferred-width;
+            height: 32px;
+            border-radius: Theme.radius-control;
+            background: st-clr.has-hover ? #263433 : #1A2423;
+            animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+            st-chip := HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 9px;
+                spacing: 6px;
+                Text {
+                    text: root.active_stack == "Dirty" ? "Dirty Git" : root.active_stack;
+                    font-family: Theme.font-sans;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    color: #FFFFFF;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    CloseIcon {
+                        icon_size: 12px;
+                        icon_color: #FFFFFFCC;
+                    }
+                }
+            }
+
+            st-clr := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clear_stack_filter(); }
+            }
+        }
+    }
+
+    if root.query != "" || root.active_stack != "All" : Text {
+        text: "Showing " + root.visible_count + " of " + root.total_count;
+        font-family: Theme.font-sans;
+        font-size: 12.5px;
+        font-weight: 400;
+        color: #7A8288;
+        vertical-alignment: center;
     }
 }
 
@@ -189,7 +364,6 @@ export component AppWindow inherits Window {
     in property <[ProjectData]> visible_projects: [];
     in property <[ProjectData]> working_projects: [];
     in property <[StackNavItem]> stack_counts: [];
-    in property <[FilterChipItem]> filter_chips: [];
     in property <[RunningProcessItem]> running_processes: [];
     in property <[WatchedFolderData]> watched_folders: [];
     in property <[ActivityEventData]> activity_events: [];
@@ -341,6 +515,8 @@ export component AppWindow inherits Window {
     property <length> page_pad_x: root.canvas_width < 720px ? 24px : 44px;
     property <int> grid_cols: root.canvas_width >= 1140px ? 3 : (root.canvas_width >= 720px ? 2 : 1);
     property <bool> wide_cards: true;
+    property <int> search_focus_nonce: 0;
+    property <bool> pending_search_focus: false;
 
     // Header copy per section
     property <string> header_title:
@@ -360,10 +536,12 @@ export component AppWindow inherits Window {
             if (event.modifiers.control && !event.modifiers.shift && (event.text == "k" || event.text == "K")) {
                 root.tray_overlay_open = false;
                 if (root.active_section != "all" && root.active_section != "working") {
+                    root.pending_search_focus = true;
                     root.active_section = "all";
                     root.section_changed("all");
+                } else {
+                    root.search_focus_nonce += 1;
                 }
-                sidebar.focus_search();
                 return accept;
             }
             if (event.modifiers.control && event.text == ",") {
@@ -401,7 +579,6 @@ export component AppWindow inherits Window {
             sidebar := Sidebar {
                 active_section: root.active_section;
                 active_stack: root.stack_filter;
-                search_query <=> root.search_query;
                 all_count: root.all_count;
                 pinned_count: root.pinned_count;
                 running_count: root.running_processes.length;
@@ -431,14 +608,6 @@ export component AppWindow inherits Window {
                     root.stack_filter = root.stack_filter == st ? "All" : st;
                     root.section_changed("all");
                     root.stack_filter_changed(root.stack_filter);
-                }
-
-                search_changed(q) => {
-                    if (root.active_section != "all" && root.active_section != "working") {
-                        root.active_section = "all";
-                        root.section_changed("all");
-                    }
-                    root.search_changed(q);
                 }
 
                 toggle_activity_popover => {
@@ -538,8 +707,8 @@ export component AppWindow inherits Window {
                                 if root.active_section == "all" || root.active_section == "working" : VerticalLayout {
                                     spacing: 24px;
 
-                                    // Working Now Spotlight Card
-                                    if root.active_section == "all" && root.search_query == "" && root.stack_filter == "All" : WorkingNowCard {
+                                    // Working Now Spotlight Card (stays mounted during search so the search bar never jumps)
+                                    if root.active_section == "all" && root.stack_filter == "All" : WorkingNowCard {
                                         pinned_projects: root.working_projects;
                                         editor_label: root.short_editor_label;
                                         open_editor(p) => { root.open_project(p); }
@@ -549,72 +718,18 @@ export component AppWindow inherits Window {
                                         toggle_pin(p) => { root.toggle_pin(p); }
                                     }
 
-                                    // Filter Chip Toolbar ("All" amber gold + stack dots + Dirty Git, cleanly wrapping across rows)
-                                    HorizontalLayout {
-                                        spacing: 10px;
-                                        alignment: space-between;
-
-                                        VerticalLayout {
-                                            horizontal-stretch: 1;
-                                            min-width: 0px;
-                                            spacing: 8px;
-                                            property <int> chip_cols: root.canvas_width >= 960px ? 8 : (root.canvas_width >= 720px ? 6 : 4);
-                                            property <int> chip_rows: Math.max(1, Math.ceil(root.filter_chips.length / chip_cols));
-
-                                            for r in chip_rows : HorizontalLayout {
-                                                spacing: 8px;
-                                                alignment: start;
-
-                                                for c in chip_cols : Rectangle {
-                                                    property <int> idx: r * chip_cols + c;
-                                                    property <bool> present: idx < root.filter_chips.length;
-                                                    property <string> cid: present ? root.filter_chips[idx].id : "";
-                                                    property <bool> is_act: present && root.stack_filter == cid;
-                                                    width: present ? ch-row.preferred-width : 0px;
-                                                    height: 36px;
-                                                    visible: present;
-                                                    border-radius: 12px;
-                                                    background: is_act ? #E5A910 : #FFFFFF;
-                                                    border-width: is_act ? 0px : 1px;
-                                                    border-color: ch-h.has-hover ? #D0D3D4 : #EAEBEB;
-
-                                                    ch-row := HorizontalLayout {
-                                                        padding-left: cid == "All" ? 16px : 13px;
-                                                        padding-right: cid == "All" ? 16px : 13px;
-                                                        spacing: 7px;
-                                                        if present && root.filter_chips[idx].show_dot : Rectangle {
-                                                            width: 8px; height: 8px; y: (parent.height - self.height) / 2;
-                                                            border-radius: 4px;
-                                                            background: is_act ? #FFFFFF : root.filter_chips[idx].dot_color;
-                                                        }
-                                                        Text {
-                                                            text: present ? root.filter_chips[idx].name : "";
-                                                            font-family: Theme.font-sans;
-                                                            font-size: 13.5px; font-weight: 500;
-                                                            color: is_act ? #FFFFFF : #1A1D1F; vertical-alignment: center;
-                                                        }
-                                                    }
-                                                    ch-h := TouchArea {
-                                                        enabled: present;
-                                                        mouse-cursor: pointer;
-                                                        clicked => {
-                                                            if (present) {
-                                                                root.stack_filter = (cid == "All" || is_act) ? "All" : cid;
-                                                                root.stack_filter_changed(root.stack_filter);
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        if root.search_query != "" || root.stack_filter != "All" : Text {
-                                            text: "Showing " + root.visible_projects.length + " of " + root.all_count;
-                                            font-family: Theme.font-sans;
-                                            font-size: 12.5px;
-                                            font-weight: 400;
-                                            color: #7A8288;
-                                            vertical-alignment: center;
+                                    // Main Search Bar (replaces duplicate horizontal stack chips; stacks live in the left sidebar)
+                                    ProjectSearchBar {
+                                        query <=> root.search_query;
+                                        active_stack: root.stack_filter;
+                                        visible_count: root.visible_projects.length;
+                                        total_count: root.all_count;
+                                        focus_nonce: root.search_focus_nonce;
+                                        pending_focus <=> root.pending_search_focus;
+                                        query_changed(q) => { root.search_changed(q); }
+                                        clear_stack_filter => {
+                                            root.stack_filter = "All";
+                                            root.stack_filter_changed("All");
                                         }
                                     }
 
@@ -624,7 +739,7 @@ export component AppWindow inherits Window {
                                         background: #FFFFFF;
                                         border-width: 1px;
                                         border-color: #EAEBEB;
-                                        border-radius: 16px;
+                                        border-radius: Theme.radius-card;
 
                                         emp-col := VerticalLayout {
                                             padding: 40px;
@@ -654,7 +769,7 @@ export component AppWindow inherits Window {
                                                 alignment: center;
                                                 padding-top: 4px;
                                                 Rectangle {
-                                                    width: emp-t.preferred-width + 32px; height: 36px; border-radius: 12px;
+                                                    width: emp-t.preferred-width + 32px; height: 36px; border-radius: Theme.radius-subcard;
                                                     background: emp-h.has-hover ? #263433 : #1A2423;
                                                     emp-t := Text {
                                                         text: root.active_section == "working" ? "Browse All Projects" : "Reset Filters";
@@ -686,7 +801,7 @@ export component AppWindow inherits Window {
                                         background: #FFFFFF;
                                         border-width: 1px;
                                         border-color: #EAEBEB;
-                                        border-radius: 16px;
+                                        border-radius: Theme.radius-card;
                                         clip: true;
 
                                         list-col := VerticalLayout {
@@ -1049,7 +1164,7 @@ export component AppWindow inherits Window {
             y: parent.height - self.height - 24px + (Motion.enabled ? (1.0 - self.opacity) * 16px : 0px);
             width: min(460px, max(260px, toast-row.preferred-width));
             height: toast-row.preferred-height;
-            border-radius: 12px;
+            border-radius: Theme.radius-toast;
             background: #16201F;
             border-width: 1px;
             border-color: root.toast_type == "error" ? #FCA5A5 : #FFFFFF1F;
@@ -1089,7 +1204,7 @@ export component AppWindow inherits Window {
                 }
 
                 Rectangle {
-                    width: 22px; height: 22px; border-radius: 6px;
+                    width: 22px; height: 22px; border-radius: Theme.radius-icon;
                     background: t-cl.has-hover ? #FFFFFF14 : transparent;
                     animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
                     CloseIcon { x: 4px; y: 4px; icon_size: 14px; icon_color: t-cl.has-hover ? #FFFFFF : #FFFFFF80; }
