@@ -31,7 +31,7 @@ export component GridProjectCard inherits Rectangle {
     drop-shadow-offset-y: card-hover.has-hover ? 4px : 0px;
     drop-shadow-blur: card-hover.has-hover ? 12px : 0px;
     drop-shadow-color: card-hover.has-hover ? #0000000F : transparent;
-    animate border-color { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+    animate border-color, drop-shadow-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
     card-hover := TouchArea {
         enabled: !root.empty_slot;
@@ -116,6 +116,7 @@ export component GridProjectCard inherits Rectangle {
                         background: root.project.pinned ? #FAF0E6 : (pin-touch.has-hover ? #F4F4F5 : transparent);
                         border-width: root.project.pinned ? 1px : 0px;
                         border-color: #EFE0D1;
+                        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         PinIcon {
                             x: (parent.width - self.width) / 2;
@@ -135,6 +136,7 @@ export component GridProjectCard inherits Rectangle {
                         height: 28px;
                         border-radius: 3px;
                         background: edit-touch.has-hover ? #F4F4F5 : transparent;
+                        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         PencilIcon {
                             x: (parent.width - self.width) / 2;
@@ -335,11 +337,13 @@ export component GridProjectCard inherits Rectangle {
 
                 Rectangle {
                     x: 0px;
-                    y: 0px;
+                    y: open-touch.pressed && Motion.enabled ? 1px : 0px;
                     width: min(open-row.preferred-width, open-slot.width);
                     height: 34px;
                     border-radius: 4px;
                     background: open-touch.has-hover ? #27272A : #141416;
+                    animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+                    animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
                     open-row := HorizontalLayout {
                         padding-left: 12px;
@@ -386,6 +390,7 @@ export component GridProjectCard inherits Rectangle {
                         height: 32px;
                         border-radius: 3px;
                         background: term-touch.has-hover ? #F4F4F5 : transparent;
+                        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         TerminalIcon {
                             x: (parent.width - self.width) / 2;
@@ -405,6 +410,7 @@ export component GridProjectCard inherits Rectangle {
                         height: 32px;
                         border-radius: 3px;
                         background: copy-touch.has-hover ? #F4F4F5 : transparent;
+                        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         if root.is_copied : CheckIcon {
                             x: (parent.width - self.width) / 2;
@@ -429,10 +435,13 @@ export component GridProjectCard inherits Rectangle {
                     Rectangle {
                         width: act-row.preferred-width;
                         height: 32px;
+                        y: act-touch.pressed && Motion.enabled ? 1px : 0px;
                         border-radius: 4px;
                         background: root.project.running ? #F0FDF4 : (act-touch.has-hover ? #F4F4F5 : #FFFFFF);
                         border-width: 1px;
                         border-color: root.project.running ? #BBF7D0 : (act-touch.has-hover ? #C4C4CC : #E4E4E7);
+                        animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+                        animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
                         act-row := HorizontalLayout {
                             padding-left: 12px;

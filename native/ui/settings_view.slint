@@ -1,7 +1,7 @@
-import { ScrollView } from "std-widgets.slint";
+import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { EditorCardItem, EditorLogoBadge, DarkToggleSwitch } from "components.slint";
-import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, CopyIcon, DownloadIcon, MinimizeIcon, TerminalIcon } from "icons.slint";
+import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, MinimizeIcon, TerminalIcon, LayersIcon } from "icons.slint";
 
 export component SettingsView inherits VerticalLayout {
     in property <[EditorCardItem]> editor_cards: [];
@@ -15,14 +15,10 @@ export component SettingsView inherits VerticalLayout {
     in property <bool> tray_enabled: true;
     in property <bool> global_shortcut_enabled: true;
     in property <bool> startup_enabled: false;
+    in property <bool> animations_enabled: true;
     in-out property <string> terminal_shell: "powershell";
     in-out property <string> terminal_executable: "";
     in-out property <string> terminal_arguments: "";
-    in property <string> settings_file_path: "%LOCALAPPDATA%\\ProjectLauncher\\settings.json";
-    in property <string> settings_json_text: "";
-    in property <string> saved_notice: "";
-
-    property <bool> copied_json: false;
 
     callback select_editor(int);
     callback detect_editors();
@@ -32,35 +28,14 @@ export component SettingsView inherits VerticalLayout {
     callback tray_toggled(bool);
     callback global_shortcut_toggled(bool);
     callback startup_toggled(bool);
+    callback animations_toggled(bool);
     callback test_tray_mode();
     callback terminal_shell_changed(string);
     callback browse_terminal();
     callback save_terminal();
     callback reset_terminal();
-    callback copy_settings_json();
-    callback export_settings_json();
 
     spacing: 24px;
-
-    if root.saved_notice != "" : Rectangle {
-        min-height: 42px;
-        border-radius: 12px;
-        background: #F0FDF4;
-        border-width: 1px;
-        border-color: #BBF7D0;
-
-        HorizontalLayout {
-            padding-left: 16px; padding-right: 16px;
-            Text {
-                text: root.saved_notice;
-                font-family: Theme.font-sans;
-                font-size: 13px;
-                font-weight: 500;
-                color: #15803D;
-                vertical-alignment: center;
-            }
-        }
-    }
 
     // 1. Default Editor Card
     Rectangle {
@@ -124,6 +99,7 @@ export component SettingsView inherits VerticalLayout {
                             background: is_sel ? #FFFDF5 : #FFFFFF;
                             border-width: is_sel ? 1.5px : 1px;
                             border-color: is_sel ? #E5A910 : (ed-h.has-hover ? #D0D3D4 : #EAEBEB);
+                            animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                             HorizontalLayout {
                                 padding-left: 14px;
@@ -286,7 +262,7 @@ export component SettingsView inherits VerticalLayout {
                     VerticalLayout {
                         horizontal-stretch: 1; min-width: 0px; spacing: 2px;
                         Text { text: "System tray background mode"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
-                        Text { text: "Keep watched folders and managed dev servers running cleanly in the Windows notification tray when closed."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "Keep running in the system tray when closed."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
@@ -323,7 +299,7 @@ export component SettingsView inherits VerticalLayout {
                             KeyboardIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
                             Text { text: "Global show & focus hotkey"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
                         }
-                        Text { text: "Instantly raises Launchdeck from anywhere on Windows and focuses the search bar."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "Show Launchdeck and focus search from anywhere."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     HorizontalLayout {
                         y: (parent.height - self.height) / 2; height: 32px; spacing: 12px;
@@ -355,12 +331,44 @@ export component SettingsView inherits VerticalLayout {
                             PowerIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #6C737A; }
                             Text { text: "Launch at Windows startup"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; }
                         }
-                        Text { text: "Start minimized to the system tray automatically when signing into Windows."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
+                        Text { text: "Start minimized to tray at Windows sign-in."; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400; color: #7A8288; wrap: word-wrap; }
                     }
                     DarkToggleSwitch {
                         y: (parent.height - self.height) / 2;
                         checked: root.startup_enabled;
                         toggled(val) => { root.startup_toggled(val); }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: #F1F2F2; }
+
+            // UI Animations Toggle
+            Rectangle {
+                min-height: 58px;
+                HorizontalLayout {
+                    padding-top: 14px; padding-bottom: 14px; spacing: 16px; alignment: space-between;
+                    HorizontalLayout {
+                        horizontal-stretch: 1; min-width: 0px; spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            LayersIcon { icon_size: 15px; icon_color: #6C737A; }
+                        }
+                        Text {
+                            text: "UI animations";
+                            font-family: Theme.font-sans;
+                            font-size: 14px;
+                            font-weight: 500;
+                            color: #1A1D1F;
+                            vertical-alignment: center;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        DarkToggleSwitch {
+                            checked: root.animations_enabled;
+                            toggled(val) => { root.animations_toggled(val); }
+                        }
                     }
                 }
             }
@@ -409,6 +417,7 @@ export component SettingsView inherits VerticalLayout {
                                     drop-shadow-offset-y: root.terminal_shell != "cmd" ? 1px : 0px;
                                     drop-shadow-blur: root.terminal_shell != "cmd" ? 2px : 0px;
                                     drop-shadow-color: #00000012;
+                                    animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                                     ps-lbl := Text {
                                         text: "PowerShell";
@@ -436,6 +445,7 @@ export component SettingsView inherits VerticalLayout {
                                     drop-shadow-offset-y: root.terminal_shell == "cmd" ? 1px : 0px;
                                     drop-shadow-blur: root.terminal_shell == "cmd" ? 2px : 0px;
                                     drop-shadow-color: #00000012;
+                                    animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                                     cmd-lbl := Text {
                                         text: "CMD";
@@ -500,89 +510,6 @@ export component SettingsView inherits VerticalLayout {
                     height: 36px; border-radius: 10px; background: #FAFAFA; border-width: 1px; border-color: #DCDFE0;
                     if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments template, e.g. --directory {path}"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
                     ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
-                }
-            }
-        }
-    }
-
-    // 3. Persistent settings.json Viewer Card
-    Rectangle {
-        height: json-card-col.preferred-height;
-        background: #FFFFFF;
-        border-width: 1px;
-        border-color: #EAEBEB;
-        border-radius: 16px;
-
-        json-card-col := VerticalLayout {
-            padding: 24px;
-            spacing: 12px;
-
-            HorizontalLayout {
-                alignment: space-between;
-                spacing: 12px;
-
-                VerticalLayout {
-                    horizontal-stretch: 1; min-width: 0px; spacing: 2px;
-                    Text { text: "Persistent configuration"; font-family: Theme.font-sans; font-size: 15.5px; font-weight: 600; letter-spacing: -0.15px; color: #1A1D1F; }
-                    Text { text: root.settings_file_path; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
-                }
-
-                HorizontalLayout {
-                    spacing: 8px;
-                    y: (parent.height - self.height) / 2;
-                    height: 32px;
-
-                    Rectangle {
-                        width: cj-r.preferred-width; height: 32px; border-radius: 8px;
-                        background: cj-t.has-hover ? #F5F6F6 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                        cj-r := HorizontalLayout {
-                            padding-left: 12px; padding-right: 12px; spacing: 6px;
-                            if root.copied_json : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
-                            if !root.copied_json : CopyIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #1A1D1F; }
-                            Text { text: root.copied_json ? "Copied" : "Copy JSON"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
-                        }
-                        cj-t := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.copy_settings_json();
-                                root.copied_json = true;
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: ex-r.preferred-width; height: 32px; border-radius: 8px;
-                        background: ex-t.has-hover ? #263433 : #1A2423;
-                        ex-r := HorizontalLayout {
-                            padding-left: 12px; padding-right: 12px; spacing: 6px;
-                            DownloadIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #FFFFFF; }
-                            Text { text: "Export settings.json"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
-                        }
-                        ex-t := TouchArea { mouse-cursor: pointer; clicked => { root.export_settings_json(); } }
-                    }
-                }
-            }
-
-            Rectangle {
-                height: 220px;
-                border-radius: 12px;
-                background: #141D1D;
-                clip: true;
-
-                json-scroll := ScrollView {
-                    horizontal-scrollbar-policy: always-off;
-                    VerticalLayout {
-                        width: json-scroll.visible-width;
-                        padding: 16px;
-                        Text {
-                            text: root.settings_json_text;
-                            font-family: Theme.font-mono;
-                            font-size: 12px;
-                            font-weight: 400;
-                            color: #D8E2E1;
-                            wrap: word-wrap;
-                        }
-                    }
                 }
             }
         }

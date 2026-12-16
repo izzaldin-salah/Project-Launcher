@@ -178,7 +178,6 @@ private:
     std::string selected_custom;
     std::vector<ActivityEventData> activity_events;
     slint::Timer toast_timer;
-    slint::Timer settings_notice_timer;
 
     void push_event(std::string label, std::string detail) {
         SYSTEMTIME t = {};
@@ -214,7 +213,7 @@ private:
         }
         taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
         if (config.minimize_to_tray) {
-            tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Project Launcher");
+            tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck");
             if (!tray_registered) {
                 config.minimize_to_tray = false;
                 toast("System tray unavailable. Closing the launcher will exit it.", true);
@@ -235,9 +234,9 @@ private:
 
     void update_motion_preference() {
         BOOL enabled = TRUE;
-        if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) {
-            app->set_motion_enabled(enabled != FALSE);
-        }
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
+        app->set_animations_enabled(config.animations_enabled);
+        app->set_motion_enabled(config.animations_enabled && (enabled != FALSE));
     }
 
     void toast(const std::string& message, bool error = false, const std::string& detail = "") {
@@ -245,12 +244,6 @@ private:
         app->set_toast_detail(detail.c_str());
         app->set_toast_type(error ? "error" : "copied");
         app->set_toast_visible(true);
-        if (!error && text(app->get_active_section()) == "settings") {
-            app->set_settings_saved_notice(message.c_str());
-            settings_notice_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(2200), [this] {
-                app->set_settings_saved_notice("");
-            });
-        }
         toast_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(error ? 5000 : 2200), [this] {
             app->set_toast_visible(false);
             app->set_toast_detail("");
@@ -265,14 +258,7 @@ private:
             return false;
         }
         config = std::move(candidate);
-        sync_settings_metadata();
         return true;
-    }
-
-    void sync_settings_metadata() {
-        const auto active_file = config.settings_file.empty() ? LauncherConfig::get_config_file_path() : config.settings_file;
-        app->set_settings_file_path(Win32Utils::to_utf8(active_file.wstring()).c_str());
-        app->set_settings_json_text(config.dump_json().c_str());
     }
 
     void update_directory() {
@@ -411,7 +397,6 @@ private:
         app->set_all_count(static_cast<int>(projects.get_total_count()));
         app->set_pinned_count(static_cast<int>(projects.get_pinned_count()));
         if (workspace) workspace->refresh_running_processes();
-        sync_settings_metadata();
     }
 
     void refresh_editors() {
@@ -449,6 +434,7 @@ private:
         app->set_startup_enabled(config.startup);
         app->set_global_shortcut_enabled(config.global_shortcut);
         app->set_tray_enabled(config.minimize_to_tray);
+        app->set_animations_enabled(config.animations_enabled);
         selected_custom.clear();
         app->set_custom_name("");
         app->set_custom_executable(Win32Utils::to_utf8(config.custom_ide_path).c_str());
@@ -461,7 +447,6 @@ private:
             app->set_custom_arguments(Win32Utils::to_utf8(editor.arguments).c_str());
         }
         app->set_custom_selected(!selected_custom.empty());
-        sync_settings_metadata();
     }
 
     void save_editor() {
@@ -529,52 +514,6 @@ private:
         }
     }
 
-    void scaffold_sample_project(const std::string& raw_name, const std::string& stack) {
-        std::string name = raw_name;
-        const auto s = name.find_first_not_of(" \t\r\n"), e = name.find_last_not_of(" \t\r\n");
-        name = (s == std::string::npos) ? "" : name.substr(s, e - s + 1);
-        if (name.empty() || name.find_first_of("\\/:*?\"<>|") != std::string::npos || name == "." || name == "..") {
-            toast("Enter a valid folder name.", true); return;
-        }
-        std::error_code ec;
-        const auto target = std::filesystem::path(config.projects_root) / Win32Utils::to_wstring(name);
-        if (std::filesystem::exists(target, ec)) {
-            toast("A folder with that name already exists.", true); return;
-        }
-        if (!std::filesystem::create_directories(target, ec)) {
-            toast("Could not create project folder.", true); return;
-        }
-        auto write_text = [&](const char* rel, const std::string& content) {
-            const auto file = target / rel;
-            std::filesystem::create_directories(file.parent_path(), ec);
-            std::ofstream out(file, std::ios::binary);
-            out << content;
-        };
-        if (stack == "Rust") {
-            write_text("Cargo.toml", "[package]\nname = \"" + name + "\"\nversion = \"0.1.0\"\nedition = \"2021\"\ndescription = \"New Rust workspace\"\n");
-            write_text("src/main.rs", "fn main() { println!(\"Hello from " + name + "\"); }\n");
-        } else if (stack == "Go") {
-            write_text("go.mod", "module example.com/" + name + "\n\ngo 1.22\n");
-            write_text("main.go", "package main\nfunc main() {}\n");
-        } else if (stack == "Python") {
-            write_text("pyproject.toml", "[project]\nname = \"" + name + "\"\nversion = \"0.1.0\"\ndescription = \"New Python workspace\"\n");
-            write_text("main.py", "print(\"ready\")\n");
-        } else if (stack == "C++") {
-            write_text("CMakeLists.txt", "cmake_minimum_required(VERSION 3.21)\nproject(" + name + ")\n");
-            write_text("main.cpp", "int main() { return 0; }\n");
-        } else if (stack == "Flutter") {
-            write_text("pubspec.yaml", "name: " + name + "\ndescription: Cross-platform Flutter workspace\nversion: 1.0.0\n");
-            write_text("lib/main.dart", "void main() {}\n");
-        } else if (stack == "Next.js") {
-            write_text("package.json", "{\n  \"name\": \"" + name + "\",\n  \"description\": \"Next.js workspace\",\n  \"dependencies\": { \"next\": \"15.0.0\", \"react\": \"19.0.0\" },\n  \"scripts\": { \"dev\": \"next dev\", \"build\": \"next build\" }\n}\n");
-        } else {
-            write_text("package.json", "{\n  \"name\": \"" + name + "\",\n  \"description\": \"React web workspace\",\n  \"dependencies\": { \"react\": \"19.0.0\" },\n  \"scripts\": { \"dev\": \"vite\", \"build\": \"vite build\" }\n}\n");
-        }
-        push_event("Scaffolded " + name, stack + " workspace created");
-        toast("Discovered \"" + name + "\"", false, stack + " workspace added");
-        request_scan();
-    }
-
     void wire_callbacks() {
         app->on_search_changed([this](slint::SharedString query) { app->set_search_query(query); refresh_lists(); });
         app->on_section_changed([this](slint::SharedString) { app->set_workspace_open(false); refresh_lists(); });
@@ -612,13 +551,11 @@ private:
         app->on_add_folder_path([this](slint::SharedString p) { add_extra_folder(Win32Utils::to_wstring(text(p))); });
         app->on_remove_folder_path([this](slint::SharedString p) {
             if (config.remove_added_project(Win32Utils::to_wstring(text(p)))) {
-                sync_settings_metadata();
                 push_event("Removed watched folder", text(p));
                 toast("Removed watched folder");
                 request_scan();
             }
         });
-        app->on_create_sample_project([this](slint::SharedString n, slint::SharedString s) { scaffold_sample_project(text(n), text(s)); });
         app->on_editor_selection_changed([this](int index) {
             if (index < 0) { save_editor(); return; }
             if (static_cast<size_t>(index) >= editor_options.size()) return;
@@ -653,19 +590,6 @@ private:
             if (tray_registered) hide_to_tray();
             else app->set_tray_overlay_open(true);
         });
-        app->on_copy_settings_json([this] {
-            if (Win32Utils::copy_to_clipboard(Win32Utils::to_wstring(config.dump_json()), hwnd)) toast("Copied settings.json");
-            else toast("Could not copy settings.json.", true);
-        });
-        app->on_export_settings_json([this] {
-            std::wstring dir;
-            if (!Win32Utils::pick_folder(hwnd, dir)) return;
-            const auto out_path = std::filesystem::path(dir) / L"settings.json";
-            std::ofstream out(out_path, std::ios::binary);
-            if (!out) { toast("Could not export settings.json.", true); return; }
-            out << config.dump_json();
-            toast("Exported settings.json", false, Win32Utils::to_utf8(out_path.wstring()));
-        });
         app->on_startup_toggled([this](bool enabled) {
             const auto previous = config.startup;
             if (!Win32Utils::set_run_at_startup(enabled)) { toast("Windows could not update launch at startup.", true); return; }
@@ -689,7 +613,7 @@ private:
             app->set_global_shortcut_enabled(config.global_shortcut);
         });
         app->on_tray_toggled([this](bool enabled) {
-            if (enabled && !tray_registered && !Win32Utils::add_tray_icon(hwnd, 1, L"Project Launcher")) {
+            if (enabled && !tray_registered && !Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck")) {
                 toast("Windows could not add the system tray icon.", true); return;
             }
             if (!enabled) Win32Utils::remove_tray_icon(hwnd);
@@ -697,10 +621,20 @@ private:
             tray_registered = enabled;
             auto candidate = config; candidate.minimize_to_tray = enabled;
             if (!save_config(std::move(candidate))) {
-                if (previous) tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Project Launcher");
+                if (previous) tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck");
                 else { Win32Utils::remove_tray_icon(hwnd); tray_registered = false; }
             } else toast("System tray preference saved");
             app->set_tray_enabled(config.minimize_to_tray);
+        });
+        app->on_animations_toggled([this](bool enabled) {
+            auto candidate = config; candidate.animations_enabled = enabled;
+            if (!save_config(std::move(candidate))) {
+                app->set_animations_enabled(config.animations_enabled);
+                return;
+            }
+            app->set_animations_enabled(config.animations_enabled);
+            update_motion_preference();
+            toast(config.animations_enabled ? "UI animations enabled" : "UI animations disabled");
         });
         app->on_open_customize_modal([this](slint::SharedString path) {
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
@@ -732,7 +666,6 @@ private:
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             if (!projects.set_nickname(text(path), text(name))) { toast("The nickname could not be saved.", true); return; }
             if (!config.set_project_preset(wpath, { text(ic), text(col) })) { toast("Project appearance could not be saved.", true); return; }
-            sync_settings_metadata();
             toast("Project appearance updated", false, "Saved to settings.json");
             refresh_lists();
         });
@@ -740,7 +673,6 @@ private:
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             projects.set_nickname(text(path), "");
             config.set_project_preset(wpath, {}, true);
-            sync_settings_metadata();
             toast("Default appearance restored");
             refresh_lists();
         });
@@ -752,7 +684,7 @@ private:
         if (message == Win32Utils::WM_SHOW_LAUNCHER) { self->show_and_focus(); return 0; }
         if (message == WM_SETTINGCHANGE) self->update_motion_preference();
         if (self->taskbar_created && message == self->taskbar_created && self->config.minimize_to_tray) {
-            self->tray_registered = Win32Utils::add_tray_icon(window, 1, L"Project Launcher");
+            self->tray_registered = Win32Utils::add_tray_icon(window, 1, L"Launchdeck");
             if (!self->tray_registered) { self->show_and_focus(); self->toast("The tray icon could not be restored.", true); }
             return 0;
         }
@@ -790,7 +722,7 @@ int main() {
     if (argv) LocalFree(argv);
     if (signal_group) return ProcessRunner::signal_group(signal_group);
     HANDLE instance = Win32Utils::acquire_single_instance_mutex(L"Local\\ProjectLauncher_SingleInstance_Mutex_v1");
-    if (!instance) { Win32Utils::focus_existing_instance(L"Project Launcher"); return 0; }
+    if (!instance) { Win32Utils::focus_existing_instance(L"Launchdeck"); return 0; }
     try {
         auto config = LauncherConfig::load(config_file);
         auto app = AppWindow::create();
@@ -798,7 +730,7 @@ int main() {
         controller.initialize(minimized);
         slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
     } catch (const std::exception& error) {
-        MessageBoxW(nullptr, Win32Utils::to_wstring(error.what()).c_str(), L"Project Launcher could not start", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, Win32Utils::to_wstring(error.what()).c_str(), L"Launchdeck could not start", MB_OK | MB_ICONERROR);
         CloseHandle(instance);
         return 1;
     }

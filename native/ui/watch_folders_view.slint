@@ -1,24 +1,18 @@
-import { ComboBox } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { WatchedFolderData, ActivityEventData } from "components.slint";
-import { RefreshIcon, FolderSearchIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "icons.slint";
+import { RefreshIcon, FolderSearchIcon, FolderPlusIcon, TrashIcon } from "icons.slint";
 
 export component WatchFoldersView inherits VerticalLayout {
     in property <[WatchedFolderData]> watched_folders: [];
     in property <[ActivityEventData]> activity_events: [];
     in property <bool> is_refreshing: false;
     in-out property <string> folder_input: "";
-    in-out property <string> sample_name: "";
-    in-out property <int> sample_stack_index: 2; // "Rust" default
 
     callback rescan();
     callback change_primary_root();
     callback browse_add_folder();
     callback add_folder_path(string);
     callback remove_folder(string);
-    callback create_sample_project(string, string);
-
-    property <[string]> stack_choices: ["React", "Next.js", "Rust", "Go", "Python", "C++", "Flutter"];
 
     spacing: 24px;
 
@@ -237,88 +231,7 @@ export component WatchFoldersView inherits VerticalLayout {
         }
     }
 
-    // 2. Scaffold New Project Card
-    Rectangle {
-        height: wf-c2.preferred-height;
-        background: #FFFFFF;
-        border-width: 1px;
-        border-color: #EAEBEB;
-        border-radius: 16px;
-
-        wf-c2 := VerticalLayout {
-            padding: 24px;
-            spacing: 14px;
-
-            Text {
-                text: "Scaffold new project in PROJECTS directory";
-                font-family: Theme.font-sans;
-                font-size: 15.5px;
-                font-weight: 600;
-                letter-spacing: -0.15px;
-                color: #1A1D1F;
-            }
-
-            HorizontalLayout {
-                spacing: 12px;
-
-                VerticalLayout {
-                    horizontal-stretch: 2;
-                    min-width: 0px;
-                    spacing: 4px;
-                    Text { text: "Folder name"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; }
-                    Rectangle {
-                        height: 40px; border-radius: 12px; background: #FAFAFA; border-width: 1px;
-                        border-color: sp-in.has-focus ? #1A2423 : #DCDFE0;
-                        if root.sample_name == "" : Text {
-                            x: 14px; width: parent.width - 28px; height: parent.height;
-                            text: "e.g. vector-indexer"; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #9CA3AF; vertical-alignment: center;
-                        }
-                        sp-in := TextInput {
-                            x: 14px; width: parent.width - 28px; height: parent.height;
-                            text <=> root.sample_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
-                            color: #1A1D1F; vertical-alignment: center; single-line: true;
-                        }
-                    }
-                }
-
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    min-width: 140px;
-                    spacing: 4px;
-                    Text { text: "Tech stack"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #4B5563; }
-                    ComboBox {
-                        height: 40px;
-                        model: root.stack_choices;
-                        current-index <=> root.sample_stack_index;
-                    }
-                }
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                Rectangle {
-                    width: cr-p.preferred-width;
-                    height: 36px;
-                    border-radius: 12px;
-                    background: crp-t.has-hover ? #263433 : #1A2423;
-                    cr-p := HorizontalLayout {
-                        padding-left: 16px; padding-right: 16px; spacing: 6px;
-                        PlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
-                        Text { text: "Create & Auto-Discover"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
-                    }
-                    crp-t := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.create_sample_project(root.sample_name, root.stack_choices[root.sample_stack_index]);
-                            root.sample_name = "";
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 3. Recent Watcher & Launch Activity Card
+    // 2. Recent Watcher & Launch Activity Card
     Rectangle {
         height: wf-c3.preferred-height;
         background: #FFFFFF;
@@ -340,7 +253,7 @@ export component WatchFoldersView inherits VerticalLayout {
             }
 
             if root.activity_events.length == 0 : Text {
-                text: "No filesystem events recorded yet. Add a folder or create a project to see live discovery updates.";
+                text: "No watcher events yet. Add a folder to track changes.";
                 font-family: Theme.font-sans;
                 font-size: 13.5px;
                 font-weight: 400;

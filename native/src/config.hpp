@@ -44,6 +44,7 @@ struct LauncherConfig {
     bool startup = false;
     bool global_shortcut = true;
     bool minimize_to_tray = true;
+    bool animations_enabled = true;
     std::string terminal_shell = "powershell"; // "powershell" or "cmd"
     std::wstring terminal_executable;
     std::wstring terminal_arguments;

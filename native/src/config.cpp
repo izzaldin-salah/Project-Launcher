@@ -68,6 +68,7 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
         config.startup = boolean("startup", config.startup);
         config.global_shortcut = boolean("global_shortcut", config.global_shortcut);
         config.minimize_to_tray = boolean("minimize_to_tray", config.minimize_to_tray);
+        config.animations_enabled = boolean("animations_enabled", config.animations_enabled);
         config.terminal_shell = string_value("terminal_shell") == "cmd" ? "cmd" : "powershell";
         config.terminal_executable = Win32Utils::to_wstring(string_value("terminal_executable"));
         config.terminal_arguments = Win32Utils::to_wstring(string_value("terminal_arguments"));
@@ -148,7 +149,8 @@ std::string LauncherConfig::dump_json() const {
     json j = {{"projects_root", Win32Utils::to_utf8(projects_root)}, {"default_ide", default_ide},
         {"custom_ide_path", Win32Utils::to_utf8(custom_ide_path)}, {"custom_ide_args", Win32Utils::to_utf8(custom_ide_args)},
         {"view_mode", view_mode}, {"startup", startup}, {"global_shortcut", global_shortcut},
-        {"minimize_to_tray", minimize_to_tray}, {"terminal_shell", terminal_shell},
+        {"minimize_to_tray", minimize_to_tray}, {"animations_enabled", animations_enabled},
+        {"terminal_shell", terminal_shell},
         {"terminal_executable", Win32Utils::to_utf8(terminal_executable)},
         {"terminal_arguments", Win32Utils::to_utf8(terminal_arguments)}};
     j["project_icons"] = json::object();

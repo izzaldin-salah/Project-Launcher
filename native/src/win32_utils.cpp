@@ -350,7 +350,7 @@ namespace Win32Utils {
 
     void show_tray_menu(HWND hwnd, POINT pt) {
         HMENU hMenu = CreatePopupMenu();
-        AppendMenuW(hMenu, MF_STRING, 1001, L"Open Project Launcher");
+        AppendMenuW(hMenu, MF_STRING, 1001, L"Open Launchdeck");
         AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
         AppendMenuW(hMenu, MF_STRING, 1002, L"Exit");
 

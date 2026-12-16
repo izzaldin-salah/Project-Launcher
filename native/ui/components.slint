@@ -364,7 +364,7 @@ export component DarkToggleSwitch inherits Rectangle {
     height: 24px;
     border-radius: 12px;
     background: root.checked ? #1A2423 : #D1D5DB;
-    animate background { duration: 160ms; enabled: Motion.enabled; easing: ease; }
+    animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
     Rectangle {
         x: root.checked ? 22px : 2px;
@@ -376,7 +376,7 @@ export component DarkToggleSwitch inherits Rectangle {
         drop-shadow-offset-y: 1px;
         drop-shadow-blur: 2px;
         drop-shadow-color: #0000001A;
-        animate x { duration: 160ms; enabled: Motion.enabled; easing: ease; }
+        animate x { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: Motion.ease-in-out; }
     }
 
     TouchArea {

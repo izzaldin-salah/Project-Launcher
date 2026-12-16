@@ -1,4 +1,18 @@
-// Shared by the native surfaces; synchronized with Windows animation effects.
+// Shared motion tokens; synchronized with Windows animation effects.
 export global Motion {
     in-out property <bool> enabled: true;
+
+    // Strong UI curves
+    out property <easing> ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    out property <easing> ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    out property <easing> ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    // Durations (all UI transitions < 300ms)
+    out property <duration> press-duration: 100ms;
+    out property <duration> hover-duration: 150ms;
+    out property <duration> toggle-duration: 180ms;
+    out property <duration> popover-duration: 180ms;
+    out property <duration> modal-duration: 200ms;
+    out property <duration> toast-duration: 200ms;
+    out property <duration> drawer-duration: 200ms;
 }

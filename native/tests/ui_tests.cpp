@@ -493,22 +493,20 @@ int main() {
         app->invoke_toggle_pin(path.c_str());
         CHECK(app->get_pinned_count() == 0);
 
-        // Watch Folders page + scaffolding a sample Rust project + adding extra folder
+        // Watch Folders page + adding extra folder
         click(134, 280); // Sidebar -> Watch Folders
         CHECK(app->get_active_section() == "folders");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-folders.bmp"));
-        app->invoke_create_sample_project("new-rust-app", "Rust");
-        CHECK(await_scan() && app->get_all_count() == 4);
         std::filesystem::create_directories(root / "added-folder" / "not-another-project");
         UiTestWindows::next_folder = (root / "added-folder").wstring();
         app->invoke_add_project_clicked();
-        CHECK(await_scan() && app->get_all_count() == 5);
+        CHECK(await_scan() && app->get_all_count() == 4);
         CHECK(config.projects_root == (root / "projects").wstring());
         CHECK(LauncherConfig::load(root / "settings.json").added_projects.size() == 1);
         UiTestWindows::next_folder = (root / "added-folder").wstring();
         app->invoke_add_project_clicked();
-        CHECK(await_scan() && app->get_all_count() == 5 && config.added_projects.size() == 1);
+        CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
 
         // Settings / Preferences page + Custom Editor CRUD + Terminal + Windows Integrations
         click(134, 324); // Sidebar -> Settings
@@ -533,6 +531,16 @@ int main() {
         controller.hide_to_tray();
         controller.show_and_focus();
         CHECK(app->get_active_section() == "settings" && config.default_ide == "Test editor");
+        CHECK(app->get_animations_enabled() && config.animations_enabled);
+        app->invoke_animations_toggled(false);
+        CHECK(!app->get_animations_enabled() && !config.animations_enabled && !app->get_motion_enabled());
+        CHECK(app->get_toast_visible());
+        CHECK(!LauncherConfig::load(root / "settings.json").animations_enabled);
+        app->invoke_animations_toggled(true);
+        CHECK(app->get_animations_enabled() && config.animations_enabled);
+        CHECK(LauncherConfig::load(root / "settings.json").animations_enabled);
+        app->set_motion_enabled(true);
+
         CHECK(app->get_terminal_shell() == "powershell");
         app->invoke_terminal_shell_changed("cmd");
         CHECK(app->get_terminal_shell() == "cmd" && config.terminal_shell == "cmd");
@@ -553,9 +561,6 @@ int main() {
         CHECK(snapshot(*backend->surface, images / "native-settings-terminal-ps.bmp"));
         app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, 520.f);
         settle();
-        UiTestWindows::copied_text.clear();
-        app->invoke_copy_settings_json();
-        CHECK(UiTestWindows::copied_text.find(L"Test editor") != std::wstring::npos);
         app->invoke_remove_editor();
         CHECK(config.default_ide == "System default" && config.custom_editors.empty());
 

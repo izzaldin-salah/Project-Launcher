@@ -69,11 +69,11 @@ int main() {
     CHECK(transferred && std::wstring(static_cast<wchar_t*>(transferred)) == path);
     CHECK(frees == 4 && closes == 3);
     std::free(transferred);
-    Win32Utils::focus_existing_instance(L"Project Launcher");
+    Win32Utils::focus_existing_instance(L"Launchdeck");
     CHECK(posted_message == Win32Utils::WM_SHOW_LAUNCHER && foreground_process == 42);
     CHECK(!restored && !focused);
     instance_exists = false; posted_message = 0; foreground_process = 0;
-    Win32Utils::focus_existing_instance(L"Project Launcher");
+    Win32Utils::focus_existing_instance(L"Launchdeck");
     CHECK(posted_message == 0 && foreground_process == 0);
     std::cout << "PASS: clipboard ownership/failures and existing-instance restore dispatch\n";
 }

@@ -1,8 +1,11 @@
+import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ProjectIconView, PresetGlyph } from "components.slint";
 import { CloseIcon } from "icons.slint";
 
 export component CustomizeModal inherits Rectangle {
+    in property <bool> open: true;
+    in property <float> progress: 1.0;
     in property <string> project_path: "";
     in property <string> folder_name: "";
     in-out property <string> nickname_val: "";
@@ -41,24 +44,25 @@ export component CustomizeModal inherits Rectangle {
     background: transparent;
 
     TouchArea {
+        enabled: root.open;
         clicked => { root.close(); }
     }
 
     card := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
+        y: (parent.height - self.height) / 2 + (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
         width: min(460px, parent.width - 32px);
         height: modal-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
         border-radius: 16px;
-        drop-shadow-offset-y: 20px;
-        drop-shadow-blur: 50px;
-        drop-shadow-color: #00000033;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #0000002B;
         clip: true;
 
-        TouchArea {}
+        TouchArea { enabled: root.open; }
 
         modal-col := VerticalLayout {
             // Header

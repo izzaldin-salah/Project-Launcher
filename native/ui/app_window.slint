@@ -51,6 +51,7 @@ component HeaderToolbar inherits HorizontalLayout {
                 drop-shadow-offset-y: root.view_mode == "grid" ? 1px : 0px;
                 drop-shadow-blur: root.view_mode == "grid" ? 2px : 0px;
                 drop-shadow-color: #00000012;
+                animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 g-row := HorizontalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 6px;
@@ -78,6 +79,7 @@ component HeaderToolbar inherits HorizontalLayout {
                 drop-shadow-offset-y: root.view_mode == "list" ? 1px : 0px;
                 drop-shadow-blur: root.view_mode == "list" ? 2px : 0px;
                 drop-shadow-color: #00000012;
+                animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 l-row := HorizontalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 6px;
@@ -108,6 +110,7 @@ component HeaderToolbar inherits HorizontalLayout {
         border-width: 1px;
         border-color: root.is_refreshing ? #E5A910 : (rsc-t.has-hover ? #D0D3D4 : #EAEBEB);
         clip: true;
+        animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
         rsc-row := HorizontalLayout {
             padding-left: 14px; padding-right: 14px; spacing: 6px;
@@ -147,8 +150,11 @@ component HeaderToolbar inherits HorizontalLayout {
     Rectangle {
         width: addf-row.preferred-width;
         height: 38px;
+        y: addf-t.pressed && Motion.enabled ? 1px : 0px;
         border-radius: 12px;
         background: addf-t.has-hover ? #263433 : #1A2423;
+        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+        animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
         addf-row := HorizontalLayout {
             padding-left: 14px; padding-right: 14px; spacing: 6px;
@@ -163,7 +169,7 @@ component HeaderToolbar inherits HorizontalLayout {
 }
 
 export component AppWindow inherits Window {
-    title: "Project Launcher";
+    title: "Launchdeck";
     icon: @image-url("../../public/favicon.svg");
     preferred-width: 1280px;
     preferred-height: 820px;
@@ -220,9 +226,7 @@ export component AppWindow inherits Window {
     in-out property <bool> startup_enabled: false;
     in-out property <bool> global_shortcut_enabled: true;
     in-out property <bool> tray_enabled: true;
-    in property <string> settings_file_path: "%LOCALAPPDATA%\\ProjectLauncher\\settings.json";
-    in property <string> settings_json_text: "";
-    in-out property <string> settings_saved_notice: "";
+    in-out property <bool> animations_enabled: true;
 
     // Drawer / Active Dev Server Panel State
     in-out property <bool> workspace_open: false;
@@ -294,7 +298,6 @@ export component AppWindow inherits Window {
     callback add_project_clicked();
     callback add_folder_path(string);
     callback remove_folder_path(string);
-    callback create_sample_project(string, string);
     callback editor_selection_changed(int);
     callback browse_editor();
     callback save_editor();
@@ -303,13 +306,12 @@ export component AppWindow inherits Window {
     callback startup_toggled(bool);
     callback global_shortcut_toggled(bool);
     callback tray_toggled(bool);
+    callback animations_toggled(bool);
     callback minimize_to_tray_requested();
     callback terminal_shell_changed(string);
     callback browse_terminal();
     callback save_terminal();
     callback reset_terminal();
-    callback copy_settings_json();
-    callback export_settings_json();
     callback open_customize_modal(string);
     callback save_customization(string, string, string, string);
     callback reset_customization(string);
@@ -346,7 +348,7 @@ export component AppWindow inherits Window {
         root.active_section == "servers" ? "Dev Servers" :
         root.active_section == "folders" ? "Watch Folders" :
         root.active_section == "settings" ? "Preferences" :
-        "Project Launcher";
+        "Launchdeck";
 
     forward-focus: key-handler;
 
@@ -809,7 +811,6 @@ export component AppWindow inherits Window {
                                     browse_add_folder => { root.add_project_clicked(); }
                                     add_folder_path(p) => { root.add_folder_path(p); }
                                     remove_folder(p) => { root.remove_folder_path(p); }
-                                    create_sample_project(n, s) => { root.create_sample_project(n, s); }
                                 }
 
                                 // PREFERENCES / SETTINGS FULL PAGE
@@ -824,12 +825,10 @@ export component AppWindow inherits Window {
                                     tray_enabled: root.tray_enabled;
                                     global_shortcut_enabled: root.global_shortcut_enabled;
                                     startup_enabled: root.startup_enabled;
+                                    animations_enabled: root.animations_enabled;
                                     terminal_shell <=> root.terminal_shell;
                                     terminal_executable <=> root.terminal_executable;
                                     terminal_arguments <=> root.terminal_arguments;
-                                    settings_file_path: root.settings_file_path;
-                                    settings_json_text: root.settings_json_text;
-                                    saved_notice: root.settings_saved_notice;
 
                                     select_editor(i) => { root.editor_selection_changed(i); }
                                     detect_editors => { root.detect_editors(); }
@@ -839,13 +838,12 @@ export component AppWindow inherits Window {
                                     tray_toggled(v) => { root.tray_toggled(v); }
                                     global_shortcut_toggled(v) => { root.global_shortcut_toggled(v); }
                                     startup_toggled(v) => { root.startup_toggled(v); }
+                                    animations_toggled(v) => { root.animations_toggled(v); }
                                     test_tray_mode => { root.minimize_to_tray_requested(); }
                                     terminal_shell_changed(s) => { root.terminal_shell_changed(s); }
                                     browse_terminal => { root.browse_terminal(); }
                                     save_terminal => { root.save_terminal(); }
                                     reset_terminal => { root.reset_terminal(); }
-                                    copy_settings_json => { root.copy_settings_json(); }
-                                    export_settings_json => { root.export_settings_json(); }
                                 }
                             }
                         }
@@ -869,32 +867,37 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Slide-Over Quick Actions & Dev Server Drawer (max 640px right panel)
-        if root.workspace_open : Rectangle {
+        // Quick Actions & Dev Server Drawer (max 640px right panel: crisp 18px settle + fade)
+        drawer-scrim := Rectangle {
             width: parent.width;
             height: parent.height;
             background: #00000059;
+            opacity: root.workspace_open ? 1.0 : 0.0;
+            visible: root.workspace_open || self.opacity > 0.0;
+            animate opacity { duration: Motion.drawer-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
             TouchArea {
+                enabled: root.workspace_open;
                 clicked => {
                     root.workspace_open = false;
                     root.close_workspace();
                 }
             }
 
-            Rectangle {
-                x: parent.width - self.width;
+            if root.workspace_open || drawer-scrim.opacity > 0.0 : Rectangle {
+                property <length> panel_w: min(640px, parent.width - 60px);
+                x: parent.width - self.panel_w + (Motion.enabled ? (1.0 - drawer-scrim.opacity) * 18px : 0px);
                 y: 0px;
-                width: min(640px, parent.width - 60px);
+                width: self.panel_w;
                 height: parent.height;
                 background: #FAFAFA;
                 border-width: 1px;
                 border-color: #EAEBEB;
-                drop-shadow-offset-x: -8px;
-                drop-shadow-blur: 32px;
-                drop-shadow-color: #00000033;
+                drop-shadow-offset-x: -4px;
+                drop-shadow-blur: 14px;
+                drop-shadow-color: #0000001F;
 
-                TouchArea {}
+                TouchArea { enabled: root.workspace_open; }
 
                 DevServerDrawer {
                     width: parent.width;
@@ -950,19 +953,23 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Bell Activity Popover
-        if root.activity_open : Rectangle {
+        // Bell Activity Popover (trigger-anchored emergence from sidebar bell)
+        activity-scrim := Rectangle {
             width: parent.width;
             height: parent.height;
             background: transparent;
+            opacity: root.activity_open ? 1.0 : 0.0;
+            visible: root.activity_open || self.opacity > 0.0;
+            animate opacity { duration: Motion.popover-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
             TouchArea {
+                enabled: root.activity_open;
                 clicked => { root.activity_open = false; }
             }
 
-            ActivityPopover {
-                x: 284px;
-                y: 64px;
+            if root.activity_open || activity-scrim.opacity > 0.0 : ActivityPopover {
+                x: 284px - (Motion.enabled ? (1.0 - activity-scrim.opacity) * 10px : 0px);
+                y: 64px - (Motion.enabled ? (1.0 - activity-scrim.opacity) * 8px : 0px);
                 running_processes: root.running_processes;
                 activity_events: root.activity_events;
 
@@ -977,16 +984,18 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Customize Project Modal (animated dim scrim + modal card)
-        Rectangle {
+        // Customize Project Modal (synchronized dim scrim + 12px settle)
+        customize-scrim := Rectangle {
             width: parent.width;
             height: parent.height;
             background: #00000073;
             opacity: root.customize_modal_open ? 1.0 : 0.0;
             visible: root.customize_modal_open || self.opacity > 0.0;
-            animate opacity { duration: 150ms; enabled: Motion.enabled; easing: ease-out; }
+            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
-            if root.customize_modal_open : CustomizeModal {
+            if root.customize_modal_open || customize-scrim.opacity > 0.0 : CustomizeModal {
+                open: root.customize_modal_open;
+                progress: customize-scrim.opacity;
                 width: parent.width;
                 height: parent.height;
                 project_path: root.customize_project_path;
@@ -1014,28 +1023,40 @@ export component AppWindow inherits Window {
         }
 
         // Simulated System Tray Overlay
-        if root.tray_overlay_open : TrayOverlay {
+        tray-scrim := Rectangle {
             width: parent.width;
             height: parent.height;
-            pinned_projects: root.working_projects;
-            running_processes: root.running_processes;
-            restore => { root.tray_overlay_open = false; }
-            quick_open(p) => { root.open_project(p); }
+            background: transparent;
+            opacity: root.tray_overlay_open ? 1.0 : 0.0;
+            visible: root.tray_overlay_open || self.opacity > 0.0;
+            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            if root.tray_overlay_open || tray-scrim.opacity > 0.0 : TrayOverlay {
+                width: parent.width;
+                height: parent.height;
+                pinned_projects: root.working_projects;
+                running_processes: root.running_processes;
+                restore => { root.tray_overlay_open = false; }
+                quick_open(p) => { root.open_project(p); }
+            }
         }
 
-        // Action Confirmation Toast (#16201F w/ #B8F230 checkmark)
-        if root.toast_visible : Rectangle {
+        // Action Confirmation Toast (interruptible bottom slide + fade)
+        toast-card := Rectangle {
+            opacity: root.toast_visible ? 1.0 : 0.0;
+            visible: root.toast_visible || self.opacity > 0.0;
             x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - 24px;
+            y: parent.height - self.height - 24px + (Motion.enabled ? (1.0 - self.opacity) * 16px : 0px);
             width: min(460px, max(260px, toast-row.preferred-width));
             height: toast-row.preferred-height;
             border-radius: 12px;
             background: #16201F;
             border-width: 1px;
             border-color: root.toast_type == "error" ? #FCA5A5 : #FFFFFF1F;
-            drop-shadow-offset-y: 10px;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: #00000040;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: #00000033;
+            animate opacity { duration: Motion.toast-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
             toast-row := HorizontalLayout {
                 padding-left: 16px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px;
@@ -1070,8 +1091,9 @@ export component AppWindow inherits Window {
                 Rectangle {
                     width: 22px; height: 22px; border-radius: 6px;
                     background: t-cl.has-hover ? #FFFFFF14 : transparent;
+                    animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
                     CloseIcon { x: 4px; y: 4px; icon_size: 14px; icon_color: t-cl.has-hover ? #FFFFFF : #FFFFFF80; }
-                    t-cl := TouchArea { mouse-cursor: pointer; clicked => { root.toast_visible = false; } }
+                    t-cl := TouchArea { enabled: root.toast_visible; mouse-cursor: pointer; clicked => { root.toast_visible = false; } }
                 }
             }
         }
