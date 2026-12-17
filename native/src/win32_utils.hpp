@@ -33,9 +33,17 @@ namespace Win32Utils {
     HANDLE acquire_single_instance_mutex(const wchar_t* name);
     void focus_existing_instance(const wchar_t* window_title);
 
-    // Global Hotkey (Ctrl + Shift + P)
+    // Global Hotkey (configurable, default Ctrl+Shift+P)
     constexpr int HOTKEY_ID_TOGGLE = 0x504C; // 'PL'
-    bool register_global_hotkey(HWND hwnd);
+    struct GlobalHotkey {
+        UINT modifiers = MOD_CONTROL | MOD_SHIFT;
+        UINT vk = 'P';
+        std::string canonical = "Ctrl+Shift+P";
+    };
+    bool parse_global_hotkey(const std::string& spec, GlobalHotkey& out);
+    bool build_global_hotkey_from_event(bool ctrl, bool alt, bool shift, const std::string& slint_key,
+                                        GlobalHotkey& out, bool& is_modifier_only);
+    bool register_global_hotkey(HWND hwnd, const std::string& spec = "Ctrl+Shift+P");
     void unregister_global_hotkey(HWND hwnd);
 
     // System Tray

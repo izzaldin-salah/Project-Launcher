@@ -19,7 +19,7 @@ bool add_tray_icon(HWND owner, UINT, const wchar_t*) {
     return tray_available && owner && IsWindow(owner);
 }
 bool remove_tray_icon(HWND) { ++tray_removes; return true; }
-bool register_global_hotkey(HWND owner) {
+bool register_global_hotkey(HWND owner, const std::string& = "Ctrl+Shift+P") {
     ++hotkey_adds; hotkey_owner = owner; return owner && IsWindow(owner);
 }
 void unregister_global_hotkey(HWND) { ++hotkey_removes; }
@@ -54,6 +54,7 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
     std::filesystem::create_directories(root / "projects");
     auto config = LauncherConfig::load(root / "settings.json");
     config.projects_root = (root / "projects").wstring();
+    config.onboarding_completed = true;
     config.minimize_to_tray = scenario != Scenario::NoTray;
     config.global_shortcut = true; // Registration is mocked; no desktop shortcut changes.
     int result = 0;

@@ -85,14 +85,32 @@ export struct EditorCardItem {
     icon_id: string,
 }
 
+export struct OnboardingFolderItem {
+    path: string,
+    repo_count: int,
+}
+
+export struct FolderBrowserEntry {
+    name: string,
+    path: string,
+    subtitle: string,
+}
+
+export struct OnboardingEditorOption {
+    id: string,
+    label: string,
+    icon_id: string,
+    available: bool,
+}
+
 export component EditorLogoBadge inherits Rectangle {
     in property <string> icon_id: "custom";
     in property <bool> available: true;
     in property <bool> selected: false;
 
-    width: 38px;
-    height: 38px;
-    border-radius: Theme.radius-control;
+    width: 44px;
+    height: 44px;
+    border-radius: Theme.radius-subcard;
     background: root.icon_id == "vscode" ? #EEF6FF
         : (root.icon_id == "antigravity" ? #F5F7FC
         : (root.icon_id == "cursor" ? #F3F4F6
@@ -104,8 +122,8 @@ export component EditorLogoBadge inherits Rectangle {
     Image {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 22px;
-        height: 22px;
+        width: 26px;
+        height: 26px;
         image-fit: contain;
         opacity: root.available ? 1.0 : 0.42;
         source: root.icon_id == "vscode" ? @image-url("icons/ide-vscode.svg")

@@ -6,9 +6,15 @@
 namespace UiTestWindows {
 using namespace Win32Utils;
 std::wstring next_folder, next_executable, next_image, copied_text, opened_url;
+std::string last_hotkey_spec;
 bool integration_allowed = true, startup = false, hotkey = false, tray = false;
 bool set_run_at_startup(bool enabled) { if (!integration_allowed) return false; startup = enabled; return true; }
-bool register_global_hotkey(HWND) { if (!integration_allowed) return false; hotkey = true; return true; }
+bool register_global_hotkey(HWND, const std::string& spec = "Ctrl+Shift+P") {
+    if (!integration_allowed) return false;
+    hotkey = true;
+    last_hotkey_spec = spec;
+    return true;
+}
 void unregister_global_hotkey(HWND) { hotkey = false; }
 bool add_tray_icon(HWND, UINT, const wchar_t*) { if (!integration_allowed) return false; tray = true; return true; }
 bool remove_tray_icon(HWND) { tray = false; return true; }
@@ -148,6 +154,8 @@ int main() {
         }
     }
     auto config = LauncherConfig::load(root / "settings.json");
+    CHECK(!config.onboarding_completed);
+    config.onboarding_completed = true;
     config.projects_root = (root / "projects").wstring();
     config.minimize_to_tray = false; config.global_shortcut = false;
     const auto project = root / "projects" / "aperture-web";
@@ -573,6 +581,38 @@ int main() {
         app->invoke_startup_toggled(true); app->invoke_global_shortcut_toggled(true); app->invoke_tray_toggled(true);
         CHECK(config.startup && config.global_shortcut && config.minimize_to_tray);
         CHECK(UiTestWindows::startup && UiTestWindows::hotkey && UiTestWindows::tray);
+        CHECK(UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
+
+        // Custom global shortcut recording, persistence, rollback on unavailable hotkey, and reset
+        app->set_recording_shortcut(true);
+        app->invoke_global_shortcut_recording_changed(true);
+        CHECK(!UiTestWindows::hotkey);
+        // Bare modifier or bare key must not commit or exit recording
+        app->invoke_global_shortcut_recorded(true, false, false, "\x11");
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P");
+        app->invoke_global_shortcut_recorded(false, false, false, "a");
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P");
+        // Valid custom shortcut registers, saves, and updates UI (including Reset button)
+        app->invoke_global_shortcut_recorded(true, true, false, "l");
+        CHECK(!app->get_recording_shortcut() && UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L");
+        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
+        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Alt+L");
+        app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, -520.f);
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-settings-custom-shortcut.bmp"));
+        app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, 520.f);
+        settle();
+        // Unavailable shortcut rolls back without overwriting saved preference
+        UiTestWindows::integration_allowed = false;
+        app->invoke_global_shortcut_recorded(true, false, true, "k");
+        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
+        UiTestWindows::integration_allowed = true;
+        // Reset restores default Ctrl+Shift+P
+        app->invoke_global_shortcut_reset();
+        CHECK(config.global_shortcut_keys == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
+        CHECK(UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P");
+        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Shift+P");
+
         // TrayOverlay preview when Ctrl+Shift+P pressed and tray isn't registered yet
         app->invoke_tray_toggled(false);
         CHECK(!UiTestWindows::tray);
@@ -588,6 +628,39 @@ int main() {
         // Return to All Projects via Sidebar nav
         click(134, 94);
         CHECK(app->get_active_section() == "all");
+
+        // Onboarding 3-step preferences flow (empty folder start, real inline folder browser, editor, terminal, finish & skip)
+        app->invoke_open_onboarding();
+        CHECK(app->get_onboarding_open() && app->get_onboarding_step() == 1 && app->get_onboarding_folders()->row_count() == 0);
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-onboarding-step1.bmp"));
+        app->invoke_onboarding_open_picker();
+        CHECK(app->get_onboarding_picker_open());
+        app->invoke_onboarding_picker_navigate(Win32Utils::to_utf8(root.wstring()).c_str());
+        CHECK(app->get_onboarding_picker_entries()->row_count() >= 1);
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-onboarding-picker.bmp"));
+        app->invoke_onboarding_picker_confirm(Win32Utils::to_utf8((root / "projects").wstring()).c_str());
+        CHECK(!app->get_onboarding_picker_open() && app->get_onboarding_folders()->row_count() == 1);
+        app->invoke_onboarding_picker_confirm(Win32Utils::to_utf8((root / "added-folder").wstring()).c_str());
+        CHECK(app->get_onboarding_folders()->row_count() == 2);
+        app->set_onboarding_step(2);
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-onboarding-step2.bmp"));
+        app->set_onboarding_step(3);
+        app->set_onboarding_terminal_id("cmd");
+        settle();
+        CHECK(snapshot(*backend->surface, images / "native-onboarding-step3.bmp"));
+        app->invoke_onboarding_finish();
+        CHECK(!app->get_onboarding_open() && config.onboarding_completed && config.terminal_shell == "cmd");
+        CHECK(LauncherConfig::load(root / "settings.json").onboarding_completed);
+        CHECK(await_scan());
+        app->invoke_terminal_shell_changed("powershell");
+        app->invoke_open_onboarding();
+        CHECK(app->get_onboarding_open());
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(!app->get_onboarding_open());
+        settle();
 
         // A failed preferences write rolls the displayed layout and terminal shell back.
         config.settings_file = root / "settings.json" / "cannot-write.json";

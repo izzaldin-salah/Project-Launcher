@@ -43,8 +43,10 @@ struct LauncherConfig {
     std::string view_mode = "grid";                           // "grid" or "list"
     bool startup = false;
     bool global_shortcut = true;
+    std::string global_shortcut_keys = "Ctrl+Shift+P";
     bool minimize_to_tray = true;
     bool animations_enabled = true;
+    bool onboarding_completed = false;
     std::string terminal_shell = "powershell"; // "powershell" or "cmd"
     std::wstring terminal_executable;
     std::wstring terminal_arguments;

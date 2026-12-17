@@ -10,11 +10,13 @@
 #include <slint.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <commctrl.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cwchar>
 #include <fstream>
 #include <memory>
 
@@ -117,6 +119,9 @@ public:
         });
         restart_watcher();
         request_scan();
+        if (!config.onboarding_completed) {
+            open_onboarding();
+        }
     }
 
     // Keep Slint's visibility and software-renderer damage state in sync with
@@ -149,7 +154,149 @@ private:
     std::vector<DetectedIDE> editor_options;
     std::string selected_custom;
     std::vector<ActivityEventData> activity_events;
+    std::vector<std::wstring> onboarding_folder_paths;
+    std::wstring onboarding_picker_dir;
     slint::Timer toast_timer;
+
+    static int count_direct_subfolders(const std::filesystem::path& dir, int limit = 200) {
+        std::error_code ec;
+        int count = 0;
+        for (std::filesystem::directory_iterator it(dir, std::filesystem::directory_options::skip_permission_denied, ec), end;
+             it != end && count < limit; it.increment(ec)) {
+            if (ec) { ec.clear(); continue; }
+            std::error_code type_ec;
+            if (!it->is_directory(type_ec) || type_ec) continue;
+            const auto name = it->path().filename().wstring();
+            if (name.empty() || name[0] == L'.') continue;
+            ++count;
+        }
+        return count;
+    }
+
+    void sync_onboarding_folders() {
+        std::vector<OnboardingFolderItem> items;
+        items.reserve(onboarding_folder_paths.size());
+        for (const auto& folder : onboarding_folder_paths) {
+            items.push_back({
+                Win32Utils::to_utf8(folder).c_str(),
+                count_direct_subfolders(std::filesystem::path(folder))
+            });
+        }
+        app->set_onboarding_folders(std::make_shared<slint::VectorModel<OnboardingFolderItem>>(items));
+    }
+
+    void add_onboarding_folder(const std::wstring& raw_path) {
+        std::error_code ec;
+        const auto norm = Win32Utils::normalize_path(raw_path);
+        if (norm.empty() || !std::filesystem::is_directory(norm, ec)) {
+            toast("Choose an existing folder on disk.", true);
+            return;
+        }
+        if (std::none_of(onboarding_folder_paths.begin(), onboarding_folder_paths.end(), [&](const auto& p) {
+                return Win32Utils::same_path(p, norm);
+            })) {
+            onboarding_folder_paths.push_back(norm);
+        }
+        sync_onboarding_folders();
+    }
+
+    void load_onboarding_picker_dir(const std::wstring& dir_path) {
+        onboarding_picker_dir = dir_path;
+        std::vector<FolderBrowserEntry> entries;
+        if (dir_path.empty()) {
+            // Top-level "This PC" showing real Windows drives
+            wchar_t drives[512] = {};
+            const DWORD len = GetLogicalDriveStringsW(511, drives);
+            for (const wchar_t* p = drives; len > 0 && *p; p += std::wcslen(p) + 1) {
+                std::wstring root_drive(p);
+                std::wstring label = root_drive;
+                if (label.size() > 1 && label.back() == L'\\') label.pop_back();
+                entries.push_back({
+                    Win32Utils::to_utf8(label).c_str(),
+                    Win32Utils::to_utf8(root_drive).c_str(),
+                    "Drive"
+                });
+            }
+            app->set_onboarding_picker_path("");
+            app->set_onboarding_picker_can_up(false);
+            app->set_onboarding_picker_selected(entries.empty() ? "" : entries.front().path);
+            app->set_onboarding_picker_entries(std::make_shared<slint::VectorModel<FolderBrowserEntry>>(entries));
+            return;
+        }
+
+        const std::filesystem::path dir(dir_path);
+        std::error_code ec;
+        struct DirRow { std::wstring name; std::wstring path; int children; };
+        std::vector<DirRow> rows;
+        for (std::filesystem::directory_iterator it(dir, std::filesystem::directory_options::skip_permission_denied, ec), end;
+             it != end && rows.size() < 250; it.increment(ec)) {
+            if (ec) { ec.clear(); continue; }
+            std::error_code type_ec;
+            if (!it->is_directory(type_ec) || type_ec) continue;
+            const auto name = it->path().filename().wstring();
+            if (name.empty() || name[0] == L'.') continue;
+            const DWORD attrs = GetFileAttributesW(it->path().c_str());
+            if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))) continue;
+            rows.push_back({ name, it->path().wstring(), count_direct_subfolders(it->path(), 99) });
+        }
+        std::sort(rows.begin(), rows.end(), [](const DirRow& a, const DirRow& b) {
+            return CompareStringOrdinal(a.name.c_str(), -1, b.name.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+        });
+        for (const auto& row : rows) {
+            std::string sub;
+            if (row.children > 0) sub = std::to_string(row.children) + (row.children == 1 ? " folder" : " folders");
+            entries.push_back({
+                Win32Utils::to_utf8(row.name).c_str(),
+                Win32Utils::to_utf8(row.path).c_str(),
+                sub.c_str()
+            });
+        }
+        app->set_onboarding_picker_path(Win32Utils::to_utf8(dir_path).c_str());
+        app->set_onboarding_picker_can_up(true);
+        app->set_onboarding_picker_selected(entries.empty() ? "" : entries.front().path);
+        app->set_onboarding_picker_entries(std::make_shared<slint::VectorModel<FolderBrowserEntry>>(entries));
+    }
+
+    void refresh_onboarding_editors(bool reset_selection = false) {
+        const auto detected = IDELauncher::get_available_ides();
+        auto find_available = [&](const std::string& name) {
+            for (const auto& d : detected) if (d.name == name) return d.is_available;
+            return false;
+        };
+        std::vector<OnboardingEditorOption> list = {
+            { "vscode", "VS Code", "vscode", find_available("Visual Studio Code") },
+            { "antigravity", "Antigravity IDE", "antigravity", find_available("Antigravity IDE") },
+            { "zed", "Zed", "zed", find_available("Zed") },
+            { "cursor", "Cursor", "cursor", find_available("Cursor") }
+        };
+        app->set_onboarding_editors(std::make_shared<slint::VectorModel<OnboardingEditorOption>>(list));
+        if (reset_selection) {
+            std::string picked = "system";
+            for (const auto& item : list) {
+                if (item.available) { picked = text(item.id); break; }
+            }
+            app->set_onboarding_editor_id(picked.c_str());
+        }
+    }
+
+    void open_onboarding() {
+        if (app->get_recording_shortcut()) {
+            app->set_recording_shortcut(false);
+            if (config.global_shortcut && !hotkey_registered) {
+                hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
+            }
+        }
+        onboarding_folder_paths.clear();
+        sync_onboarding_folders();
+        refresh_onboarding_editors(true);
+        app->set_onboarding_step(1);
+        app->set_onboarding_max_step(1);
+        app->set_onboarding_picker_open(false);
+        app->set_onboarding_custom_editor("");
+        app->set_onboarding_terminal_id(config.terminal_shell == "cmd" ? "cmd" : "powershell");
+        app->set_onboarding_custom_terminal("");
+        app->set_onboarding_open(true);
+    }
 
     void push_event(std::string label, std::string detail) {
         SYSTEMTIME t = {};
@@ -192,10 +339,10 @@ private:
             }
         }
         if (config.global_shortcut) {
-            hotkey_registered = Win32Utils::register_global_hotkey(hwnd);
+            hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
             if (!hotkey_registered) {
                 config.global_shortcut = false;
-                toast("Ctrl + Shift + P is unavailable. Choose the shortcut again in Settings to retry.", true);
+                toast(config.global_shortcut_keys + " is unavailable. Choose the shortcut again in Settings to retry.", true);
             }
         }
         // Reflect the actual login entry; do not change login settings at launch.
@@ -394,6 +541,7 @@ private:
         app->set_short_editor_label(short_editor(config.default_ide).c_str());
         app->set_startup_enabled(config.startup);
         app->set_global_shortcut_enabled(config.global_shortcut);
+        app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
         app->set_tray_enabled(config.minimize_to_tray);
         app->set_animations_enabled(config.animations_enabled);
         selected_custom.clear();
@@ -408,6 +556,51 @@ private:
             app->set_custom_arguments(Win32Utils::to_utf8(editor.arguments).c_str());
         }
         app->set_custom_selected(!selected_custom.empty());
+    }
+
+    void apply_global_shortcut(const std::string& new_spec) {
+        Win32Utils::GlobalHotkey parsed;
+        if (!Win32Utils::parse_global_hotkey(new_spec, parsed)) {
+            toast("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).", true);
+            return;
+        }
+        const std::string previous_spec = config.global_shortcut_keys;
+        if (parsed.canonical == previous_spec) {
+            app->set_recording_shortcut(false);
+            app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
+            if (config.global_shortcut && !hotkey_registered) {
+                hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
+            }
+            return;
+        }
+        if (config.global_shortcut) {
+            if (hotkey_registered) {
+                Win32Utils::unregister_global_hotkey(hwnd);
+                hotkey_registered = false;
+            }
+            if (!Win32Utils::register_global_hotkey(hwnd, parsed.canonical)) {
+                hotkey_registered = Win32Utils::register_global_hotkey(hwnd, previous_spec);
+                app->set_recording_shortcut(false);
+                app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
+                toast(parsed.canonical + " is already in use or unavailable.", true);
+                return;
+            }
+            hotkey_registered = true;
+        }
+        auto candidate = config;
+        candidate.global_shortcut_keys = parsed.canonical;
+        if (!save_config(std::move(candidate))) {
+            if (config.global_shortcut) {
+                Win32Utils::unregister_global_hotkey(hwnd);
+                hotkey_registered = Win32Utils::register_global_hotkey(hwnd, previous_spec);
+            }
+            app->set_recording_shortcut(false);
+            app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
+            return;
+        }
+        app->set_recording_shortcut(false);
+        app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
+        toast("Global shortcut updated: " + config.global_shortcut_keys);
     }
 
     void save_editor() {
@@ -560,18 +753,42 @@ private:
             app->set_startup_enabled(config.startup);
         });
         app->on_global_shortcut_toggled([this](bool enabled) {
-            if (enabled && !hotkey_registered && !Win32Utils::register_global_hotkey(hwnd)) {
-                toast("Ctrl + Shift + P is already in use or unavailable.", true); return;
+            app->set_recording_shortcut(false);
+            if (enabled && !hotkey_registered && !Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys)) {
+                toast(config.global_shortcut_keys + " is already in use or unavailable.", true); return;
             }
             if (!enabled) Win32Utils::unregister_global_hotkey(hwnd);
             const auto previous = hotkey_registered;
             hotkey_registered = enabled;
             auto candidate = config; candidate.global_shortcut = enabled;
             if (!save_config(std::move(candidate))) {
-                if (previous) hotkey_registered = Win32Utils::register_global_hotkey(hwnd);
+                if (previous) hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
                 else { Win32Utils::unregister_global_hotkey(hwnd); hotkey_registered = false; }
             } else toast("Global hotkey preference saved");
             app->set_global_shortcut_enabled(config.global_shortcut);
+        });
+        app->on_global_shortcut_recording_changed([this](bool recording) {
+            if (recording) {
+                if (hotkey_registered) {
+                    Win32Utils::unregister_global_hotkey(hwnd);
+                    hotkey_registered = false;
+                }
+            } else if (config.global_shortcut && !hotkey_registered) {
+                hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
+            }
+        });
+        app->on_global_shortcut_recorded([this](bool ctrl, bool alt, bool shift, slint::SharedString key) {
+            Win32Utils::GlobalHotkey hk;
+            bool is_modifier_only = false;
+            if (!Win32Utils::build_global_hotkey_from_event(ctrl, alt, shift, text(key), hk, is_modifier_only)) {
+                if (is_modifier_only) return;
+                toast("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).", true);
+                return;
+            }
+            apply_global_shortcut(hk.canonical);
+        });
+        app->on_global_shortcut_reset([this] {
+            apply_global_shortcut("Ctrl+Shift+P");
         });
         app->on_tray_toggled([this](bool enabled) {
             if (enabled && !tray_registered && !Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck")) {
@@ -637,6 +854,153 @@ private:
             toast("Default appearance restored");
             refresh_lists();
         });
+        app->on_open_onboarding([this] { open_onboarding(); });
+        app->on_onboarding_open_picker([this] {
+            std::wstring start_dir;
+            std::error_code ec;
+            PWSTR docs = nullptr;
+            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &docs)) && docs) {
+                start_dir = docs;
+                CoTaskMemFree(docs);
+            }
+            if (start_dir.empty() || !std::filesystem::is_directory(start_dir, ec)) {
+                if (const auto profile = _wgetenv(L"USERPROFILE")) {
+                    const auto fallback_docs = (std::filesystem::path(profile) / L"Documents").wstring();
+                    start_dir = std::filesystem::is_directory(fallback_docs, ec) ? fallback_docs : std::wstring(profile);
+                }
+            }
+            if (start_dir.empty() || !std::filesystem::is_directory(start_dir, ec)) start_dir = L"";
+            load_onboarding_picker_dir(start_dir);
+            app->set_onboarding_picker_open(true);
+        });
+        app->on_onboarding_picker_navigate([this](slint::SharedString p) {
+            load_onboarding_picker_dir(Win32Utils::to_wstring(text(p)));
+        });
+        app->on_onboarding_picker_go_up([this] {
+            if (onboarding_picker_dir.empty()) return;
+            const std::filesystem::path cur(onboarding_picker_dir);
+            const auto parent = cur.parent_path();
+            if (parent.empty() || parent == cur) load_onboarding_picker_dir(L"");
+            else load_onboarding_picker_dir(parent.wstring());
+        });
+        app->on_onboarding_picker_confirm([this](slint::SharedString p) {
+            add_onboarding_folder(Win32Utils::to_wstring(text(p)));
+            app->set_onboarding_picker_open(false);
+        });
+        app->on_onboarding_browse_folder([this] {
+            std::wstring picked;
+            if (!Win32Utils::pick_folder(hwnd, picked)) return;
+            add_onboarding_folder(picked);
+            app->set_onboarding_picker_open(false);
+        });
+        app->on_onboarding_remove_folder([this](int idx) {
+            if (idx < 0 || static_cast<size_t>(idx) >= onboarding_folder_paths.size()) return;
+            onboarding_folder_paths.erase(onboarding_folder_paths.begin() + idx);
+            sync_onboarding_folders();
+        });
+        app->on_onboarding_detect_editors([this] {
+            refresh_onboarding_editors(false);
+            refresh_editors();
+            toast("Editor list refreshed");
+        });
+        app->on_onboarding_editor_unavailable([this](slint::SharedString lbl) {
+            toast(text(lbl) + " not found on this machine", true);
+        });
+        app->on_onboarding_browse_custom_editor([this] {
+            std::wstring picked;
+            if (Win32Utils::pick_executable(hwnd, picked)) {
+                app->set_onboarding_custom_editor(Win32Utils::to_utf8(picked).c_str());
+            }
+        });
+        app->on_onboarding_browse_custom_terminal([this] {
+            std::wstring picked;
+            if (Win32Utils::pick_executable(hwnd, picked)) {
+                app->set_onboarding_custom_terminal(Win32Utils::to_utf8(picked).c_str());
+            }
+        });
+        app->on_onboarding_skip([this] {
+            auto candidate = config;
+            candidate.onboarding_completed = true;
+            save_config(std::move(candidate));
+            app->set_onboarding_picker_open(false);
+            app->set_onboarding_open(false);
+        });
+        app->on_onboarding_finish([this] {
+            if (onboarding_folder_paths.empty()) {
+                toast("Choose at least one project folder.", true);
+                app->set_onboarding_step(1);
+                return;
+            }
+            auto candidate = config;
+            candidate.projects_root = onboarding_folder_paths.front();
+            candidate.added_projects.assign(onboarding_folder_paths.begin() + 1, onboarding_folder_paths.end());
+
+            const std::string ed_id = text(app->get_onboarding_editor_id());
+            std::string editor_label = "System Default";
+            if (ed_id == "vscode") { candidate.default_ide = "Visual Studio Code"; editor_label = "VS Code"; }
+            else if (ed_id == "antigravity") { candidate.default_ide = "Antigravity IDE"; editor_label = "Antigravity IDE"; }
+            else if (ed_id == "zed") { candidate.default_ide = "Zed"; editor_label = "Zed"; }
+            else if (ed_id == "cursor") { candidate.default_ide = "Cursor"; editor_label = "Cursor"; }
+            else if (ed_id == "system") { candidate.default_ide = "System default"; editor_label = "System Default"; }
+            else if (ed_id == "custom") {
+                const auto exe = Win32Utils::to_wstring(text(app->get_onboarding_custom_editor()));
+                std::error_code ec;
+                if (exe.empty() || !std::filesystem::is_regular_file(exe, ec)
+                    || _wcsicmp(std::filesystem::path(exe).extension().c_str(), L".exe") != 0) {
+                    toast("Choose an existing .exe for the custom editor.", true);
+                    app->set_onboarding_step(2);
+                    return;
+                }
+                std::string name = Win32Utils::to_utf8(std::filesystem::path(exe).stem().wstring());
+                if (name.empty()) name = "Custom Editor";
+                std::erase_if(candidate.custom_editors, [&](const auto& existing) { return existing.name == name; });
+                candidate.custom_editors.push_back({ name, exe, L"" });
+                candidate.default_ide = name;
+                editor_label = name;
+            }
+
+            const std::string term_id = text(app->get_onboarding_terminal_id());
+            std::string term_label = "PowerShell";
+            if (term_id == "cmd") {
+                candidate.terminal_shell = "cmd";
+                candidate.terminal_executable.clear();
+                candidate.terminal_arguments.clear();
+                term_label = "Command Prompt";
+            } else if (term_id == "custom") {
+                const auto exe = Win32Utils::to_wstring(text(app->get_onboarding_custom_terminal()));
+                std::error_code ec;
+                if (exe.empty() || !std::filesystem::is_regular_file(exe, ec)
+                    || _wcsicmp(std::filesystem::path(exe).extension().c_str(), L".exe") != 0) {
+                    toast("Choose an existing .exe for the custom terminal.", true);
+                    app->set_onboarding_step(3);
+                    return;
+                }
+                candidate.terminal_executable = exe;
+                term_label = Win32Utils::to_utf8(std::filesystem::path(exe).stem().wstring());
+                if (term_label.empty()) term_label = "Custom Terminal";
+            } else {
+                candidate.terminal_shell = "powershell";
+                candidate.terminal_executable.clear();
+                candidate.terminal_arguments.clear();
+                term_label = "PowerShell";
+            }
+
+            candidate.onboarding_completed = true;
+            if (!save_config(std::move(candidate))) return;
+
+            app->set_terminal_shell(config.terminal_shell.c_str());
+            app->set_terminal_executable(Win32Utils::to_utf8(config.terminal_executable).c_str());
+            app->set_terminal_arguments(Win32Utils::to_utf8(config.terminal_arguments).c_str());
+            app->set_onboarding_picker_open(false);
+            app->set_onboarding_open(false);
+            projects.replace_projects({});
+            refresh_editors();
+            refresh_lists();
+            update_directory();
+            restart_watcher();
+            request_scan();
+            toast(editor_label + " · " + term_label);
+        });
     }
 
     void exit_app() { app->hide(); slint::quit_event_loop(); }
@@ -658,6 +1022,7 @@ private:
             if (LOWORD(wparam) == 1001) { self->show_and_focus(); return 0; }
             if (LOWORD(wparam) == 1002) { self->exit_app(); return 0; }
         }
+        if (message == WM_ENDSESSION && wparam) { self->exit_app(); return 0; }
         if (message == WM_SYSCOMMAND && (wparam & 0xfff0) == SC_MINIMIZE
             && self->config.minimize_to_tray && self->tray_registered) {
             self->hide_to_tray();
@@ -673,10 +1038,12 @@ int main() {
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool minimized = false;
+    bool force_onboarding = false;
     DWORD signal_group = 0;
     std::filesystem::path config_file;
     for (int i = 1; argv && i < argc; ++i) {
         if (std::wstring(argv[i]) == L"--minimized") minimized = true;
+        if (std::wstring(argv[i]) == L"--onboarding") force_onboarding = true;
         if (std::wstring(argv[i]) == L"--signal-group" && i + 1 < argc) signal_group = std::wcstoul(argv[++i], nullptr, 10);
         if (std::wstring(argv[i]) == L"--config" && i + 1 < argc) config_file = argv[++i];
     }
@@ -686,6 +1053,7 @@ int main() {
     if (!instance) { Win32Utils::focus_existing_instance(L"Launchdeck"); return 0; }
     try {
         auto config = LauncherConfig::load(config_file);
+        if (force_onboarding) config.onboarding_completed = false;
         auto app = AppWindow::create();
         AppController controller(app, config);
         controller.initialize(minimized);

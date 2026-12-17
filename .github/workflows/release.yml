@@ -28,7 +28,7 @@ jobs:
         with:
           build-directory: native/build-release
 
-      - name: Download and package Windows x64 bundle
+      - name: Download and package Windows x64 bundle and installer
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -42,6 +42,27 @@ jobs:
             -RuntimeInstaller $vcRedist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          # Ensure Inno Setup 6 compiler is available on the runner
+          $hasIscc = (Get-Command iscc -ErrorAction SilentlyContinue) -or (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')
+          if (-not $hasIscc) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          $releaseTag = ''
+          if ('${{ github.ref }}'.StartsWith('refs/tags/v')) {
+            $releaseTag = '${{ github.ref_name }}'
+          } elseif ('${{ inputs.tag }}') {
+            $releaseTag = '${{ inputs.tag }}'
+          }
+
+          & ./native/scripts/build-installer.ps1 `
+            -StageDirectory $outDir `
+            -OutputDirectory $outDir `
+            -Version $releaseTag `
+            -OutputBaseName 'Launchdeck-Setup-Windows-x64'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
           $exeHash = (Get-FileHash "$outDir\ProjectLauncher.exe" -Algorithm SHA256).Hash
           Set-Content -Path "$outDir\SHA256SUMS.txt" -Value "$exeHash *ProjectLauncher.exe" -Encoding Ascii
 
@@ -53,10 +74,12 @@ jobs:
             "$outDir\SHA256SUMS.txt"
           ) -DestinationPath "$outDir\ProjectLauncher-Windows-x64.zip" -CompressionLevel Optimal
 
+          $setupHash = (Get-FileHash "$outDir\Launchdeck-Setup-Windows-x64.exe" -Algorithm SHA256).Hash
           $zipHash = (Get-FileHash "$outDir\ProjectLauncher-Windows-x64.zip" -Algorithm SHA256).Hash
           $dllHash = (Get-FileHash "$outDir\slint_cpp.dll" -Algorithm SHA256).Hash
           $redistHash = (Get-FileHash "$outDir\vc_redist.x64.exe" -Algorithm SHA256).Hash
           Set-Content -Path "$outDir\SHA256SUMS.txt" -Value @(
+            "$setupHash *Launchdeck-Setup-Windows-x64.exe",
             "$zipHash *ProjectLauncher-Windows-x64.zip",
             "$exeHash *ProjectLauncher.exe",
             "$dllHash *slint_cpp.dll",
@@ -68,6 +91,7 @@ jobs:
         with:
           name: ProjectLauncher-Windows-x64
           path: |
+            dist-release/Launchdeck-Setup-Windows-x64.exe
             dist-release/ProjectLauncher-Windows-x64.zip
             dist-release/ProjectLauncher.exe
             dist-release/slint_cpp.dll
@@ -82,10 +106,11 @@ jobs:
           generate_release_notes: true
           body: |
             ### Windows x64 Download
-            - **Recommended:** Download `ProjectLauncher-Windows-x64.zip`, extract all files (`ProjectLauncher.exe`, `slint_cpp.dll`, `README.md`, `licenses/`), and launch `ProjectLauncher.exe`.
-            - **Direct files:** If downloading `ProjectLauncher.exe` directly, also place `slint_cpp.dll` in the same folder.
-            - **Prerequisite:** Install `vc_redist.x64.exe` once if the Microsoft Visual C++ 2015–2022 x64 runtime is not already installed.
+            - **Installer (Recommended):** Download and run `Launchdeck-Setup-Windows-x64.exe` — installs Launchdeck (no admin rights required for per-user install), creates Start Menu / optional Desktop shortcuts, checks for the Visual C++ runtime automatically, and includes a clean uninstaller.
+            - **Portable ZIP:** Download `ProjectLauncher-Windows-x64.zip`, extract all files (`ProjectLauncher.exe`, `slint_cpp.dll`, `README.md`, `licenses/`), and launch `ProjectLauncher.exe`.
+            - **Prerequisite (Portable only):** Install `vc_redist.x64.exe` once if the Microsoft Visual C++ 2015–2022 x64 runtime is not already installed.
           files: |
+            dist-release/Launchdeck-Setup-Windows-x64.exe
             dist-release/ProjectLauncher-Windows-x64.zip
             dist-release/ProjectLauncher.exe
             dist-release/slint_cpp.dll

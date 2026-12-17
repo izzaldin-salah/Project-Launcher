@@ -4,7 +4,8 @@ import { Theme } from "theme.slint";
 
 import {
     ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
-    ActivityEventData, StackNavItem, EditorCardItem
+    ActivityEventData, StackNavItem, EditorCardItem,
+    OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption
 } from "components.slint";
 import {
     AppGridIcon, ListRowsIcon, RefreshIcon, FolderPlusIcon, SearchIcon,
@@ -17,6 +18,7 @@ import { DevServerBody, DevServerDrawer } from "dev_server_panel.slint";
 import { WatchFoldersView } from "watch_folders_view.slint";
 import { SettingsView } from "settings_view.slint";
 import { CustomizeModal } from "customize_modal.slint";
+import { OnboardingModal } from "onboarding_modal.slint";
 import { ActivityPopover } from "activity_popover.slint";
 import { TrayOverlay } from "tray_overlay.slint";
 
@@ -399,6 +401,8 @@ export component AppWindow inherits Window {
     in-out property <string> terminal_arguments: "";
     in-out property <bool> startup_enabled: false;
     in-out property <bool> global_shortcut_enabled: true;
+    in-out property <string> global_shortcut_keys: "Ctrl+Shift+P";
+    in-out property <bool> recording_shortcut: false;
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
 
@@ -451,6 +455,22 @@ export component AppWindow inherits Window {
     in property <bool> customize_has_image: false;
     in-out property <bool> tray_overlay_open: false;
 
+    // First-Run Onboarding Modal State
+    in-out property <bool> onboarding_open: false;
+    in-out property <int> onboarding_step: 1;
+    in-out property <int> onboarding_max_step: 1;
+    in property <[OnboardingFolderItem]> onboarding_folders: [];
+    in-out property <bool> onboarding_picker_open: false;
+    in property <string> onboarding_picker_path: "";
+    in property <bool> onboarding_picker_can_up: true;
+    in property <[FolderBrowserEntry]> onboarding_picker_entries: [];
+    in-out property <string> onboarding_picker_selected: "";
+    in property <[OnboardingEditorOption]> onboarding_editors: [];
+    in-out property <string> onboarding_editor_id: "vscode";
+    in-out property <string> onboarding_custom_editor: "";
+    in-out property <string> onboarding_terminal_id: "powershell";
+    in-out property <string> onboarding_custom_terminal: "";
+
     in-out property <string> copied_project_path: "";
     in-out property <string> launched_project_path: "";
     in-out property <string> toast_message: "";
@@ -479,6 +499,9 @@ export component AppWindow inherits Window {
     callback detect_editors();
     callback startup_toggled(bool);
     callback global_shortcut_toggled(bool);
+    callback global_shortcut_recording_changed(bool);
+    callback global_shortcut_recorded(bool, bool, bool, string);
+    callback global_shortcut_reset();
     callback tray_toggled(bool);
     callback animations_toggled(bool);
     callback minimize_to_tray_requested();
@@ -486,6 +509,19 @@ export component AppWindow inherits Window {
     callback browse_terminal();
     callback save_terminal();
     callback reset_terminal();
+    callback open_onboarding();
+    callback onboarding_open_picker();
+    callback onboarding_picker_navigate(string);
+    callback onboarding_picker_go_up();
+    callback onboarding_picker_confirm(string);
+    callback onboarding_browse_folder();
+    callback onboarding_remove_folder(int);
+    callback onboarding_detect_editors();
+    callback onboarding_editor_unavailable(string);
+    callback onboarding_browse_custom_editor();
+    callback onboarding_browse_custom_terminal();
+    callback onboarding_skip();
+    callback onboarding_finish();
     callback open_customize_modal(string);
     callback save_customization(string, string, string, string);
     callback reset_customization(string);
@@ -533,6 +569,9 @@ export component AppWindow inherits Window {
         height: parent.height;
 
         key-pressed(event) => {
+            if (root.recording_shortcut) {
+                return reject;
+            }
             if (event.modifiers.control && !event.modifiers.shift && (event.text == "k" || event.text == "K")) {
                 root.tray_overlay_open = false;
                 if (root.active_section != "all" && root.active_section != "working") {
@@ -550,7 +589,7 @@ export component AppWindow inherits Window {
                 root.section_changed("settings");
                 return accept;
             }
-            if (event.modifiers.control && event.modifiers.shift && (event.text == "p" || event.text == "P")) {
+            if (root.global_shortcut_keys == "Ctrl+Shift+P" && event.modifiers.control && event.modifiers.shift && (event.text == "p" || event.text == "P")) {
                 if (root.tray_overlay_open) {
                     root.tray_overlay_open = false;
                 } else {
@@ -559,6 +598,14 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (event.text == Key.Escape) {
+                if (root.onboarding_open) {
+                    if (root.onboarding_picker_open) {
+                        root.onboarding_picker_open = false;
+                    } else {
+                        root.onboarding_skip();
+                    }
+                    return accept;
+                }
                 if (root.tray_overlay_open) { root.tray_overlay_open = false; return accept; }
                 if (root.customize_modal_open) { root.customize_modal_open = false; return accept; }
                 if (root.activity_open) { root.activity_open = false; return accept; }
@@ -584,10 +631,13 @@ export component AppWindow inherits Window {
                 running_count: root.running_processes.length;
                 watched_folder_count: root.watched_folder_count;
                 recent_event_count: root.activity_events.length;
-                tray_enabled: root.tray_enabled;
                 stack_counts: root.stack_counts;
 
                 select_section(sec) => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
                     root.activity_open = false;
                     root.workspace_open = false;
                     root.active_section = sec;
@@ -602,6 +652,10 @@ export component AppWindow inherits Window {
                 }
 
                 select_stack(st) => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
                     root.activity_open = false;
                     root.workspace_open = false;
                     root.active_section = "all";
@@ -612,10 +666,6 @@ export component AppWindow inherits Window {
 
                 toggle_activity_popover => {
                     root.activity_open = !root.activity_open;
-                }
-
-                minimize_to_tray => {
-                    root.minimize_to_tray_requested();
                 }
             }
 
@@ -795,42 +845,21 @@ export component AppWindow inherits Window {
                                         }
                                     }
 
-                                    // List Layout Container
-                                    if root.visible_projects.length > 0 && root.view_mode == "list" : Rectangle {
-                                        height: list-col.preferred-height;
-                                        background: #FFFFFF;
-                                        border-width: 1px;
-                                        border-color: #EAEBEB;
-                                        border-radius: Theme.radius-card;
-                                        clip: true;
+                                    // List Layout — Separated Horizontal Card Strips matching Grid
+                                    if root.visible_projects.length > 0 && root.view_mode == "list" : VerticalLayout {
+                                        spacing: 10px;
 
-                                        list-col := VerticalLayout {
-                                            spacing: 0px;
-
-                                            Rectangle {
-                                                height: 44px;
-                                                background: #FFFFFF;
-                                                Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F0F1F1; }
-
-                                                HorizontalLayout {
-                                                    padding-left: 20px; padding-right: 20px; alignment: space-between;
-                                                    Text { text: "Project"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #7A8288; vertical-alignment: center; }
-                                                    Text { text: "Actions"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #7A8288; vertical-alignment: center; }
-                                                }
-                                            }
-
-                                            for proj[idx] in root.visible_projects : ListProjectRow {
-                                                project: proj;
-                                                editor_label: root.short_editor_label;
-                                                is_copied: root.copied_project_path == proj.path;
-                                                show_divider: idx > 0;
-                                                open_editor => { root.open_project(proj.path); }
-                                                open_terminal => { root.open_terminal(proj.path); }
-                                                copy_path => { root.copy_path(proj.path); }
-                                                toggle_pin => { root.toggle_pin(proj.path); }
-                                                customize => { root.open_customize_modal(proj.path); }
-                                                open_actions => { root.open_workspace(proj.path); }
-                                            }
+                                        for proj in root.visible_projects : ListProjectRow {
+                                            project: proj;
+                                            editor_label: root.short_editor_label;
+                                            is_copied: root.copied_project_path == proj.path;
+                                            compact: root.canvas_width < 760px;
+                                            open_editor => { root.open_project(proj.path); }
+                                            open_terminal => { root.open_terminal(proj.path); }
+                                            copy_path => { root.copy_path(proj.path); }
+                                            toggle_pin => { root.toggle_pin(proj.path); }
+                                            customize => { root.open_customize_modal(proj.path); }
+                                            open_actions => { root.open_workspace(proj.path); }
                                         }
                                     }
 
@@ -939,6 +968,8 @@ export component AppWindow inherits Window {
                                     custom_arguments <=> root.custom_arguments;
                                     tray_enabled: root.tray_enabled;
                                     global_shortcut_enabled: root.global_shortcut_enabled;
+                                    global_shortcut_keys: root.global_shortcut_keys;
+                                    recording_shortcut <=> root.recording_shortcut;
                                     startup_enabled: root.startup_enabled;
                                     animations_enabled: root.animations_enabled;
                                     terminal_shell <=> root.terminal_shell;
@@ -952,13 +983,16 @@ export component AppWindow inherits Window {
                                     remove_editor => { root.remove_editor(); }
                                     tray_toggled(v) => { root.tray_toggled(v); }
                                     global_shortcut_toggled(v) => { root.global_shortcut_toggled(v); }
+                                    global_shortcut_recording_changed(r) => { root.global_shortcut_recording_changed(r); }
+                                    global_shortcut_recorded(c, a, s, k) => { root.global_shortcut_recorded(c, a, s, k); }
+                                    global_shortcut_reset => { root.global_shortcut_reset(); }
                                     startup_toggled(v) => { root.startup_toggled(v); }
                                     animations_toggled(v) => { root.animations_toggled(v); }
-                                    test_tray_mode => { root.minimize_to_tray_requested(); }
                                     terminal_shell_changed(s) => { root.terminal_shell_changed(s); }
                                     browse_terminal => { root.browse_terminal(); }
                                     save_terminal => { root.save_terminal(); }
                                     reset_terminal => { root.reset_terminal(); }
+                                    run_onboarding => { root.open_onboarding(); }
                                 }
                             }
                         }
@@ -1151,8 +1185,52 @@ export component AppWindow inherits Window {
                 height: parent.height;
                 pinned_projects: root.working_projects;
                 running_processes: root.running_processes;
+                shortcut_label: root.global_shortcut_keys;
                 restore => { root.tray_overlay_open = false; }
                 quick_open(p) => { root.open_project(p); }
+            }
+        }
+
+        // First-Run Onboarding Preferences Modal (3 steps: Folder -> Editor -> Terminal)
+        onboarding-scrim := Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #171E1B7A;
+            opacity: root.onboarding_open ? 1.0 : 0.0;
+            visible: root.onboarding_open || self.opacity > 0.0;
+            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            if root.onboarding_open || onboarding-scrim.opacity > 0.0 : OnboardingModal {
+                open: root.onboarding_open;
+                progress: onboarding-scrim.opacity;
+                width: parent.width;
+                height: parent.height;
+                step <=> root.onboarding_step;
+                max_step <=> root.onboarding_max_step;
+                selected_folders: root.onboarding_folders;
+                picker_open <=> root.onboarding_picker_open;
+                picker_current_path: root.onboarding_picker_path;
+                picker_can_go_up: root.onboarding_picker_can_up;
+                picker_entries: root.onboarding_picker_entries;
+                picker_selected_path <=> root.onboarding_picker_selected;
+                primary_editors: root.onboarding_editors;
+                selected_editor_id <=> root.onboarding_editor_id;
+                custom_editor_path <=> root.onboarding_custom_editor;
+                selected_terminal_id <=> root.onboarding_terminal_id;
+                custom_terminal_path <=> root.onboarding_custom_terminal;
+
+                open_inline_picker => { root.onboarding_open_picker(); }
+                picker_navigate(p) => { root.onboarding_picker_navigate(p); }
+                picker_go_up => { root.onboarding_picker_go_up(); }
+                picker_confirm(p) => { root.onboarding_picker_confirm(p); }
+                browse_native_folder => { root.onboarding_browse_folder(); }
+                remove_folder(i) => { root.onboarding_remove_folder(i); }
+                detect_editors => { root.onboarding_detect_editors(); }
+                editor_unavailable(lbl) => { root.onboarding_editor_unavailable(lbl); }
+                browse_custom_editor => { root.onboarding_browse_custom_editor(); }
+                browse_custom_terminal => { root.onboarding_browse_custom_terminal(); }
+                skip => { root.onboarding_skip(); }
+                finish => { root.onboarding_finish(); }
             }
         }
 

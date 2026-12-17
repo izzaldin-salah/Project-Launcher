@@ -45,6 +45,7 @@ int main() {
         cfg.view_mode = "list";
         cfg.startup = true;
         cfg.global_shortcut = false;
+        cfg.global_shortcut_keys = "Ctrl+Alt+L";
         cfg.minimize_to_tray = false;
 
         std::wstring p1 = test_root.wstring() + L"\\Project Alpha";
@@ -58,6 +59,7 @@ int main() {
         TEST_ASSERT(loaded.view_mode == "list", "Loaded view_mode is list");
         TEST_ASSERT(loaded.startup == true, "Loaded startup is true");
         TEST_ASSERT(loaded.global_shortcut == false, "Loaded global_shortcut is false");
+        TEST_ASSERT(loaded.global_shortcut_keys == "Ctrl+Alt+L", "Loaded global_shortcut_keys is Ctrl+Alt+L");
         TEST_ASSERT(loaded.minimize_to_tray == false, "Loaded minimize_to_tray is false");
         TEST_ASSERT(loaded.is_working_now(p1) == true, "Loaded working_now has Project Alpha");
         TEST_ASSERT(loaded.get_nickname(p1) == L"Super Alpha", "Loaded nickname is Super Alpha");
@@ -233,12 +235,56 @@ int main() {
     }
 
     // ----------------------------------------------------
-    // Test 8: Win32 Tray Icon Handling & App Logo Fallback
+    // Test 8: Win32 Tray Icon Handling & Global Hotkey Parsing
     // ----------------------------------------------------
-    std::cout << "\n[Test 8] Win32 Tray Icon Handling" << std::endl;
+    std::cout << "\n[Test 8] Win32 Tray Icon & Global Hotkey Parsing" << std::endl;
     {
         bool removed = Win32Utils::remove_tray_icon(nullptr);
         TEST_ASSERT(!removed, "remove_tray_icon on null HWND returns false safely");
+
+        Win32Utils::GlobalHotkey hk;
+        TEST_ASSERT(Win32Utils::parse_global_hotkey("ctrl+shift+p", hk)
+            && hk.canonical == "Ctrl+Shift+P" && hk.vk == 'P' && hk.modifiers == (MOD_CONTROL | MOD_SHIFT),
+            "parse_global_hotkey normalizes Ctrl+Shift+P");
+        TEST_ASSERT(Win32Utils::parse_global_hotkey("Alt+Space", hk)
+            && hk.canonical == "Alt+Space" && hk.vk == VK_SPACE && hk.modifiers == MOD_ALT,
+            "parse_global_hotkey parses Alt+Space");
+        TEST_ASSERT(Win32Utils::parse_global_hotkey("Ctrl+Alt+f9", hk)
+            && hk.canonical == "Ctrl+Alt+F9" && hk.vk == VK_F9 && hk.modifiers == (MOD_CONTROL | MOD_ALT),
+            "parse_global_hotkey parses function keys");
+        TEST_ASSERT(!Win32Utils::parse_global_hotkey("Shift+P", hk),
+            "parse_global_hotkey rejects Shift-only shortcuts");
+        TEST_ASSERT(!Win32Utils::parse_global_hotkey("P", hk),
+            "parse_global_hotkey rejects bare keys without Ctrl or Alt");
+
+        bool mod_only = false;
+        TEST_ASSERT(!Win32Utils::build_global_hotkey_from_event(true, false, false, "\x11", hk, mod_only) && mod_only,
+            "build_global_hotkey_from_event ignores bare modifier keydown");
+        TEST_ASSERT(!Win32Utils::build_global_hotkey_from_event(false, false, true, "P", hk, mod_only) && !mod_only,
+            "build_global_hotkey_from_event rejects Shift+letter");
+        TEST_ASSERT(Win32Utils::build_global_hotkey_from_event(true, true, false, "l", hk, mod_only)
+            && !mod_only && hk.canonical == "Ctrl+Alt+L",
+            "build_global_hotkey_from_event builds Ctrl+Alt+L");
+        TEST_ASSERT(Win32Utils::build_global_hotkey_from_event(true, false, true, "!", hk, mod_only)
+            && hk.canonical == "Ctrl+Shift+1" && hk.vk == '1',
+            "build_global_hotkey_from_event maps shifted US punctuation back to base key");
+        TEST_ASSERT(Win32Utils::build_global_hotkey_from_event(false, true, false, " ", hk, mod_only)
+            && hk.canonical == "Alt+Space" && hk.vk == VK_SPACE,
+            "build_global_hotkey_from_event maps Space");
+        // F9 is U+F70C -> UTF-8 EF 9C 8C
+        TEST_ASSERT(Win32Utils::build_global_hotkey_from_event(true, false, true, "\xEF\x9C\x8C", hk, mod_only)
+            && hk.canonical == "Ctrl+Shift+F9" && hk.vk == VK_F9,
+            "build_global_hotkey_from_event maps Slint PUA F9");
+
+        // Invalid saved shortcut falls back safely to Ctrl+Shift+P
+        const auto bad_cfg_file = test_root / "bad-shortcut.json";
+        {
+            std::ofstream out(bad_cfg_file);
+            out << R"({"global_shortcut_keys":"Shift+A"})";
+        }
+        const auto bad_loaded = LauncherConfig::load(bad_cfg_file);
+        TEST_ASSERT(bad_loaded.global_shortcut_keys == "Ctrl+Shift+P",
+            "Invalid persisted global_shortcut_keys falls back to Ctrl+Shift+P");
     }
 
     // Clean up temporary test files

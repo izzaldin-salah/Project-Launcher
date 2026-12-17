@@ -184,12 +184,195 @@ namespace Win32Utils {
         }
     }
 
-    bool register_global_hotkey(HWND hwnd) {
-        // Ctrl + Shift + P
-        return RegisterHotKey(hwnd, HOTKEY_ID_TOGGLE, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'P');
+    namespace {
+        bool key_token_to_vk(const std::string& token, UINT& vk, std::string& canonical_key) {
+            std::string up = token;
+            for (char& c : up) {
+                if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+            }
+            if (up.size() == 1) {
+                const unsigned char ch = static_cast<unsigned char>(up[0]);
+                if (ch >= 'A' && ch <= 'Z') { vk = ch; canonical_key = std::string(1, static_cast<char>(ch)); return true; }
+                if (ch >= '0' && ch <= '9') { vk = ch; canonical_key = std::string(1, static_cast<char>(ch)); return true; }
+                switch (ch) {
+                    case '`': vk = VK_OEM_3; canonical_key = "`"; return true;
+                    case '-': vk = VK_OEM_MINUS; canonical_key = "-"; return true;
+                    case '=': vk = VK_OEM_PLUS; canonical_key = "="; return true;
+                    case '[': vk = VK_OEM_4; canonical_key = "["; return true;
+                    case ']': vk = VK_OEM_6; canonical_key = "]"; return true;
+                    case '\\': vk = VK_OEM_5; canonical_key = "\\"; return true;
+                    case ';': vk = VK_OEM_1; canonical_key = ";"; return true;
+                    case '\'': vk = VK_OEM_7; canonical_key = "'"; return true;
+                    case ',': vk = VK_OEM_COMMA; canonical_key = ","; return true;
+                    case '.': vk = VK_OEM_PERIOD; canonical_key = "."; return true;
+                    case '/': vk = VK_OEM_2; canonical_key = "/"; return true;
+                    default: break;
+                }
+            }
+            if (up == "SPACE") { vk = VK_SPACE; canonical_key = "Space"; return true; }
+            if (up == "TAB") { vk = VK_TAB; canonical_key = "Tab"; return true; }
+            if (up == "ENTER" || up == "RETURN") { vk = VK_RETURN; canonical_key = "Enter"; return true; }
+            if (up == "UP") { vk = VK_UP; canonical_key = "Up"; return true; }
+            if (up == "DOWN") { vk = VK_DOWN; canonical_key = "Down"; return true; }
+            if (up == "LEFT") { vk = VK_LEFT; canonical_key = "Left"; return true; }
+            if (up == "RIGHT") { vk = VK_RIGHT; canonical_key = "Right"; return true; }
+            if (up == "HOME") { vk = VK_HOME; canonical_key = "Home"; return true; }
+            if (up == "END") { vk = VK_END; canonical_key = "End"; return true; }
+            if (up == "INSERT") { vk = VK_INSERT; canonical_key = "Insert"; return true; }
+            if (up.size() >= 2 && up[0] == 'F') {
+                int num = 0;
+                bool ok = true;
+                for (size_t i = 1; i < up.size(); ++i) {
+                    if (up[i] < '0' || up[i] > '9') { ok = false; break; }
+                    num = num * 10 + (up[i] - '0');
+                }
+                if (ok && num >= 1 && num <= 12) {
+                    vk = static_cast<UINT>(VK_F1 + (num - 1));
+                    canonical_key = "F" + std::to_string(num);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        std::string format_hotkey_string(UINT modifiers, const std::string& key_name) {
+            std::string result;
+            if (modifiers & MOD_CONTROL) result += "Ctrl+";
+            if (modifiers & MOD_ALT) result += "Alt+";
+            if (modifiers & MOD_SHIFT) result += "Shift+";
+            result += key_name;
+            return result;
+        }
+    }
+
+    bool parse_global_hotkey(const std::string& spec, GlobalHotkey& out) {
+        if (spec.empty() || spec.size() > 64) return false;
+        UINT mods = 0;
+        std::string key_token;
+        size_t pos = 0;
+        while (pos <= spec.size()) {
+            const size_t plus = spec.find('+', pos);
+            std::string part = (plus == std::string::npos) ? spec.substr(pos) : spec.substr(pos, plus - pos);
+            const auto first = part.find_first_not_of(" \t");
+            const auto last = part.find_last_not_of(" \t");
+            part = (first == std::string::npos) ? "" : part.substr(first, last - first + 1);
+            if (part.empty()) return false;
+            std::string low = part;
+            for (char& c : low) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            if (low == "ctrl" || low == "control") mods |= MOD_CONTROL;
+            else if (low == "alt") mods |= MOD_ALT;
+            else if (low == "shift") mods |= MOD_SHIFT;
+            else {
+                if (!key_token.empty()) return false;
+                key_token = part;
+            }
+            if (plus == std::string::npos) break;
+            pos = plus + 1;
+        }
+        // Require Ctrl or Alt so bare keys or Shift+letter never hijack normal typing across Windows.
+        if ((mods & (MOD_CONTROL | MOD_ALT)) == 0 || key_token.empty()) return false;
+        UINT vk = 0;
+        std::string canonical_key;
+        if (!key_token_to_vk(key_token, vk, canonical_key)) return false;
+        out.modifiers = mods;
+        out.vk = vk;
+        out.canonical = format_hotkey_string(mods, canonical_key);
+        return true;
+    }
+
+    bool build_global_hotkey_from_event(bool ctrl, bool alt, bool shift, const std::string& slint_key,
+                                        GlobalHotkey& out, bool& is_modifier_only) {
+        is_modifier_only = false;
+        if (slint_key.empty()) {
+            is_modifier_only = true;
+            return false;
+        }
+        // Slint emits 0x10..0x18 for bare modifier key presses (Shift, Control, Alt, AltGr, CapsLock, ShiftR, ControlR, Meta, MetaR).
+        if (slint_key.size() == 1) {
+            const unsigned char ch = static_cast<unsigned char>(slint_key[0]);
+            if (ch >= 0x10 && ch <= 0x18) {
+                is_modifier_only = true;
+                return false;
+            }
+        }
+        std::string token;
+        if (slint_key == " ") token = "Space";
+        else if (slint_key == "\t" || slint_key == "\x19") token = "Tab";
+        else if (slint_key == "\n" || (!ctrl && slint_key == "\r")) token = "Enter";
+        else if (slint_key == "\b" || slint_key == "\x7f" || slint_key == "\x1b") return false;
+        else if (slint_key.size() == 3
+                 && static_cast<unsigned char>(slint_key[0]) == 0xEF
+                 && static_cast<unsigned char>(slint_key[1]) == 0x9C) {
+            // Slint private-use-area special keys U+F700..U+F72B
+            const unsigned char lo = static_cast<unsigned char>(slint_key[2]);
+            if (lo == 0x80) token = "Up";
+            else if (lo == 0x81) token = "Down";
+            else if (lo == 0x82) token = "Left";
+            else if (lo == 0x83) token = "Right";
+            else if (lo >= 0x84 && lo <= 0x8F) token = "F" + std::to_string(lo - 0x84 + 1);
+            else if (lo == 0xA7) token = "Insert";
+            else if (lo == 0xA9) token = "Home";
+            else if (lo == 0xAB) token = "End";
+        } else if (slint_key.size() == 1) {
+            unsigned char ch = static_cast<unsigned char>(slint_key[0]);
+            // Handle ASCII control characters (Ctrl+A..Ctrl+Z -> 0x01..0x1A) when delivered as control bytes.
+            if (ctrl && ch >= 1 && ch <= 26) {
+                token = std::string(1, static_cast<char>('A' + (ch - 1)));
+            } else {
+                // Map shifted US punctuation back to base key when Shift is held.
+                if (shift) {
+                    switch (ch) {
+                        case '!': ch = '1'; break;
+                        case '@': ch = '2'; break;
+                        case '#': ch = '3'; break;
+                        case '$': ch = '4'; break;
+                        case '%': ch = '5'; break;
+                        case '^': ch = '6'; break;
+                        case '&': ch = '7'; break;
+                        case '*': ch = '8'; break;
+                        case '(': ch = '9'; break;
+                        case ')': ch = '0'; break;
+                        case '~': ch = '`'; break;
+                        case '_': ch = '-'; break;
+                        case '+': ch = '='; break;
+                        case '{': ch = '['; break;
+                        case '}': ch = ']'; break;
+                        case '|': ch = '\\'; break;
+                        case ':': ch = ';'; break;
+                        case '"': ch = '\''; break;
+                        case '<': ch = ','; break;
+                        case '>': ch = '.'; break;
+                        case '?': ch = '/'; break;
+                        default: break;
+                    }
+                }
+                token = std::string(1, static_cast<char>(ch));
+            }
+        }
+        if (token.empty()) return false;
+        UINT mods = 0;
+        if (ctrl) mods |= MOD_CONTROL;
+        if (alt) mods |= MOD_ALT;
+        if (shift) mods |= MOD_SHIFT;
+        if ((mods & (MOD_CONTROL | MOD_ALT)) == 0) return false;
+        UINT vk = 0;
+        std::string canonical_key;
+        if (!key_token_to_vk(token, vk, canonical_key)) return false;
+        out.modifiers = mods;
+        out.vk = vk;
+        out.canonical = format_hotkey_string(mods, canonical_key);
+        return true;
+    }
+
+    bool register_global_hotkey(HWND hwnd, const std::string& spec) {
+        if (!hwnd) return false;
+        GlobalHotkey hk;
+        if (!parse_global_hotkey(spec, hk)) return false;
+        return RegisterHotKey(hwnd, HOTKEY_ID_TOGGLE, hk.modifiers | MOD_NOREPEAT, hk.vk) != FALSE;
     }
 
     void unregister_global_hotkey(HWND hwnd) {
+        if (!hwnd) return;
         UnregisterHotKey(hwnd, HOTKEY_ID_TOGGLE);
     }
 

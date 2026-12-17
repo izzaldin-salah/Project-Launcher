@@ -4,7 +4,7 @@ import { ScrollView } from "std-widgets.slint";
 import { StackNavItem, StackOutlineIcon } from "components.slint";
 import {
     BellIcon, AppGridIcon, PinIcon, TerminalIcon,
-    FolderSearchIcon, SlidersIcon, ChevronDownIcon, ChevronRightIcon, MinimizeIcon
+    FolderSearchIcon, SlidersIcon, ChevronDownIcon, ChevronRightIcon
 } from "icons.slint";
 
 component PrimaryNavRow inherits Rectangle {
@@ -82,7 +82,6 @@ export component Sidebar inherits Rectangle {
     in property <int> running_count: 0;
     in property <int> watched_folder_count: 1;
     in property <int> recent_event_count: 0;
-    in property <bool> tray_enabled: true;
     in property <[StackNavItem]> stack_counts: [];
 
     in-out property <bool> stacks_open: true;
@@ -90,7 +89,6 @@ export component Sidebar inherits Rectangle {
     callback select_section(string);
     callback select_stack(string);
     callback toggle_activity_popover();
-    callback minimize_to_tray();
 
     property <int> bell_count: root.running_count > 0 ? root.running_count : root.recent_event_count;
 
@@ -364,67 +362,6 @@ export component Sidebar inherits Rectangle {
                             clicked => { root.select_stack(item.name); }
                         }
                     }
-                }
-            }
-        }
-
-        // Bottom Native Tray Control
-        if root.tray_enabled : Rectangle {
-            height: 57px;
-            background: transparent;
-
-            Rectangle {
-                x: 0px;
-                y: 0px;
-                width: parent.width;
-                height: 1px;
-                background: #FFFFFF14;
-            }
-
-            Rectangle {
-                x: 16px;
-                y: 11px;
-                width: parent.width - 32px;
-                height: 36px;
-                border-radius: Theme.radius-control;
-                background: tray-touch.has-hover ? #FFFFFF12 : transparent;
-
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    alignment: space-between;
-
-                    HorizontalLayout {
-                        spacing: 8px;
-                        MinimizeIcon {
-                            y: (parent.height - self.height) / 2;
-                            icon_size: 14px;
-                            stroke_w: 1.75px;
-                            icon_color: tray-touch.has-hover ? #FFFFFF : #FFFFFFAD;
-                        }
-                        Text {
-                            text: "Minimize to Tray";
-                            color: tray-touch.has-hover ? #FFFFFF : #FFFFFFAD;
-                            font-family: Theme.font-sans;
-                            font-size: 12.5px;
-                            font-weight: 500;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    Text {
-                        text: "Ctrl+Shift+P";
-                        color: #FFFFFF80;
-                        font-family: Theme.font-mono;
-                        font-size: 10.5px;
-                        font-weight: 400;
-                        vertical-alignment: center;
-                    }
-                }
-
-                tray-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.minimize_to_tray(); }
                 }
             }
         }

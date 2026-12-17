@@ -25,6 +25,7 @@ logs/
 # Native builds, test artifacts, release packages, and local staging folders
 /release/
 /dist-release/
+/dist-installer/
 /screenshots/
 /native/build/
 /native/build-*/
