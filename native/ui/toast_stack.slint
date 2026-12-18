@@ -1,0 +1,405 @@
+import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
+import { ToastData } from "components.slint";
+import { ToastSuccessIcon, ToastInfoIcon, ToastWarningIcon, ToastErrorIcon, CloseIcon } from "icons.slint";
+
+component ToastCard inherits Rectangle {
+    in property <ToastData> data;
+    in property <length> host_width: 1280px;
+    in property <bool> stack_expanded: false;
+    in property <bool> suppressed: false;
+
+    callback dismiss(int);
+    callback action_clicked(int);
+    callback hover_changed(int, bool);
+
+    property <length> card_w: min(372px, max(240px, root.host_width - 32px));
+    property <length> card_h: 60px;
+    property <length> gap_y: 10px;
+    property <length> stack_step_y: 11px;
+    property <int> clamped_depth: max(0, min(2, root.data.stack_depth));
+    property <bool> is_front: root.data.stack_depth == 0;
+    property <bool> is_in_visible_limit: root.data.stack_depth < 3;
+
+    property <bool> entered: !Motion.enabled;
+    property <bool> action_hovered: false;
+    property <bool> cancel_hovered: false;
+    property <bool> dragging: false;
+    property <length> drag_start_y: 0px;
+    property <length> drag_offset_y: 0px;
+
+    property <bool> card_hovered: card-touch.has-hover || root.action_hovered || root.cancel_hovered || close-touch.has-hover || root.dragging;
+    property <bool> toast_visible: (!Motion.enabled || root.entered) && !root.data.exiting && !root.suppressed && root.is_in_visible_limit;
+    property <int> gen: root.data.generation;
+
+    // 8px outer margin around the visible card accommodates the floating top-left close badge unclipped;
+    // 12px bottom skirt replicates Sonner's ::after invisible hover bridge across expanded card gaps.
+    property <length> rest_card_y: 16px + (root.stack_expanded
+        ? (root.clamped_depth * (root.card_h + root.gap_y))
+        : (root.clamped_depth * root.stack_step_y));
+    animate rest_card_y {
+        duration: Motion.enabled ? 260ms : 0ms;
+        easing: Motion.ease-out;
+    }
+    animate drag_offset_y {
+        duration: (!Motion.enabled || root.dragging) ? 0ms : 180ms;
+        easing: Motion.ease-out;
+    }
+    property <length> inset_x: (!root.stack_expanded && root.clamped_depth > 0)
+        ? (root.clamped_depth * 10px)
+        : 0px;
+
+    changed card_hovered => {
+        root.hover_changed(root.data.id, self.card_hovered);
+    }
+
+    changed toast_visible => {
+        if (!self.toast_visible) {
+            root.dragging = false;
+            root.drag_offset_y = 0px;
+            root.hover_changed(root.data.id, false);
+        }
+    }
+
+    // One-shot next-frame trigger so new cards mount hidden above the top edge before entering.
+    enter-timer := Timer {
+        interval: 1ms;
+        running: Motion.enabled && !root.entered && !root.data.exiting;
+        triggered => {
+            self.running = false;
+            root.entered = true;
+        }
+    }
+
+    changed gen => {
+        if (root.toast_visible && !root.stack_expanded && !root.dragging) {
+            auto-dismiss-timer.restart();
+        }
+    }
+
+    // 0% CPU when idle: runs ONLY while visible, not expanded/hovered, and not dragged.
+    auto-dismiss-timer := Timer {
+        interval: root.data.duration_ms * 1ms;
+        running: root.toast_visible && !root.stack_expanded && !root.dragging && root.data.duration_ms > 0;
+        triggered => {
+            self.running = false;
+            root.dismiss(root.data.id);
+        }
+    }
+
+    width: root.card_w + 16px;
+    height: root.card_h + 20px; // 8px top badge margin + 58px card + 12px bottom hover bridge
+    x: (root.host_width - self.width) / 2;
+    y: root.rest_card_y - 54px;
+    opacity: 0.0;
+    background: transparent;
+
+    states [
+        shown when root.toast_visible : {
+            y: root.rest_card_y - 8px + root.drag_offset_y;
+            opacity: 1.0;
+            in {
+                animate y { duration: Motion.enabled ? Motion.toast-enter-y-duration : 0ms; easing: Motion.ease-spring; }
+                animate opacity { duration: Motion.enabled ? Motion.toast-enter-opacity-duration : 0ms; easing: Motion.ease-out; }
+            }
+            out {
+                animate y { duration: Motion.enabled ? Motion.toast-exit-y-duration : 0ms; easing: Motion.ease-exit; }
+                animate opacity { duration: Motion.enabled ? Motion.toast-exit-opacity-duration : 0ms; easing: ease-in; }
+            }
+        }
+        retracting when root.data.exiting || root.suppressed || !root.is_in_visible_limit : {
+            y: root.rest_card_y - 44px;
+            opacity: 0.0;
+        }
+    ]
+
+    // Card surface + bottom invisible hover bridge TouchArea (interactive when visible)
+    card-touch := TouchArea {
+        x: 8px + root.inset_x;
+        y: 8px;
+        width: root.card_w - root.inset_x * 2;
+        height: root.stack_expanded ? (root.card_h + 12px) : root.card_h;
+        enabled: root.toast_visible;
+        mouse-cursor: root.dragging ? grabbing : grab;
+
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                root.dragging = true;
+                root.drag_start_y = self.mouse-y;
+                root.drag_offset_y = 0px;
+            } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                if (root.dragging) {
+                    root.dragging = false;
+                    if (root.drag_offset_y <= -28px) {
+                        root.dismiss(root.data.id);
+                    } else {
+                        root.drag_offset_y = 0px;
+                    }
+                }
+            }
+        }
+
+        moved => {
+            if (root.dragging) {
+                if (self.mouse-y < root.drag_start_y) {
+                    root.drag_offset_y = self.mouse-y - root.drag_start_y;
+                } else {
+                    root.drag_offset_y = (self.mouse-y - root.drag_start_y) * 0.22;
+                }
+            }
+        }
+    }
+
+    // Visible Sonner Light Card Surface (stepped inset creates depth without relayouting inner text)
+    card-shell := Rectangle {
+        x: 8px + root.inset_x;
+        y: 8px;
+        width: root.card_w - root.inset_x * 2;
+        height: root.card_h;
+        border-radius: 14px;
+        background: (!root.stack_expanded && root.clamped_depth == 2) ? #F7F8F8
+            : ((!root.stack_expanded && root.clamped_depth == 1) ? #FBFCFC : #FFFFFF);
+        border-width: 1px;
+        border-color: #E4E7E7;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-blur: 7px;
+        drop-shadow-color: #1A2423.with-alpha(root.is_front ? 0.12 : 0.08);
+        clip: true;
+
+        animate x, width {
+            duration: Motion.enabled ? 240ms : 0ms;
+            easing: Motion.ease-out;
+        }
+        animate background {
+            duration: Motion.enabled ? 180ms : 0ms;
+            easing: ease;
+        }
+
+        // Fixed-width inner row: zero text re-wrap or re-rasterization while card shell insets!
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 0px;
+            width: root.card_w;
+            height: parent.height;
+            background: transparent;
+            opacity: (root.is_front || root.stack_expanded) ? 1.0 : 0.0;
+            animate opacity {
+                duration: Motion.enabled ? 180ms : 0ms;
+                easing: ease;
+            }
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 10px;
+
+                // Crisp 18x18px Solid Semantic Icon / Live Spinner (omitted for minimal "default" variant)
+                if root.data.variant != "default" : VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        background: transparent;
+
+                        if root.data.variant == "loading" : Rectangle {
+                            x: 2px;
+                            y: 2px;
+                            width: 16px;
+                            height: 16px;
+                            border-radius: 8px;
+                            border-width: 2px;
+                            border-color: #52605E33;
+                            background: transparent;
+
+                            property <angle> spin_a: (Motion.enabled && root.toast_visible)
+                                ? (mod(animation-tick() / 1ms, 850) / 850 * 360deg)
+                                : -90deg;
+
+                            for seg in [0, 1, 2, 3, 4, 5, 6] : Rectangle {
+                                property <angle> a: parent.spin_a + seg * 12deg;
+                                x: 6.9px + 6.9px * Math.cos(a);
+                                y: 6.9px + 6.9px * Math.sin(a);
+                                width: 2.2px;
+                                height: 2.2px;
+                                border-radius: 1.1px;
+                                background: #52605E;
+                            }
+                        }
+                        if root.data.variant == "error" : ToastErrorIcon {
+                            x: 1px; y: 1px;
+                            icon_size: 18px;
+                            icon_color: #B91C1C;
+                        }
+                        if root.data.variant == "warning" : ToastWarningIcon {
+                            x: 1px; y: 1px;
+                            icon_size: 18px;
+                            icon_color: #9A6700;
+                        }
+                        if root.data.variant == "info" : ToastInfoIcon {
+                            x: 1px; y: 1px;
+                            icon_size: 18px;
+                            icon_color: #1A2423;
+                        }
+                        if root.data.variant != "loading" && root.data.variant != "error" && root.data.variant != "warning" && root.data.variant != "info" : ToastSuccessIcon {
+                            x: 1px; y: 1px;
+                            icon_size: 18px;
+                            icon_color: #15803D;
+                        }
+                    }
+                }
+
+                // Title + Optional Detail (Monospace for paths/URLs/commands)
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    alignment: center;
+                    spacing: 3px;
+
+                    Text {
+                        text: root.data.title;
+                        font-family: Theme.font-sans;
+                        font-size: 13.5px;
+                        font-weight: 600;
+                        color: #1A2423;
+                        overflow: elide;
+                    }
+
+                    if root.data.detail != "" : Text {
+                        text: root.data.detail;
+                        font-family: root.data.detail_mono ? Theme.font-mono : Theme.font-sans;
+                        font-size: 12px;
+                        font-weight: 400;
+                        color: #52605E;
+                        overflow: elide;
+                    }
+                }
+
+                // Optional Cancel / Later + Primary Action Buttons
+                if root.data.cancel_label != "" || root.data.action_label != "" : HorizontalLayout {
+                    spacing: 6px;
+
+                    if root.data.cancel_label != "" : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: cnl-txt.preferred-width + 18px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: cnl-touch.has-hover ? #E5EAEA : #F1F4F4;
+
+                            cnl-txt := Text {
+                                text: root.data.cancel_label;
+                                font-family: Theme.font-sans;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                                color: #1A2423;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            cnl-touch := TouchArea {
+                                enabled: root.toast_visible && (root.is_front || root.stack_expanded);
+                                mouse-cursor: pointer;
+                                changed has-hover => { root.cancel_hovered = self.has-hover; }
+                                clicked => { root.dismiss(root.data.id); }
+                            }
+                        }
+                    }
+
+                    if root.data.action_label != "" : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: act-txt.preferred-width + 20px;
+                            height: 28px;
+                            border-radius: 8px;
+                            background: act-touch.has-hover ? #2C3B39 : #1A2423;
+
+                            act-txt := Text {
+                                text: root.data.action_label;
+                                font-family: Theme.font-sans;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                color: #FFFFFF;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            act-touch := TouchArea {
+                                enabled: root.toast_visible && (root.is_front || root.stack_expanded);
+                                mouse-cursor: pointer;
+                                changed has-hover => { root.action_hovered = self.has-hover; }
+                                clicked => { root.action_clicked(root.data.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Hover-Reveal Floating Circular Dismiss Button (top-left Sonner badge)
+    close-badge := Rectangle {
+        property <bool> show_close: root.toast_visible && (root.is_front || root.stack_expanded) && root.card_hovered;
+        x: 2px + root.inset_x;
+        y: 2px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: close-touch.has-hover ? #F1F4F4 : #FFFFFF;
+        border-width: 1px;
+        border-color: #E4E7E7;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: #1A24231A;
+        opacity: self.show_close ? 1.0 : 0.0;
+        visible: self.show_close || self.opacity > 0.0;
+
+        animate opacity {
+            duration: Motion.enabled ? 140ms : 0ms;
+            easing: ease;
+        }
+
+        CloseIcon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            icon_size: 11px;
+            icon_color: close-touch.has-hover ? #1A2423 : #52605E;
+        }
+
+        close-touch := TouchArea {
+            enabled: root.toast_visible && (root.is_front || root.stack_expanded);
+            mouse-cursor: pointer;
+            clicked => { root.dismiss(root.data.id); }
+        }
+    }
+}
+
+export component ToastStack inherits Rectangle {
+    in property <[ToastData]> toasts: [];
+    in property <bool> suppressed: false;
+    in-out property <int> hovered_toast_id: -1;
+    out property <bool> stack_expanded: root.hovered_toast_id >= 0 && root.toasts.length > 0 && !root.suppressed;
+
+    callback dismiss_toast(int);
+    callback toast_action_clicked(int);
+
+    background: transparent;
+
+    // Render oldest -> newest so newest (stack_depth == 0) always paints in front!
+    for item in root.toasts : ToastCard {
+        data: item;
+        host_width: root.width;
+        stack_expanded: root.stack_expanded;
+        suppressed: root.suppressed;
+        dismiss(id) => { root.dismiss_toast(id); }
+        action_clicked(id) => { root.toast_action_clicked(id); }
+        hover_changed(id, hovered) => {
+            if (hovered) {
+                root.hovered_toast_id = id;
+            } else if (root.hovered_toast_id == id) {
+                root.hovered_toast_id = -1;
+            }
+        }
+    }
+}

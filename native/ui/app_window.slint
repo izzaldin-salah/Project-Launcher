@@ -5,11 +5,11 @@ import { Theme } from "theme.slint";
 import {
     ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
     ActivityEventData, StackNavItem, EditorCardItem,
-    OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption
+    OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption, ToastData
 } from "components.slint";
 import {
     AppGridIcon, ListRowsIcon, RefreshIcon, FolderPlusIcon, SearchIcon,
-    CheckCircleIcon, CloseIcon
+    CloseIcon
 } from "icons.slint";
 import { Sidebar } from "sidebar.slint";
 import { WorkingNowCard } from "working_now_card.slint";
@@ -21,6 +21,7 @@ import { CustomizeModal } from "customize_modal.slint";
 import { OnboardingModal } from "onboarding_modal.slint";
 import { ActivityPopover } from "activity_popover.slint";
 import { TrayOverlay } from "tray_overlay.slint";
+import { ToastStack } from "toast_stack.slint";
 
 component HeaderToolbar inherits HorizontalLayout {
     in-out property <string> view_mode: "grid";
@@ -403,8 +404,17 @@ export component AppWindow inherits Window {
     in-out property <bool> global_shortcut_enabled: true;
     in-out property <string> global_shortcut_keys: "Ctrl+Shift+P";
     in-out property <bool> recording_shortcut: false;
+    in-out property <string> shortcut_error: "";
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
+    in-out property <bool> auto_check_updates: true;
+    in property <string> app_version: "1.5.0";
+    in property <string> update_state: "idle";
+    in property <string> update_version: "";
+    in property <string> update_size_label: "";
+    in property <string> update_status_text: "";
+    in property <int> update_progress: 0;
+    in property <bool> update_is_installed: true;
 
     // Drawer / Active Dev Server Panel State
     in-out property <bool> workspace_open: false;
@@ -443,6 +453,7 @@ export component AppWindow inherits Window {
 
     // Popovers, Modals, Overlays & Toast
     in-out property <bool> activity_open: false;
+    in-out property <int> unread_notification_count: 0;
     in-out property <bool> customize_modal_open: false;
     in-out property <string> customize_project_path: "";
     in-out property <string> customize_project_folder: "";
@@ -473,6 +484,7 @@ export component AppWindow inherits Window {
 
     in-out property <string> copied_project_path: "";
     in-out property <string> launched_project_path: "";
+    in property <[ToastData]> toasts: [];
     in-out property <string> toast_message: "";
     in-out property <string> toast_detail: "";
     in-out property <string> toast_type: "";
@@ -545,6 +557,16 @@ export component AppWindow inherits Window {
     callback open_external_url(string);
     callback copy_external_url(string);
     callback refresh_project_git();
+    callback dismiss_toast(int);
+    callback dismiss_front_toast();
+    callback toast_action_clicked(int);
+    callback notification_center_opened();
+    callback clear_activity_events();
+    callback auto_check_updates_toggled(bool);
+    callback check_for_updates();
+    callback download_and_install_update();
+    callback cancel_update_download();
+    callback open_update_release_notes();
 
     // Dynamic responsive grid columns sized for max 404px x 224px cards
     property <length> canvas_width: root.width - 268px;
@@ -614,6 +636,10 @@ export component AppWindow inherits Window {
                     root.close_workspace();
                     return accept;
                 }
+                if (root.toast_visible) {
+                    root.dismiss_front_toast();
+                    return accept;
+                }
                 return reject;
             }
             return reject;
@@ -630,7 +656,8 @@ export component AppWindow inherits Window {
                 pinned_count: root.pinned_count;
                 running_count: root.running_processes.length;
                 watched_folder_count: root.watched_folder_count;
-                recent_event_count: root.activity_events.length;
+                unread_count: root.unread_notification_count;
+                update_available: root.update_state == "available" || root.update_state == "downloading" || root.update_state == "installing";
                 stack_counts: root.stack_counts;
 
                 select_section(sec) => {
@@ -665,7 +692,15 @@ export component AppWindow inherits Window {
                 }
 
                 toggle_activity_popover => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
                     root.activity_open = !root.activity_open;
+                    if (root.activity_open) {
+                        root.unread_notification_count = 0;
+                        root.notification_center_opened();
+                    }
                 }
             }
 
@@ -700,7 +735,7 @@ export component AppWindow inherits Window {
                                 alignment: start;
                                 spacing: 26px;
 
-                                // Editorial Serif Page Header (wraps toolbar below title when canvas < 680px)
+                                // Page Header (wraps toolbar below title when canvas < 680px)
                                 VerticalLayout {
                                     vertical-stretch: 0;
                                     spacing: 12px;
@@ -713,10 +748,10 @@ export component AppWindow inherits Window {
                                             horizontal-stretch: 1;
                                             min-width: 0px;
                                             text: root.header_title;
-                                            font-family: Theme.font-serif;
-                                            font-size: 40px;
-                                            font-weight: 500;
-                                            letter-spacing: -0.8px;
+                                            font-family: Theme.font-sans;
+                                            font-size: 36px;
+                                            font-weight: 600;
+                                            letter-spacing: -0.4px;
                                             color: #1A1D1F;
                                             vertical-alignment: center;
                                             overflow: elide;
@@ -798,9 +833,10 @@ export component AppWindow inherits Window {
 
                                             Text {
                                                 text: root.active_section == "working" ? "No pinned workspaces yet" : "No matching projects found";
-                                                font-family: Theme.font-serif;
-                                                font-size: 22px;
-                                                font-weight: 500;
+                                                font-family: Theme.font-sans;
+                                                font-size: 20px;
+                                                font-weight: 600;
+                                                letter-spacing: -0.3px;
                                                 color: #1A1D1F;
                                                 horizontal-alignment: center;
                                             }
@@ -970,8 +1006,17 @@ export component AppWindow inherits Window {
                                     global_shortcut_enabled: root.global_shortcut_enabled;
                                     global_shortcut_keys: root.global_shortcut_keys;
                                     recording_shortcut <=> root.recording_shortcut;
+                                    shortcut_error: root.shortcut_error;
                                     startup_enabled: root.startup_enabled;
                                     animations_enabled: root.animations_enabled;
+                                    auto_check_updates: root.auto_check_updates;
+                                    app_version: root.app_version;
+                                    update_state: root.update_state;
+                                    update_version: root.update_version;
+                                    update_size_label: root.update_size_label;
+                                    update_status_text: root.update_status_text;
+                                    update_progress: root.update_progress;
+                                    update_is_installed: root.update_is_installed;
                                     terminal_shell <=> root.terminal_shell;
                                     terminal_executable <=> root.terminal_executable;
                                     terminal_arguments <=> root.terminal_arguments;
@@ -988,6 +1033,11 @@ export component AppWindow inherits Window {
                                     global_shortcut_reset => { root.global_shortcut_reset(); }
                                     startup_toggled(v) => { root.startup_toggled(v); }
                                     animations_toggled(v) => { root.animations_toggled(v); }
+                                    auto_check_updates_toggled(v) => { root.auto_check_updates_toggled(v); }
+                                    check_for_updates => { root.check_for_updates(); }
+                                    download_and_install_update => { root.download_and_install_update(); }
+                                    cancel_update_download => { root.cancel_update_download(); }
+                                    open_update_release_notes => { root.open_update_release_notes(); }
                                     terminal_shell_changed(s) => { root.terminal_shell_changed(s); }
                                     browse_terminal => { root.browse_terminal(); }
                                     save_terminal => { root.save_terminal(); }
@@ -1016,14 +1066,15 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Quick Actions & Dev Server Drawer (max 640px right panel: crisp 18px settle + fade)
+        // Quick Actions & Dev Server Slide-Over Drawer (CPU-optimized solid right-edge slide; zero offscreen opacity buffer or blur)
         drawer-scrim := Rectangle {
+            property <float> panel_progress: root.workspace_open ? 1.0 : 0.0;
+            animate panel_progress { duration: Motion.drawer-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
             width: parent.width;
             height: parent.height;
-            background: #00000059;
-            opacity: root.workspace_open ? 1.0 : 0.0;
-            visible: root.workspace_open || self.opacity > 0.0;
-            animate opacity { duration: Motion.drawer-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            background: root.workspace_open ? #0B121159 : transparent;
+            visible: root.workspace_open || self.panel_progress > 0.0;
 
             TouchArea {
                 enabled: root.workspace_open;
@@ -1033,18 +1084,24 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.workspace_open || drawer-scrim.opacity > 0.0 : Rectangle {
+            if root.workspace_open || drawer-scrim.panel_progress > 0.0 : Rectangle {
                 property <length> panel_w: min(640px, parent.width - 60px);
-                x: parent.width - self.panel_w + (Motion.enabled ? (1.0 - drawer-scrim.opacity) * 18px : 0px);
+                x: parent.width - self.panel_w * (Motion.enabled ? drawer-scrim.panel_progress : (root.workspace_open ? 1.0 : 0.0));
                 y: 0px;
                 width: self.panel_w;
                 height: parent.height;
                 background: #FAFAFA;
                 border-width: 1px;
                 border-color: #EAEBEB;
-                drop-shadow-offset-x: -4px;
-                drop-shadow-blur: 14px;
-                drop-shadow-color: #0000001F;
+
+                // Lightweight zero-blur left-edge elevation shadow
+                Rectangle {
+                    x: -12px;
+                    y: 0px;
+                    width: 12px;
+                    height: parent.height;
+                    background: @linear-gradient(90deg, #0F181700 0%, #0F18171C 100%);
+                }
 
                 TouchArea { enabled: root.workspace_open; }
 
@@ -1104,25 +1161,28 @@ export component AppWindow inherits Window {
 
         // Bell Activity Popover (trigger-anchored emergence from sidebar bell)
         activity-scrim := Rectangle {
+            property <float> progress: root.activity_open ? 1.0 : 0.0;
+            animate progress { duration: Motion.popover-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
             width: parent.width;
             height: parent.height;
             background: transparent;
-            opacity: root.activity_open ? 1.0 : 0.0;
-            visible: root.activity_open || self.opacity > 0.0;
-            animate opacity { duration: Motion.popover-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            visible: root.activity_open || self.progress > 0.0;
 
             TouchArea {
                 enabled: root.activity_open;
                 clicked => { root.activity_open = false; }
             }
 
-            if root.activity_open || activity-scrim.opacity > 0.0 : ActivityPopover {
-                x: 284px - (Motion.enabled ? (1.0 - activity-scrim.opacity) * 10px : 0px);
-                y: 64px - (Motion.enabled ? (1.0 - activity-scrim.opacity) * 8px : 0px);
+            if root.activity_open || activity-scrim.progress > 0.0 : ActivityPopover {
+                x: 284px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 10px : 0px);
+                y: 64px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 8px : 0px);
+                opacity: Motion.enabled ? activity-scrim.progress : 1.0;
                 running_processes: root.running_processes;
                 activity_events: root.activity_events;
 
                 close => { root.activity_open = false; }
+                clear_events => { root.clear_activity_events(); }
                 inspect_server(p) => {
                     root.activity_open = false;
                     root.open_workspace(p);
@@ -1133,18 +1193,21 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Customize Project Modal (synchronized dim scrim + 12px settle)
+        // Customize Project Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
         customize-scrim := Rectangle {
+            property <float> backdrop_alpha: root.customize_modal_open ? 1.0 : 0.0;
+            property <float> panel_progress: root.customize_modal_open ? 1.0 : 0.0;
+            animate backdrop_alpha { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            animate panel_progress { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
             width: parent.width;
             height: parent.height;
-            background: #00000073;
-            opacity: root.customize_modal_open ? 1.0 : 0.0;
-            visible: root.customize_modal_open || self.opacity > 0.0;
-            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            background: #0B1211.with-alpha(0.45 * self.backdrop_alpha);
+            visible: root.customize_modal_open || self.backdrop_alpha > 0.0 || self.panel_progress > 0.0;
 
-            if root.customize_modal_open || customize-scrim.opacity > 0.0 : CustomizeModal {
+            if root.customize_modal_open || customize-scrim.panel_progress > 0.0 : CustomizeModal {
                 open: root.customize_modal_open;
-                progress: customize-scrim.opacity;
+                progress: customize-scrim.panel_progress;
                 width: parent.width;
                 height: parent.height;
                 project_path: root.customize_project_path;
@@ -1178,7 +1241,7 @@ export component AppWindow inherits Window {
             background: transparent;
             opacity: root.tray_overlay_open ? 1.0 : 0.0;
             visible: root.tray_overlay_open || self.opacity > 0.0;
-            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            animate opacity { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
             if root.tray_overlay_open || tray-scrim.opacity > 0.0 : TrayOverlay {
                 width: parent.width;
@@ -1191,18 +1254,21 @@ export component AppWindow inherits Window {
             }
         }
 
-        // First-Run Onboarding Preferences Modal (3 steps: Folder -> Editor -> Terminal)
+        // First-Run Onboarding Preferences Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
         onboarding-scrim := Rectangle {
+            property <float> backdrop_alpha: root.onboarding_open ? 1.0 : 0.0;
+            property <float> panel_progress: root.onboarding_open ? 1.0 : 0.0;
+            animate backdrop_alpha { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            animate panel_progress { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
             width: parent.width;
             height: parent.height;
-            background: #171E1B7A;
-            opacity: root.onboarding_open ? 1.0 : 0.0;
-            visible: root.onboarding_open || self.opacity > 0.0;
-            animate opacity { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            background: #0B1211.with-alpha(0.45 * self.backdrop_alpha);
+            visible: root.onboarding_open || self.backdrop_alpha > 0.0 || self.panel_progress > 0.0;
 
-            if root.onboarding_open || onboarding-scrim.opacity > 0.0 : OnboardingModal {
+            if root.onboarding_open || onboarding-scrim.panel_progress > 0.0 : OnboardingModal {
                 open: root.onboarding_open;
-                progress: onboarding-scrim.opacity;
+                progress: onboarding-scrim.panel_progress;
                 width: parent.width;
                 height: parent.height;
                 step <=> root.onboarding_step;
@@ -1234,61 +1300,14 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Action Confirmation Toast (interruptible bottom slide + fade)
-        toast-card := Rectangle {
-            opacity: root.toast_visible ? 1.0 : 0.0;
-            visible: root.toast_visible || self.opacity > 0.0;
-            x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - 24px + (Motion.enabled ? (1.0 - self.opacity) * 16px : 0px);
-            width: min(460px, max(260px, toast-row.preferred-width));
-            height: toast-row.preferred-height;
-            border-radius: Theme.radius-toast;
-            background: #16201F;
-            border-width: 1px;
-            border-color: root.toast_type == "error" ? #FCA5A5 : #FFFFFF1F;
-            drop-shadow-offset-y: 6px;
-            drop-shadow-blur: 14px;
-            drop-shadow-color: #00000033;
-            animate opacity { duration: Motion.toast-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
-
-            toast-row := HorizontalLayout {
-                padding-left: 16px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px;
-                spacing: 10px;
-
-                CheckCircleIcon {
-                    y: 2px;
-                    icon_size: 16px;
-                    icon_color: root.toast_type == "error" ? #FCA5A5 : #B8F230;
-                }
-
-                VerticalLayout {
-                    horizontal-stretch: 1; min-width: 0px; spacing: 2px;
-                    Text {
-                        text: root.toast_message;
-                        font-family: Theme.font-sans;
-                        font-size: 13px;
-                        font-weight: 500;
-                        color: #FFFFFF;
-                        wrap: word-wrap;
-                    }
-                    if root.toast_detail != "" : Text {
-                        text: root.toast_detail;
-                        font-family: Theme.font-mono;
-                        font-size: 12px;
-                        font-weight: 400;
-                        color: #FFFFFFA6;
-                        overflow: elide;
-                    }
-                }
-
-                Rectangle {
-                    width: 22px; height: 22px; border-radius: Theme.radius-icon;
-                    background: t-cl.has-hover ? #FFFFFF14 : transparent;
-                    animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
-                    CloseIcon { x: 4px; y: 4px; icon_size: 14px; icon_color: t-cl.has-hover ? #FFFFFF : #FFFFFF80; }
-                    t-cl := TouchArea { enabled: root.toast_visible; mouse-cursor: pointer; clicked => { root.toast_visible = false; } }
-                }
-            }
+        // Top-Center Sonner 3-Card Toast Stack (suppressed when Bell Activity Popover is open)
+        toast-stack := ToastStack {
+            width: parent.width;
+            height: parent.height;
+            toasts: root.toasts;
+            suppressed: root.activity_open;
+            dismiss_toast(id) => { root.dismiss_toast(id); }
+            toast_action_clicked(id) => { root.toast_action_clicked(id); }
         }
     }
 }

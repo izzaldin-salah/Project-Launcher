@@ -1,4 +1,5 @@
 #include "app_window.h"
+#include "app_updater.hpp"
 #include "config.hpp"
 #include "project_manager.hpp"
 #include "project_scanner.hpp"
@@ -18,7 +19,9 @@
 #include <cstdio>
 #include <cwchar>
 #include <fstream>
+#include <functional>
 #include <memory>
+#include <thread>
 
 namespace {
 slint::Color parse_color(const std::string& hex) {
@@ -49,6 +52,50 @@ std::string editor_icon_id(const DetectedIDE& ed, bool is_custom) {
     if (ed.name == "System default") return "system";
     return "custom";
 }
+std::string format_bytes(std::uint64_t bytes) {
+    char buf[64];
+    if (bytes >= 1024ULL * 1024ULL) {
+        std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+        return buf;
+    }
+    if (bytes >= 1024ULL) {
+        std::snprintf(buf, sizeof(buf), "%.0f KB", static_cast<double>(bytes) / 1024.0);
+        return buf;
+    }
+    return std::to_string(bytes) + " B";
+}
+std::int64_t now_epoch_seconds() {
+    return std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
+bool looks_like_mono_detail(const std::string& detail) {
+    if (detail.empty()) return false;
+    return detail.find('\\') != std::string::npos
+        || detail.find("://") != std::string::npos
+        || (detail.size() >= 2 && detail[0] == '~' && detail[1] == '/');
+}
+std::string middle_truncate_path(const std::string& raw, size_t max_len = 40) {
+    if (raw.size() <= max_len || raw.find("://") != std::string::npos) return raw;
+    const bool has_back = raw.find('\\') != std::string::npos;
+    const bool has_fwd = raw.find('/') != std::string::npos;
+    if (!has_back && !has_fwd) return raw;
+    const char sep = has_back ? '\\' : '/';
+    std::vector<std::string> parts;
+    size_t pos = 0;
+    while (pos <= raw.size()) {
+        const size_t next = raw.find(sep, pos);
+        const std::string seg = next == std::string::npos ? raw.substr(pos) : raw.substr(pos, next - pos);
+        if (!seg.empty()) parts.push_back(seg);
+        if (next == std::string::npos) break;
+        pos = next + 1;
+    }
+    if (parts.size() <= 2) return raw;
+    const std::string sep_str(1, sep);
+    const std::string ellipsis = "\xE2\x80\xA6";
+    const std::string two_tail = parts.front() + sep_str + ellipsis + sep_str + parts[parts.size() - 2] + sep_str + parts.back();
+    if (two_tail.size() <= max_len) return two_tail;
+    return parts.front() + sep_str + ellipsis + sep_str + parts.back();
+}
 }
 
 class AppController {
@@ -58,6 +105,10 @@ public:
 
     ~AppController() {
         alive->store(false);
+        update_cancel.store(true);
+        auto_update_timer.stop();
+        update_exit_timer.stop();
+        if (update_worker.joinable()) update_worker.join();
         workspace.reset();
         watcher.reset();
         scanner.reset();
@@ -68,8 +119,23 @@ public:
         }
     }
 
+    void set_updater_hooks(std::shared_ptr<AppUpdater::Hooks> hooks) {
+        updater_hooks = std::move(hooks);
+        const bool installed = (updater_hooks && updater_hooks->is_installed_app)
+            ? updater_hooks->is_installed_app()
+            : AppUpdater::is_installed_via_installer();
+        app->set_update_is_installed(installed);
+    }
+
+    bool is_update_busy() const { return update_busy.load(); }
+
     void initialize(bool minimized) {
         update_motion_preference();
+        app->set_toasts(toast_model);
+        app->set_app_version(AppUpdater::current_version().c_str());
+        app->set_auto_check_updates(config.auto_check_updates);
+        app->set_update_is_installed(AppUpdater::is_installed_via_installer());
+        AppUpdater::cleanup_old_updates(updates_root());
         const auto username = Win32Utils::to_utf8(Win32Utils::get_current_user_name());
         app->set_user_name(username.c_str());
         app->set_user_initials(Win32Utils::first_character(username).c_str());
@@ -93,6 +159,18 @@ public:
         WorkspaceController::Hooks hooks;
         hooks.save = [this](LauncherConfig value) { return save_config(std::move(value)); };
         hooks.toast = [this](std::string message, bool error) { toast(message, error); };
+        hooks.toast_rich = [this](std::string title, std::string detail, bool error, bool mono) {
+            return push_toast(title, detail, error ? ToastKind::Error : ToastKind::Success, "", {}, "", mono);
+        };
+        hooks.toast_loading = [this](std::string title, std::string detail, bool mono) {
+            return push_toast(title, detail, ToastKind::Loading, "", {}, "", mono);
+        };
+        hooks.morph_toast = [this](int id, std::string title, std::string detail, bool error, bool mono, bool push_if_missing) {
+            update_toast(id, title, detail, error ? ToastKind::Error : ToastKind::Success, "", {}, "", mono, push_if_missing);
+        };
+        hooks.toast_action = [this](std::string title, std::string detail, std::string action_label, std::function<void()> cb) {
+            push_toast(title, detail, ToastKind::Info, action_label, std::move(cb));
+        };
         hooks.event = [this](std::string label, std::string detail) { push_event(std::move(label), std::move(detail)); };
         hooks.refresh = [this] { refresh_lists(); };
         hooks.pick_folder = [this](std::wstring& path) { return Win32Utils::pick_folder(hwnd, path); };
@@ -136,7 +214,181 @@ public:
         if (hwnd) SetForegroundWindow(hwnd);
     }
 
+    enum class ToastKind { Default, Success, Warning, Error, Info, Loading };
+
+    int push_toast(const std::string& title, const std::string& detail = "",
+                   ToastKind kind = ToastKind::Success, const std::string& action_label = "",
+                   std::function<void()> on_action = {}, const std::string& cancel_label = "",
+                   bool force_mono = false) {
+        if (app->get_activity_open()) {
+            clear_toasts();
+            return 0;
+        }
+        const std::string variant = kind == ToastKind::Loading ? "loading"
+            : (kind == ToastKind::Error ? "error"
+            : (kind == ToastKind::Warning ? "warning"
+            : (kind == ToastKind::Info ? "info"
+            : (kind == ToastKind::Default ? "default" : "success"))));
+        const int duration_ms = kind == ToastKind::Loading
+            ? 0
+            : (!action_label.empty() ? 4500 : (kind == ToastKind::Error ? 3600 : 2400));
+        const bool mono = force_mono || looks_like_mono_detail(detail);
+        const std::string display_detail = mono ? middle_truncate_path(detail) : detail;
+
+        // Deduplicate identical active toast in-place and restart its timer.
+        for (size_t i = active_toasts.size(); i > 0; --i) {
+            const size_t idx = i - 1;
+            auto& existing = active_toasts[idx];
+            if (!existing.exiting && existing.title == title && existing.detail == display_detail && existing.variant == variant) {
+                existing.action_label = action_label;
+                existing.cancel_label = cancel_label;
+                existing.on_action = std::move(on_action);
+                existing.duration_ms = duration_ms;
+                existing.generation += 1;
+                toast_model->set_row_data(idx, to_toast_data(existing));
+                sync_toast_summary();
+                app->window().request_redraw();
+                return existing.id;
+            }
+        }
+
+        const bool immediate = !app->get_motion_enabled();
+        const int assigned_id = next_toast_id++;
+        active_toasts.push_back(ManagedToast{
+            assigned_id,
+            title,
+            display_detail,
+            mono,
+            variant,
+            action_label,
+            cancel_label,
+            std::move(on_action),
+            duration_ms,
+            immediate,
+            false,
+            1,
+            0,
+            {}
+        });
+        toast_model->push_back(to_toast_data(active_toasts.back()));
+        recompute_toast_depths();
+        sync_toast_summary();
+        schedule_toast_cleanup();
+        app->window().request_redraw();
+        return assigned_id;
+    }
+
+    int update_toast(int id, const std::string& title, const std::string& detail = "",
+                     ToastKind kind = ToastKind::Success, const std::string& action_label = "",
+                     std::function<void()> on_action = {}, const std::string& cancel_label = "",
+                     bool force_mono = false, bool push_if_missing = true) {
+        if (app->get_activity_open()) {
+            clear_toasts();
+            return 0;
+        }
+        const std::string variant = kind == ToastKind::Loading ? "loading"
+            : (kind == ToastKind::Error ? "error"
+            : (kind == ToastKind::Warning ? "warning"
+            : (kind == ToastKind::Info ? "info"
+            : (kind == ToastKind::Default ? "default" : "success"))));
+        const int duration_ms = kind == ToastKind::Loading
+            ? 0
+            : (!action_label.empty() ? 4500 : (kind == ToastKind::Error ? 3600 : 2400));
+        const bool mono = force_mono || looks_like_mono_detail(detail);
+        const std::string display_detail = mono ? middle_truncate_path(detail) : detail;
+
+        if (id > 0) {
+            for (size_t i = 0; i < active_toasts.size(); ++i) {
+                auto& existing = active_toasts[i];
+                if (existing.id == id && !existing.exiting) {
+                    existing.title = title;
+                    existing.detail = display_detail;
+                    existing.detail_mono = mono;
+                    existing.variant = variant;
+                    existing.action_label = action_label;
+                    existing.cancel_label = cancel_label;
+                    existing.on_action = std::move(on_action);
+                    existing.duration_ms = duration_ms;
+                    existing.generation += 1;
+                    toast_model->set_row_data(i, to_toast_data(existing));
+                    sync_toast_summary();
+                    app->window().request_redraw();
+                    return existing.id;
+                }
+            }
+        }
+        if (!push_if_missing) return 0;
+        return push_toast(title, detail, kind, action_label, std::move(on_action), cancel_label, force_mono);
+    }
+
+    void dismiss_toast(int id) {
+        size_t idx = active_toasts.size();
+        for (size_t i = 0; i < active_toasts.size(); ++i) {
+            if (active_toasts[i].id == id) { idx = i; break; }
+        }
+        if (idx >= active_toasts.size() || active_toasts[idx].exiting) return;
+        if (!app->get_motion_enabled()) {
+            active_toasts.erase(active_toasts.begin() + static_cast<ptrdiff_t>(idx));
+            toast_model->erase(idx);
+            recompute_toast_depths();
+            sync_toast_summary();
+            schedule_toast_cleanup();
+            return;
+        }
+        active_toasts[idx].exiting = true;
+        active_toasts[idx].remove_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+        // Mutate the existing row in-place so Slint runs the 200ms upward retract animation.
+        toast_model->set_row_data(idx, to_toast_data(active_toasts[idx]));
+        recompute_toast_depths();
+        sync_toast_summary();
+        schedule_toast_cleanup();
+    }
+
+    void dismiss_front_toast() {
+        for (size_t i = active_toasts.size(); i > 0; --i) {
+            if (!active_toasts[i - 1].exiting) {
+                dismiss_toast(active_toasts[i - 1].id);
+                return;
+            }
+        }
+    }
+
+    void trigger_toast_action(int id) {
+        const auto it = std::find_if(active_toasts.begin(), active_toasts.end(),
+            [&](const ManagedToast& t) { return t.id == id; });
+        if (it == active_toasts.end()) return;
+        auto callback = std::move(it->on_action);
+        dismiss_toast(id);
+        if (callback) callback();
+    }
+
+    void clear_toasts() {
+        toast_cleanup_timer.stop();
+        if (active_toasts.empty() && toast_model->row_count() == 0 && !app->get_toast_visible()) return;
+        active_toasts.clear();
+        while (toast_model->row_count() > 0) {
+            toast_model->erase(toast_model->row_count() - 1);
+        }
+        sync_toast_summary();
+    }
+
 private:
+    struct ManagedToast {
+        int id = 0;
+        std::string title;
+        std::string detail;
+        bool detail_mono = false;
+        std::string variant = "success";
+        std::string action_label;
+        std::string cancel_label;
+        std::function<void()> on_action;
+        int duration_ms = 2400;
+        bool entered = false;
+        bool exiting = false;
+        int generation = 1;
+        int stack_depth = 0;
+        std::chrono::steady_clock::time_point remove_at{};
+    };
     slint::ComponentHandle<AppWindow> app;
     LauncherConfig& config;
     ProjectManager projects;
@@ -154,9 +406,187 @@ private:
     std::vector<DetectedIDE> editor_options;
     std::string selected_custom;
     std::vector<ActivityEventData> activity_events;
+    int unread_activity_count = 0;
     std::vector<std::wstring> onboarding_folder_paths;
     std::wstring onboarding_picker_dir;
-    slint::Timer toast_timer;
+    std::vector<ManagedToast> active_toasts;
+    std::shared_ptr<slint::VectorModel<ToastData>> toast_model = std::make_shared<slint::VectorModel<ToastData>>();
+    int next_toast_id = 1;
+    slint::Timer toast_cleanup_timer;
+    slint::Timer feedback_clear_timer;
+    slint::Timer auto_update_timer;
+    slint::Timer update_exit_timer;
+    std::shared_ptr<AppUpdater::Hooks> updater_hooks;
+    std::atomic_bool update_busy{false};
+    std::atomic_bool update_cancel{false};
+    std::thread update_worker;
+    UpdateReleaseInfo available_update;
+    std::string last_notified_update_version;
+    int update_toast_id = 0;
+
+    std::filesystem::path updates_root() const {
+        return config.settings_file.empty()
+            ? LauncherConfig::get_config_dir()
+            : config.settings_file.parent_path();
+    }
+
+    void open_settings_and_update() {
+        app->set_activity_open(false);
+        start_update_download();
+    }
+
+    void start_update_check(bool user_initiated) {
+        if (update_busy.exchange(true)) return;
+        if (update_worker.joinable()) update_worker.join();
+
+        app->set_update_state("checking");
+        app->set_update_status_text("Checking GitHub Releases…");
+
+        const std::string cur_ver = AppUpdater::current_version();
+        auto hooks = updater_hooks;
+        auto guard = alive;
+        update_worker = std::thread([this, guard, cur_ver, hooks, user_initiated] {
+            auto res = AppUpdater::check_latest_release(cur_ver, hooks.get());
+            slint::invoke_from_event_loop([this, guard, res = std::move(res), user_initiated]() mutable {
+                if (!guard->load()) return;
+                update_busy.store(false);
+                if (!res.ok) {
+                    if (user_initiated) {
+                        app->set_update_state("error");
+                        app->set_update_status_text(res.error.c_str());
+                        push_toast("Could not check for updates", res.error, ToastKind::Error);
+                    } else {
+                        app->set_update_state(available_update.version.empty() ? "idle" : "available");
+                        app->set_update_status_text("");
+                    }
+                    return;
+                }
+
+                config.last_update_check = now_epoch_seconds();
+                config.save();
+
+                if (res.update_available) {
+                    available_update = std::move(res.release);
+                    app->set_update_state("available");
+                    app->set_update_version(available_update.version.c_str());
+                    app->set_update_size_label(available_update.installer_size > 0
+                        ? format_bytes(available_update.installer_size).c_str() : "");
+                    app->set_update_status_text(available_update.installer_url.empty()
+                        ? "Available on GitHub Releases"
+                        : "SHA-256 verified installer ready to download");
+
+                    if (user_initiated || last_notified_update_version != available_update.version) {
+                        last_notified_update_version = available_update.version;
+                        push_event("Update available: v" + available_update.version,
+                                   "Open Settings to download and install");
+                        push_toast("Update available · v" + available_update.version,
+                                   "Launchdeck v" + available_update.version + " is ready to install",
+                                   ToastKind::Info, "Update", [this] { open_settings_and_update(); }, "Later");
+                    }
+                } else {
+                    available_update = {};
+                    app->set_update_state("up_to_date");
+                    app->set_update_version("");
+                    app->set_update_size_label("");
+                    app->set_update_status_text("");
+                }
+            });
+        });
+    }
+
+    void start_update_download() {
+        if (available_update.version.empty()) return;
+        if (available_update.installer_url.empty()) {
+            const std::string target = available_update.release_url.empty()
+                ? AppUpdater::releases_page_url() : available_update.release_url;
+            if (!Win32Utils::open_http_url(Win32Utils::to_wstring(target), hwnd)) {
+                toast("Could not open release notes in browser.", true);
+            }
+            return;
+        }
+        if (update_busy.exchange(true)) return;
+        if (update_worker.joinable()) update_worker.join();
+
+        update_cancel.store(false);
+        app->set_update_state("downloading");
+        app->set_update_progress(0);
+        app->set_update_status_text("Fetching SHA-256 checksums…");
+
+        const UpdateReleaseInfo release = available_update;
+        update_toast_id = push_toast("Downloading Launchdeck v" + release.version + "…",
+                                     "Verifying SHA-256 signature from GitHub Releases",
+                                     ToastKind::Loading);
+        const std::filesystem::path root_dir = updates_root();
+        auto hooks = updater_hooks;
+        auto guard = alive;
+        update_worker = std::thread([this, guard, release, root_dir, hooks] {
+            auto progress_cb = [this, guard, ver = release.version](std::uint64_t downloaded, std::uint64_t total, int percent) {
+                std::string label;
+                if (total > 0) {
+                    label = format_bytes(downloaded) + " / " + format_bytes(total) + " (" + std::to_string(percent) + "%)";
+                } else {
+                    label = format_bytes(downloaded) + " downloaded";
+                }
+                slint::invoke_from_event_loop([this, guard, ver, percent, label = std::move(label)] {
+                    if (!guard->load()) return;
+                    if (text(app->get_update_state()) != "downloading") return;
+                    app->set_update_progress(percent);
+                    app->set_update_status_text(label.c_str());
+                    if (update_toast_id > 0) {
+                        update_toast(update_toast_id, "Downloading Launchdeck v" + ver + "…", label,
+                                     ToastKind::Loading, "", {}, "", true, false);
+                    }
+                });
+            };
+            auto dl = AppUpdater::download_and_verify_installer(release, root_dir, progress_cb, update_cancel, hooks.get());
+            slint::invoke_from_event_loop([this, guard, release, hooks, dl = std::move(dl)]() mutable {
+                if (!guard->load()) return;
+                update_busy.store(false);
+                if (dl.cancelled) {
+                    app->set_update_state("available");
+                    app->set_update_progress(0);
+                    app->set_update_status_text("Download cancelled");
+                    if (update_toast_id > 0) dismiss_toast(update_toast_id);
+                    update_toast_id = 0;
+                    return;
+                }
+                if (!dl.ok) {
+                    app->set_update_state("available");
+                    app->set_update_progress(0);
+                    app->set_update_status_text(dl.error.c_str());
+                    update_toast(update_toast_id, "Update download failed", dl.error, ToastKind::Error);
+                    update_toast_id = 0;
+                    return;
+                }
+
+                app->set_update_state("installing");
+                app->set_update_progress(100);
+                app->set_update_status_text("SHA-256 verified · Starting installer…");
+
+                const bool silent_relaunch = (hooks && hooks->is_installed_app)
+                    ? hooks->is_installed_app()
+                    : AppUpdater::is_installed_via_installer();
+                std::string launch_err;
+                if (!AppUpdater::launch_installer(dl.installer_path, silent_relaunch, launch_err, hooks.get())) {
+                    app->set_update_state("available");
+                    app->set_update_status_text(launch_err.c_str());
+                    update_toast(update_toast_id, "Could not launch installer", launch_err, ToastKind::Error);
+                    update_toast_id = 0;
+                    return;
+                }
+
+                update_toast(update_toast_id, "Update verified · v" + release.version,
+                             "SHA-256 matched. Ready to restart and install.", ToastKind::Success);
+                update_toast_id = 0;
+                push_event("Installing Launchdeck v" + release.version, "Verified SHA-256");
+                if (!hooks) {
+                    update_exit_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(150), [this] {
+                        exit_app();
+                    });
+                }
+            });
+        });
+    }
 
     static int count_direct_subfolders(const std::filesystem::path& dir, int limit = 200) {
         std::error_code ec;
@@ -307,6 +737,10 @@ private:
         activity_events.insert(activity_events.begin(), std::move(item));
         if (activity_events.size() > 25) activity_events.resize(25);
         app->set_activity_events(std::make_shared<slint::VectorModel<ActivityEventData>>(activity_events));
+        if (!app->get_activity_open()) {
+            ++unread_activity_count;
+            app->set_unread_notification_count(unread_activity_count);
+        }
     }
 
     void attach_native_window(bool minimized) {
@@ -349,6 +783,14 @@ private:
         config.startup = Win32Utils::is_run_at_startup_enabled();
         refresh_editors();
         if (minimized && config.minimize_to_tray && tray_registered) hide_to_tray();
+
+        // Schedule a quiet background update check (at most once every 12 hours) for real desktop sessions.
+        constexpr std::int64_t kAutoCheckCooldownSeconds = 12 * 3600;
+        if (config.auto_check_updates && (now_epoch_seconds() - config.last_update_check) >= kAutoCheckCooldownSeconds) {
+            auto_update_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(4000), [this] {
+                if (config.auto_check_updates) start_update_check(false);
+            });
+        }
     }
 
     void update_motion_preference() {
@@ -358,17 +800,111 @@ private:
         app->set_motion_enabled(config.animations_enabled && (enabled != FALSE));
     }
 
-    void toast(const std::string& message, bool error = false, const std::string& detail = "") {
-        app->set_toast_message(message.c_str());
-        app->set_toast_detail(detail.c_str());
-        app->set_toast_type(error ? "error" : "copied");
-        app->set_toast_visible(true);
-        toast_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(error ? 5000 : 2200), [this] {
-            app->set_toast_visible(false);
+    static ToastData to_toast_data(const ManagedToast& t) {
+        return ToastData{
+            t.id,
+            t.title.c_str(),
+            t.detail.c_str(),
+            t.detail_mono,
+            t.variant.c_str(),
+            t.action_label.c_str(),
+            t.cancel_label.c_str(),
+            t.duration_ms,
+            t.entered,
+            t.exiting,
+            t.generation,
+            t.stack_depth
+        };
+    }
+
+    void recompute_toast_depths() {
+        constexpr int kMaxVisibleToasts = 3;
+        int depth = 0;
+        const auto evict_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+        for (size_t i = active_toasts.size(); i > 0; --i) {
+            const size_t idx = i - 1;
+            auto& t = active_toasts[idx];
+            if (t.exiting) continue;
+            bool changed = false;
+            if (t.stack_depth != depth) {
+                t.stack_depth = depth;
+                changed = true;
+            }
+            if (depth >= kMaxVisibleToasts) {
+                t.exiting = true;
+                t.remove_at = evict_at;
+                changed = true;
+            }
+            if (changed && idx < toast_model->row_count()) {
+                toast_model->set_row_data(idx, to_toast_data(t));
+            }
+            ++depth;
+        }
+    }
+
+    void sync_toast_summary() {
+        bool any_active = false;
+        const ManagedToast* front = nullptr;
+        for (size_t i = active_toasts.size(); i > 0; --i) {
+            if (!active_toasts[i - 1].exiting) {
+                any_active = true;
+                front = &active_toasts[i - 1];
+                break;
+            }
+        }
+        app->set_toast_visible(any_active);
+        if (front) {
+            app->set_toast_message(front->title.c_str());
+            app->set_toast_detail(front->detail.c_str());
+            app->set_toast_type(front->variant.c_str());
+        } else {
+            app->set_toast_message("");
             app->set_toast_detail("");
+            app->set_toast_type("");
+        }
+    }
+
+    void schedule_toast_cleanup() {
+        const auto now = std::chrono::steady_clock::now();
+        bool has_exiting = false;
+        auto earliest = now;
+        for (const auto& t : active_toasts) {
+            if (!t.exiting) continue;
+            if (!has_exiting || t.remove_at < earliest) {
+                earliest = t.remove_at;
+                has_exiting = true;
+            }
+        }
+        if (!has_exiting) {
+            toast_cleanup_timer.stop();
+            return;
+        }
+        const auto remaining = earliest > now
+            ? std::chrono::duration_cast<std::chrono::milliseconds>(earliest - now)
+            : std::chrono::milliseconds(1);
+        toast_cleanup_timer.start(slint::TimerMode::SingleShot, remaining, [this] {
+            const auto cutoff = std::chrono::steady_clock::now();
+            for (size_t i = active_toasts.size(); i > 0; --i) {
+                const size_t idx = i - 1;
+                if (active_toasts[idx].exiting && active_toasts[idx].remove_at <= cutoff) {
+                    active_toasts.erase(active_toasts.begin() + static_cast<ptrdiff_t>(idx));
+                    toast_model->erase(idx);
+                }
+            }
+            sync_toast_summary();
+            schedule_toast_cleanup();
+        });
+    }
+
+    void schedule_feedback_clear() {
+        feedback_clear_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(1800), [this] {
             app->set_copied_project_path("");
             app->set_launched_project_path("");
         });
+    }
+
+    void toast(const std::string& message, bool error = false, const std::string& detail = "") {
+        push_toast(message, detail, error ? ToastKind::Error : ToastKind::Success);
     }
 
     bool save_config(LauncherConfig candidate) {
@@ -561,12 +1097,13 @@ private:
     void apply_global_shortcut(const std::string& new_spec) {
         Win32Utils::GlobalHotkey parsed;
         if (!Win32Utils::parse_global_hotkey(new_spec, parsed)) {
-            toast("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).", true);
+            app->set_shortcut_error("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).");
             return;
         }
         const std::string previous_spec = config.global_shortcut_keys;
         if (parsed.canonical == previous_spec) {
             app->set_recording_shortcut(false);
+            app->set_shortcut_error("");
             app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
             if (config.global_shortcut && !hotkey_registered) {
                 hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
@@ -582,7 +1119,7 @@ private:
                 hotkey_registered = Win32Utils::register_global_hotkey(hwnd, previous_spec);
                 app->set_recording_shortcut(false);
                 app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
-                toast(parsed.canonical + " is already in use or unavailable.", true);
+                app->set_shortcut_error((parsed.canonical + " is already in use or unavailable.").c_str());
                 return;
             }
             hotkey_registered = true;
@@ -599,6 +1136,7 @@ private:
             return;
         }
         app->set_recording_shortcut(false);
+        app->set_shortcut_error("");
         app->set_global_shortcut_keys(config.global_shortcut_keys.c_str());
         toast("Global shortcut updated: " + config.global_shortcut_keys);
     }
@@ -625,7 +1163,7 @@ private:
         });
         candidate.custom_editors.push_back(editor);
         candidate.default_ide = editor.name;
-        if (save_config(std::move(candidate))) { refresh_editors(); toast("Custom editor saved"); }
+        if (save_config(std::move(candidate))) { refresh_editors(); }
     }
 
     void open_project(const slint::SharedString& path) {
@@ -636,14 +1174,20 @@ private:
         }
         std::string error;
         if (!IDELauncher::launch(config.default_ide, Win32Utils::to_wstring(text(path)), executable, arguments, error)) {
-            toast(error, true); return;
+            push_toast(short_editor(config.default_ide) + " could not open project", error, ToastKind::Error, "Choose editor", [this] {
+                app->set_activity_open(false);
+                app->set_workspace_open(false);
+                app->set_active_section("settings");
+            });
+            return;
         }
         app->set_launched_project_path(path);
+        schedule_feedback_clear();
         const auto pname = std::filesystem::path(Win32Utils::to_wstring(text(path))).filename().wstring();
+        const bool recorded = projects.record_launch(text(path));
         push_event("Launched in " + short_editor(config.default_ide), Win32Utils::to_utf8(pname));
-        toast("Opened in " + short_editor(config.default_ide), false, text(path));
-        if (!projects.record_launch(text(path))) toast("Editor opened, but recent history could not be saved.", true);
         refresh_lists();
+        if (!recorded) push_toast("Editor opened, but recent history could not be saved.", "", ToastKind::Warning);
     }
 
     void add_extra_folder(const std::wstring& folder_path) {
@@ -654,7 +1198,7 @@ private:
             return;
         }
         if (Win32Utils::same_path(norm, config.projects_root)) {
-            toast("That folder is already your primary PROJECTS root.", true);
+            push_toast("Folder already watched", "That folder is already your primary PROJECTS root.", ToastKind::Warning);
             return;
         }
         auto candidate = config;
@@ -663,28 +1207,55 @@ private:
         })) candidate.added_projects.push_back(norm);
         if (save_config(std::move(candidate))) {
             push_event("Added watched folder", Win32Utils::to_utf8(norm));
-            toast("Added watched folder", false, Win32Utils::to_utf8(norm));
             request_scan();
         }
     }
 
     void wire_callbacks() {
+        app->on_dismiss_toast([this](int id) { dismiss_toast(id); });
+        app->on_dismiss_front_toast([this] { dismiss_front_toast(); });
+        app->on_toast_action_clicked([this](int id) { trigger_toast_action(id); });
+        app->on_notification_center_opened([this] {
+            unread_activity_count = 0;
+            app->set_unread_notification_count(0);
+            clear_toasts();
+        });
+        app->on_clear_activity_events([this] {
+            activity_events.clear();
+            unread_activity_count = 0;
+            app->set_unread_notification_count(0);
+            app->set_activity_events(std::make_shared<slint::VectorModel<ActivityEventData>>());
+        });
         app->on_search_changed([this](slint::SharedString query) { app->set_search_query(query); refresh_lists(); });
-        app->on_section_changed([this](slint::SharedString) { app->set_workspace_open(false); refresh_lists(); });
+        app->on_section_changed([this](slint::SharedString) {
+            app->set_workspace_open(false);
+            app->set_shortcut_error("");
+            refresh_lists();
+        });
         app->on_stack_filter_changed([this](slint::SharedString st) { app->set_stack_filter(st); refresh_lists(); });
         app->on_view_mode_changed([this](slint::SharedString mode) {
             auto candidate = config; candidate.view_mode = text(mode);
             if (!save_config(std::move(candidate))) app->set_view_mode(config.view_mode.c_str());
         });
         app->on_toggle_pin([this](slint::SharedString path) {
-            const bool pinned_now = projects.toggle_pin(text(path));
-            if (!projects.last_error.empty()) toast(projects.last_error, true);
-            else toast(pinned_now ? "Pinned to Working now" : "Removed from Working now", false, text(path));
+            const std::string p = text(path);
+            const bool pinned_now = projects.toggle_pin(p);
             refresh_lists();
+            if (!projects.last_error.empty()) {
+                toast(projects.last_error, true);
+            } else if (!pinned_now) {
+                push_toast("Removed from Working now", p, ToastKind::Info, "Undo", [this, p] {
+                    if (projects.toggle_pin(p)) {
+                        refresh_lists();
+                    }
+                });
+            }
         });
         app->on_copy_path([this](slint::SharedString path) {
             if (Win32Utils::copy_to_clipboard(Win32Utils::to_wstring(text(path)), hwnd)) {
-                app->set_copied_project_path(path); toast("Path copied to clipboard", false, text(path));
+                app->set_copied_project_path(path);
+                schedule_feedback_clear();
+                push_toast("Path copied to clipboard", text(path), ToastKind::Success);
             } else toast("Could not copy the path. The clipboard may be busy; try again.", true);
         });
         app->on_open_project([this](slint::SharedString path) { open_project(path); });
@@ -704,23 +1275,28 @@ private:
         });
         app->on_add_folder_path([this](slint::SharedString p) { add_extra_folder(Win32Utils::to_wstring(text(p))); });
         app->on_remove_folder_path([this](slint::SharedString p) {
-            if (config.remove_added_project(Win32Utils::to_wstring(text(p)))) {
-                push_event("Removed watched folder", text(p));
-                toast("Removed watched folder");
+            const std::string folder_utf8 = text(p);
+            const std::wstring folder_w = Win32Utils::to_wstring(folder_utf8);
+            if (config.remove_added_project(folder_w)) {
+                push_event("Removed watched folder", folder_utf8);
                 request_scan();
+                push_toast("Removed watched folder", folder_utf8, ToastKind::Info, "Undo", [this, folder_w] {
+                    add_extra_folder(folder_w);
+                });
             }
         });
         app->on_editor_selection_changed([this](int index) {
             if (index < 0) { save_editor(); return; }
             if (static_cast<size_t>(index) >= editor_options.size()) return;
             if (!editor_options[index].is_available) {
-                toast("That editor is unavailable. Browse to its executable or choose an installed editor.", true);
-                refresh_editors(); return;
+                refresh_editors();
+                push_toast(short_editor(editor_options[index].name) + " is not installed",
+                           "Install it or choose another editor.", ToastKind::Warning);
+                return;
             }
             auto candidate = config; candidate.default_ide = editor_options[index].name;
             if (save_config(std::move(candidate))) {
                 refresh_editors();
-                toast("Default editor saved: " + short_editor(config.default_ide));
             }
         });
         app->on_browse_editor([this] {
@@ -731,14 +1307,14 @@ private:
             }
         });
         app->on_save_editor([this] { save_editor(); });
-        app->on_detect_editors([this] { refresh_editors(); toast("Editor list refreshed"); });
+        app->on_detect_editors([this] { refresh_editors(); });
         app->on_remove_editor([this] {
             if (selected_custom.empty()) return;
             auto candidate = config;
             std::erase_if(candidate.custom_editors, [&](const auto& item) { return item.name == selected_custom; });
             candidate.default_ide = "System default";
             candidate.custom_ide_path.clear(); candidate.custom_ide_args.clear();
-            if (save_config(std::move(candidate))) { refresh_editors(); toast("Custom editor removed"); }
+            if (save_config(std::move(candidate))) { refresh_editors(); }
         });
         app->on_minimize_to_tray_requested([this] {
             if (tray_registered) hide_to_tray();
@@ -749,13 +1325,14 @@ private:
             if (!Win32Utils::set_run_at_startup(enabled)) { toast("Windows could not update launch at startup.", true); return; }
             auto candidate = config; candidate.startup = enabled;
             if (!save_config(std::move(candidate))) Win32Utils::set_run_at_startup(previous);
-            else toast("Windows startup preference saved");
             app->set_startup_enabled(config.startup);
         });
         app->on_global_shortcut_toggled([this](bool enabled) {
             app->set_recording_shortcut(false);
+            app->set_shortcut_error("");
             if (enabled && !hotkey_registered && !Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys)) {
-                toast(config.global_shortcut_keys + " is already in use or unavailable.", true); return;
+                app->set_shortcut_error((config.global_shortcut_keys + " is already in use or unavailable.").c_str());
+                return;
             }
             if (!enabled) Win32Utils::unregister_global_hotkey(hwnd);
             const auto previous = hotkey_registered;
@@ -764,11 +1341,12 @@ private:
             if (!save_config(std::move(candidate))) {
                 if (previous) hotkey_registered = Win32Utils::register_global_hotkey(hwnd, config.global_shortcut_keys);
                 else { Win32Utils::unregister_global_hotkey(hwnd); hotkey_registered = false; }
-            } else toast("Global hotkey preference saved");
+            }
             app->set_global_shortcut_enabled(config.global_shortcut);
         });
         app->on_global_shortcut_recording_changed([this](bool recording) {
             if (recording) {
+                app->set_shortcut_error("");
                 if (hotkey_registered) {
                     Win32Utils::unregister_global_hotkey(hwnd);
                     hotkey_registered = false;
@@ -782,7 +1360,7 @@ private:
             bool is_modifier_only = false;
             if (!Win32Utils::build_global_hotkey_from_event(ctrl, alt, shift, text(key), hk, is_modifier_only)) {
                 if (is_modifier_only) return;
-                toast("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).", true);
+                app->set_shortcut_error("Include Ctrl or Alt with a key (e.g. Ctrl+Alt+L).");
                 return;
             }
             apply_global_shortcut(hk.canonical);
@@ -801,7 +1379,7 @@ private:
             if (!save_config(std::move(candidate))) {
                 if (previous) tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck");
                 else { Win32Utils::remove_tray_icon(hwnd); tray_registered = false; }
-            } else toast("System tray preference saved");
+            }
             app->set_tray_enabled(config.minimize_to_tray);
         });
         app->on_animations_toggled([this](bool enabled) {
@@ -812,7 +1390,25 @@ private:
             }
             app->set_animations_enabled(config.animations_enabled);
             update_motion_preference();
-            toast(config.animations_enabled ? "UI animations enabled" : "UI animations disabled");
+        });
+        app->on_auto_check_updates_toggled([this](bool enabled) {
+            auto candidate = config; candidate.auto_check_updates = enabled;
+            if (!save_config(std::move(candidate))) {
+                app->set_auto_check_updates(config.auto_check_updates);
+                return;
+            }
+            app->set_auto_check_updates(config.auto_check_updates);
+            if (!config.auto_check_updates) auto_update_timer.stop();
+        });
+        app->on_check_for_updates([this] { start_update_check(true); });
+        app->on_download_and_install_update([this] { start_update_download(); });
+        app->on_cancel_update_download([this] { update_cancel.store(true); });
+        app->on_open_update_release_notes([this] {
+            const std::string target = available_update.release_url.empty()
+                ? AppUpdater::releases_page_url() : available_update.release_url;
+            if (!Win32Utils::open_http_url(Win32Utils::to_wstring(target), hwnd)) {
+                toast("Could not open release notes in browser.", true);
+            }
         });
         app->on_open_customize_modal([this](slint::SharedString path) {
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
@@ -844,14 +1440,12 @@ private:
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             if (!projects.set_nickname(text(path), text(name))) { toast("The nickname could not be saved.", true); return; }
             if (!config.set_project_preset(wpath, { text(ic), text(col) })) { toast("Project appearance could not be saved.", true); return; }
-            toast("Project appearance updated", false, "Saved to settings.json");
             refresh_lists();
         });
         app->on_reset_customization([this](slint::SharedString path) {
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             projects.set_nickname(text(path), "");
             config.set_project_preset(wpath, {}, true);
-            toast("Default appearance restored");
             refresh_lists();
         });
         app->on_open_onboarding([this] { open_onboarding(); });
@@ -901,10 +1495,9 @@ private:
         app->on_onboarding_detect_editors([this] {
             refresh_onboarding_editors(false);
             refresh_editors();
-            toast("Editor list refreshed");
         });
         app->on_onboarding_editor_unavailable([this](slint::SharedString lbl) {
-            toast(text(lbl) + " not found on this machine", true);
+            push_toast(text(lbl) + " is not installed", "Install it or choose another editor.", ToastKind::Warning);
         });
         app->on_onboarding_browse_custom_editor([this] {
             std::wstring picked;
@@ -999,7 +1592,6 @@ private:
             update_directory();
             restart_watcher();
             request_scan();
-            toast(editor_label + " · " + term_label);
         });
     }
 
@@ -1034,6 +1626,8 @@ private:
 
 #ifndef PROJECT_LAUNCHER_NO_ENTRYPOINT
 int main() {
+    // Use the lightweight CPU software renderer (~20 MB RAM instead of ~220 MB for D3D12/OpenGL).
+    // Callers can still override via SLINT_BACKEND (e.g. SLINT_BACKEND=winit-skia).
     if (!std::getenv("SLINT_BACKEND")) _putenv_s("SLINT_BACKEND", "winit-software");
     int argc = 0;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);

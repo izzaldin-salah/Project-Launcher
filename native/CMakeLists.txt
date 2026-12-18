@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProjectLauncher VERSION 1.4.0 LANGUAGES CXX)
+set(LAUNCHER_APP_VERSION "1.5.0" CACHE STRING "Launchdeck semantic version (e.g. 1.5.0)")
+string(REGEX REPLACE "^[vV]" "" _launcher_ver_clean "${LAUNCHER_APP_VERSION}")
+if(_launcher_ver_clean MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+    set(_launcher_ver_major "${CMAKE_MATCH_1}")
+    set(_launcher_ver_minor "${CMAKE_MATCH_2}")
+    set(_launcher_ver_patch "${CMAKE_MATCH_3}")
+else()
+    set(_launcher_ver_clean "1.5.0")
+    set(_launcher_ver_major 1)
+    set(_launcher_ver_minor 5)
+    set(_launcher_ver_patch 0)
+endif()
+project(ProjectLauncher VERSION ${_launcher_ver_major}.${_launcher_ver_minor}.${_launcher_ver_patch} LANGUAGES CXX)
 if(NOT WIN32)
     message(FATAL_ERROR "Project Launcher requires Windows 10/11 x64")
 endif()
@@ -9,11 +21,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Slint 1.18 REQUIRED)
 
 add_library(launcher_core STATIC
-    src/config.cpp src/win32_utils.cpp src/ide_launcher.cpp
+    src/config.cpp src/win32_utils.cpp src/ide_launcher.cpp src/app_updater.cpp
     src/project_manager.cpp src/fs_watcher.cpp src/project_scanner.cpp src/local_url.cpp src/process_manager.cpp src/native_process.cpp src/terminal_launcher.cpp src/git_status.cpp)
 target_include_directories(launcher_core PUBLIC include src)
-target_compile_definitions(launcher_core PUBLIC UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(launcher_core PUBLIC comctl32 ole32 shell32 shlwapi user32 advapi32 uuid ws2_32 gdi32)
+target_compile_definitions(launcher_core PUBLIC
+    UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
+    LAUNCHER_APP_VERSION="${_launcher_ver_clean}"
+    LAUNCHER_VER_MAJOR=${_launcher_ver_major}
+    LAUNCHER_VER_MINOR=${_launcher_ver_minor}
+    LAUNCHER_VER_PATCH=${_launcher_ver_patch}
+    LAUNCHER_GITHUB_REPO="izzaldin-salah/Project-Launcher")
+target_link_libraries(launcher_core PUBLIC comctl32 ole32 shell32 shlwapi user32 advapi32 uuid ws2_32 gdi32 winhttp bcrypt)
 if(MSVC)
     target_compile_options(launcher_core PUBLIC /utf-8 /W4 /EHsc /Zc:__cplusplus)
 elseif(MINGW)
@@ -48,7 +66,7 @@ add_custom_command(TARGET ProjectLauncher POST_BUILD
 install(TARGETS ProjectLauncher RUNTIME DESTINATION .)
 install(FILES $<TARGET_RUNTIME_DLLS:ProjectLauncher> DESTINATION .)
 install(FILES README.md DESTINATION .)
-install(FILES assets/OFL-PlayfairDisplay.txt assets/OFL-PlusJakartaSans.txt assets/OFL-JetBrainsMono.txt DESTINATION licenses)
+install(FILES assets/OFL-IBMPlex.txt DESTINATION licenses)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -108,7 +126,7 @@ if(BUILD_TESTING)
             $<TARGET_RUNTIME_DLLS:ui_tests> $<TARGET_FILE_DIR:ui_tests>
         COMMAND_EXPAND_LISTS)
     add_test(NAME ui_tests COMMAND ui_tests)
-    set_tests_properties(ui_tests PROPERTIES TIMEOUT 30)
+    set_tests_properties(ui_tests PROPERTIES TIMEOUT 90)
     add_executable(window_lifecycle_tests tests/window_lifecycle_tests.cpp)
     target_link_libraries(window_lifecycle_tests PRIVATE launcher_core launcher_ui launcher_workspace)
     add_custom_command(TARGET window_lifecycle_tests POST_BUILD

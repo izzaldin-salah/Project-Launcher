@@ -12,6 +12,7 @@ component PrimaryNavRow inherits Rectangle {
     in property <int> count: 0;
     in property <bool> active: false;
     in property <bool> lime_badge: false;
+    in property <bool> show_dot: false;
     callback clicked();
 
     height: 40px;
@@ -66,6 +67,14 @@ component PrimaryNavRow inherits Rectangle {
                 vertical-alignment: center;
             }
         }
+
+        if root.count == 0 && root.show_dot : Rectangle {
+            width: 8px;
+            height: 8px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            background: #B8F230;
+        }
     }
 
     touch := TouchArea {
@@ -81,7 +90,8 @@ export component Sidebar inherits Rectangle {
     in property <int> pinned_count: 0;
     in property <int> running_count: 0;
     in property <int> watched_folder_count: 1;
-    in property <int> recent_event_count: 0;
+    in property <int> unread_count: 0;
+    in property <bool> update_available: false;
     in property <[StackNavItem]> stack_counts: [];
 
     in-out property <bool> stacks_open: true;
@@ -90,7 +100,7 @@ export component Sidebar inherits Rectangle {
     callback select_stack(string);
     callback toggle_activity_popover();
 
-    property <int> bell_count: root.running_count > 0 ? root.running_count : root.recent_event_count;
+    property <int> bell_count: root.unread_count;
 
     width: 268px;
     background: @linear-gradient(180deg, #1A2423 0%, #151F1E 50%, #111919 100%);
@@ -113,10 +123,10 @@ export component Sidebar inherits Rectangle {
                     width: parent.width;
                     height: parent.height;
                     text: "Launchdeck";
-                    font-family: Theme.font-serif;
-                    font-size: 25px;
-                    font-weight: 500;
-                    letter-spacing: -0.25px;
+                    font-family: Theme.font-sans;
+                    font-size: 24px;
+                    font-weight: 600;
+                    letter-spacing: -0.4px;
                     color: brand-touch.has-hover ? #FFFFFF : #F4F5F4;
                     vertical-alignment: center;
                 }
@@ -233,6 +243,7 @@ export component Sidebar inherits Rectangle {
                 PrimaryNavRow {
                     label: "Settings";
                     count: 0;
+                    show_dot: root.update_available;
                     active: root.active_section == "settings";
                     clicked => { root.select_section("settings"); }
                     SlidersIcon {

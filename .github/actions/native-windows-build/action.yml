@@ -6,6 +6,10 @@ inputs:
     description: CMake build directory relative to workspace root
     required: false
     default: native/build-ci
+  app-version:
+    description: Optional semantic version or git tag (e.g. v1.5.0) baked into ProjectLauncher.exe
+    required: false
+    default: ''
 
 outputs:
   build-directory:
@@ -57,10 +61,18 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         $env:PATH = "$env:UCRT64_BIN;$env:PATH"
-        cmake -S native -B "${{ inputs.build-directory }}" -G Ninja `
-          -DCMAKE_BUILD_TYPE=Release `
-          -DCMAKE_CXX_COMPILER=g++.exe `
-          -DSlint_DIR="C:/slint-sdk-1.18.1/lib/cmake/Slint"
+        $cmakeArgs = @(
+          '-S', 'native',
+          '-B', '${{ inputs.build-directory }}',
+          '-G', 'Ninja',
+          '-DCMAKE_BUILD_TYPE=Release',
+          '-DCMAKE_CXX_COMPILER=g++.exe',
+          '-DSlint_DIR=C:/slint-sdk-1.18.1/lib/cmake/Slint'
+        )
+        if ('${{ inputs.app-version }}') {
+          $cmakeArgs += "-DLAUNCHER_APP_VERSION=${{ inputs.app-version }}"
+        }
+        & cmake @cmakeArgs
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cmake --build "${{ inputs.build-directory }}" --parallel 2
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

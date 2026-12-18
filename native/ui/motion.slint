@@ -1,18 +1,29 @@
-// Shared motion tokens; synchronized with Windows animation effects.
+// Shared motion tokens; synchronized with Windows animation effects & Settings toggle.
+// Performance rule: animate only x, y, and opacity on floating surfaces & cards with text.
 export global Motion {
     in-out property <bool> enabled: true;
 
-    // Strong UI curves
-    out property <easing> ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    // Curves
+    out property <easing> ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    out property <easing> ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+    out property <easing> ease-exit: cubic-bezier(0.4, 0, 1, 1);
     out property <easing> ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    out property <easing> ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-    // Durations (all UI transitions < 300ms)
+    // Micro-interactions
     out property <duration> press-duration: 100ms;
     out property <duration> hover-duration: 150ms;
     out property <duration> toggle-duration: 180ms;
-    out property <duration> popover-duration: 180ms;
-    out property <duration> modal-duration: 200ms;
-    out property <duration> toast-duration: 200ms;
-    out property <duration> drawer-duration: 200ms;
+
+    // Overlays, modals, and drawers
+    out property <duration> backdrop-duration: 170ms;
+    out property <duration> modal-duration: 210ms;
+    out property <duration> drawer-duration: 210ms;
+    out property <duration> left-drawer-duration: 190ms;
+    out property <duration> popover-duration: 210ms;
+
+    // Top-center drop-down toast notifications
+    out property <duration> toast-enter-y-duration: 340ms;
+    out property <duration> toast-enter-opacity-duration: 220ms;
+    out property <duration> toast-exit-y-duration: 200ms;
+    out property <duration> toast-exit-opacity-duration: 180ms;
 }

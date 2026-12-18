@@ -94,16 +94,17 @@ export component OnboardingModal inherits Rectangle {
 
     card := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2 + (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
+        y: (parent.height - self.height) / 2 - (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
+        opacity: Motion.enabled ? root.progress : (root.open ? 1.0 : 0.0);
         width: min(520px, parent.width - 32px);
         height: dlg-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
         border-color: #E4E4E0;
         border-radius: Theme.radius-card;
-        drop-shadow-offset-y: 16px;
-        drop-shadow-blur: 32px;
-        drop-shadow-color: #171E1B38;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #0F1817.with-alpha(0.16);
         clip: true;
 
         TouchArea { enabled: root.open; }
@@ -188,10 +189,10 @@ export component OnboardingModal inherits Rectangle {
 
                     Text {
                         text: "Select folder";
-                        font-family: Theme.font-serif;
-                        font-size: 24px;
-                        font-weight: 500;
-                        letter-spacing: -0.4px;
+                        font-family: Theme.font-sans;
+                        font-size: 22px;
+                        font-weight: 600;
+                        letter-spacing: -0.3px;
                         color: #141A17;
                         vertical-alignment: center;
                     }
@@ -420,10 +421,10 @@ export component OnboardingModal inherits Rectangle {
 
                     Text {
                         text: "Project folder";
-                        font-family: Theme.font-serif;
-                        font-size: 24px;
-                        font-weight: 500;
-                        letter-spacing: -0.4px;
+                        font-family: Theme.font-sans;
+                        font-size: 22px;
+                        font-weight: 600;
+                        letter-spacing: -0.3px;
                         color: #141A17;
                         vertical-alignment: center;
                     }
@@ -671,10 +672,10 @@ export component OnboardingModal inherits Rectangle {
 
                     Text {
                         text: "Default editor";
-                        font-family: Theme.font-serif;
-                        font-size: 24px;
-                        font-weight: 500;
-                        letter-spacing: -0.4px;
+                        font-family: Theme.font-sans;
+                        font-size: 22px;
+                        font-weight: 600;
+                        letter-spacing: -0.3px;
                         color: #141A17;
                         vertical-alignment: center;
                     }
@@ -922,10 +923,10 @@ export component OnboardingModal inherits Rectangle {
 
                 Text {
                     text: "Terminal";
-                    font-family: Theme.font-serif;
-                    font-size: 24px;
-                    font-weight: 500;
-                    letter-spacing: -0.4px;
+                    font-family: Theme.font-sans;
+                    font-size: 22px;
+                    font-weight: 600;
+                    letter-spacing: -0.3px;
                     color: #141A17;
                 }
 
@@ -946,9 +947,11 @@ export component OnboardingModal inherits Rectangle {
                             padding-left: 14px; padding-right: 14px; spacing: 11px;
                             VerticalLayout {
                                 alignment: center;
-                                Rectangle {
-                                    width: 24px; height: 20px; border-radius: 4px; background: #2563EB;
-                                    TerminalIcon { x: 5px; y: 3px; icon_size: 14px; icon_color: #FFFFFF; }
+                                Image {
+                                    width: 24px;
+                                    height: 24px;
+                                    image-fit: contain;
+                                    source: @image-url("icons/term-powershell.svg");
                                 }
                             }
                             Text {
@@ -976,9 +979,11 @@ export component OnboardingModal inherits Rectangle {
                             padding-left: 14px; padding-right: 14px; spacing: 11px;
                             VerticalLayout {
                                 alignment: center;
-                                Rectangle {
-                                    width: 24px; height: 20px; border-radius: 4px; background: #1A2423;
-                                    TerminalIcon { x: 5px; y: 3px; icon_size: 14px; icon_color: #FFFFFF; }
+                                Image {
+                                    width: 24px;
+                                    height: 24px;
+                                    image-fit: contain;
+                                    source: @image-url("icons/term-cmd.svg");
                                 }
                             }
                             Text {
@@ -1011,7 +1016,17 @@ export component OnboardingModal inherits Rectangle {
                             padding-left: 14px; padding-right: 14px; spacing: 11px;
                             VerticalLayout {
                                 alignment: center;
-                                TerminalIcon { icon_size: 18px; icon_color: #1A2423; }
+                                Rectangle {
+                                    width: 24px;
+                                    height: 24px;
+                                    background: transparent;
+                                    TerminalIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon_size: 18px;
+                                        icon_color: #1A2423;
+                                    }
+                                }
                             }
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;

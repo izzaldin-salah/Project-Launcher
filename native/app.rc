@@ -1,10 +1,24 @@
 #include <windows.h>
 
+#ifndef LAUNCHER_VER_MAJOR
+#define LAUNCHER_VER_MAJOR 1
+#endif
+#ifndef LAUNCHER_VER_MINOR
+#define LAUNCHER_VER_MINOR 4
+#endif
+#ifndef LAUNCHER_VER_PATCH
+#define LAUNCHER_VER_PATCH 0
+#endif
+
+#define LAUNCHER_STR_HELPER(x) #x
+#define LAUNCHER_STR(x) LAUNCHER_STR_HELPER(x)
+#define LAUNCHER_FILE_VER_STR LAUNCHER_STR(LAUNCHER_VER_MAJOR) "." LAUNCHER_STR(LAUNCHER_VER_MINOR) "." LAUNCHER_STR(LAUNCHER_VER_PATCH) ".0"
+
 1 ICON "assets/app.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,4,0,0
-PRODUCTVERSION  1,4,0,0
+FILEVERSION     LAUNCHER_VER_MAJOR,LAUNCHER_VER_MINOR,LAUNCHER_VER_PATCH,0
+PRODUCTVERSION  LAUNCHER_VER_MAJOR,LAUNCHER_VER_MINOR,LAUNCHER_VER_PATCH,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0
 FILEOS          VOS__WINDOWS32
@@ -17,12 +31,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Launchdeck"
             VALUE "FileDescription", "Launchdeck for Windows"
-            VALUE "FileVersion", "1.4.0.0"
+            VALUE "FileVersion", LAUNCHER_FILE_VER_STR
             VALUE "InternalName", "ProjectLauncher"
             VALUE "LegalCopyright", "Copyright (C) 2026"
             VALUE "OriginalFilename", "ProjectLauncher.exe"
             VALUE "ProductName", "Launchdeck"
-            VALUE "ProductVersion", "1.4.0.0"
+            VALUE "ProductVersion", LAUNCHER_FILE_VER_STR
         END
     END
     BLOCK "VarFileInfo"

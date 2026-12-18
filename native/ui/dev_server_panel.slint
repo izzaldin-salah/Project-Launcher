@@ -298,12 +298,13 @@ export component DevServerBody inherits VerticalLayout {
 
                         // Inline Action Editor Form
                         if root.editor_open : Rectangle {
+                            height: form-col.preferred-height;
                             background: #F8F9F9;
                             border-width: 1px;
                             border-color: #EAEBEB;
                             border-radius: Theme.radius-subcard;
 
-                            VerticalLayout {
+                            form-col := VerticalLayout {
                                 padding: 16px;
                                 spacing: 12px;
 
@@ -500,7 +501,7 @@ export component DevServerBody inherits VerticalLayout {
                                         y: (parent.height - self.height) / 2;
                                         height: 32px;
 
-                                        if !act.detected : HorizontalLayout {
+                                        if !act.detected && !act.active : HorizontalLayout {
                                             spacing: 2px;
                                             Rectangle {
                                                 width: 28px; height: 32px; border-radius: Theme.radius-icon;
@@ -508,7 +509,7 @@ export component DevServerBody inherits VerticalLayout {
                                                 PencilIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #6C737A; }
                                                 ae-touch := TouchArea { mouse-cursor: pointer; clicked => { root.edit_action(act.id); } }
                                             }
-                                            if !act.active : Rectangle {
+                                            Rectangle {
                                                 width: 28px; height: 32px; border-radius: Theme.radius-icon;
                                                 background: ad-touch.has-hover ? #FEF2F2 : transparent;
                                                 TrashIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: ad-touch.has-hover ? #DC2626 : #9CA3AF; }
@@ -930,56 +931,63 @@ export component DevServerDrawer inherits Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
             horizontal-scrollbar-policy: always-off;
+            content-height: max(self.visible-height, drawer-content.preferred-height);
 
-            DevServerBody {
+            drawer-content := VerticalLayout {
                 width: drawer-scroll.visible-width;
-                is_drawer: true;
-                projects: root.projects;
-                running_processes: root.running_processes;
-                project_path: root.project_path;
-                project_name: root.project_name;
-                project_type: root.project_type;
-                project_color: root.project_color;
-                project_initial: root.project_initial;
-                project_preset_icon: root.project_preset_icon;
-                project_icon: root.project_icon;
-                project_has_icon: root.project_has_icon;
-                git_label: root.git_label;
-                actions: root.actions;
-                editor_open <=> root.editor_open;
-                draft_id <=> root.draft_id;
-                draft_name <=> root.draft_name;
-                draft_command <=> root.draft_command;
-                draft_directory <=> root.draft_directory;
-                draft_url <=> root.draft_url;
-                draft_managed <=> root.draft_managed;
-                draft_server <=> root.draft_server;
-                selected_action_id: root.selected_action_id;
-                selected_action_name: root.selected_action_name;
-                selected_action_command: root.selected_action_command;
-                selected_action_status: root.selected_action_status;
-                selected_action_active: root.selected_action_active;
-                selected_action_output: root.selected_action_output;
-                selected_action_note: root.selected_action_note;
-                selected_action_url: root.selected_action_url;
-                action_urls: root.action_urls;
-                action_url_index <=> root.action_url_index;
+                alignment: start;
 
-                select_project(p) => { root.select_project(p); }
-                new_action => { root.new_action(); }
-                edit_action(id) => { root.edit_action(id); }
-                delete_action(id) => { root.delete_action(id); }
-                select_action(id) => { root.select_action(id); }
-                save_action => { root.save_action(); }
-                browse_directory => { root.browse_directory(); }
-                run_action(id) => { root.run_action(id); }
-                stop_action(id) => { root.stop_action(id); }
-                stop_project_action(p, id) => { root.stop_project_action(p, id); }
-                open_browser(u) => { root.open_browser(u); }
-                copy_url(u) => { root.copy_url(u); }
-                clear_logs => { root.clear_logs(); }
-                url_selected(i) => { root.url_selected(i); }
-                refresh_git => { root.refresh_git(); }
+                DevServerBody {
+                    width: parent.width;
+                    height: self.preferred-height;
+                    is_drawer: true;
+                    projects: root.projects;
+                    running_processes: root.running_processes;
+                    project_path: root.project_path;
+                    project_name: root.project_name;
+                    project_type: root.project_type;
+                    project_color: root.project_color;
+                    project_initial: root.project_initial;
+                    project_preset_icon: root.project_preset_icon;
+                    project_icon: root.project_icon;
+                    project_has_icon: root.project_has_icon;
+                    git_label: root.git_label;
+                    actions: root.actions;
+                    editor_open <=> root.editor_open;
+                    draft_id <=> root.draft_id;
+                    draft_name <=> root.draft_name;
+                    draft_command <=> root.draft_command;
+                    draft_directory <=> root.draft_directory;
+                    draft_url <=> root.draft_url;
+                    draft_managed <=> root.draft_managed;
+                    draft_server <=> root.draft_server;
+                    selected_action_id: root.selected_action_id;
+                    selected_action_name: root.selected_action_name;
+                    selected_action_command: root.selected_action_command;
+                    selected_action_status: root.selected_action_status;
+                    selected_action_active: root.selected_action_active;
+                    selected_action_output: root.selected_action_output;
+                    selected_action_note: root.selected_action_note;
+                    selected_action_url: root.selected_action_url;
+                    action_urls: root.action_urls;
+                    action_url_index <=> root.action_url_index;
+
+                    select_project(p) => { root.select_project(p); }
+                    new_action => { root.new_action(); }
+                    edit_action(id) => { root.edit_action(id); }
+                    delete_action(id) => { root.delete_action(id); }
+                    select_action(id) => { root.select_action(id); }
+                    save_action => { root.save_action(); }
+                    browse_directory => { root.browse_directory(); }
+                    run_action(id) => { root.run_action(id); }
+                    stop_action(id) => { root.stop_action(id); }
+                    stop_project_action(p, id) => { root.stop_project_action(p, id); }
+                    open_browser(u) => { root.open_browser(u); }
+                    copy_url(u) => { root.copy_url(u); }
+                    clear_logs => { root.clear_logs(); }
+                    url_selected(i) => { root.url_selected(i); }
+                    refresh_git => { root.refresh_git(); }
+                }
             }
         }
     }

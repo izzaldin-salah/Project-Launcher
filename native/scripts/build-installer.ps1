@@ -54,16 +54,18 @@ function Resolve-Version {
     $raw = $InputVersion.Trim()
     if (-not $raw) {
         $cmakeText = Get-Content -LiteralPath (Join-Path $nativeRoot 'CMakeLists.txt') -Raw
-        if ($cmakeText -match 'project\s*\(\s*ProjectLauncher\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+        if ($cmakeText -match 'set\s*\(\s*LAUNCHER_APP_VERSION\s+"([vV]?[0-9]+\.[0-9]+\.[0-9]+)"') {
+            $raw = $Matches[1]
+        } elseif ($cmakeText -match 'project\s*\(\s*ProjectLauncher\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
             $raw = $Matches[1]
         } else {
-            $raw = '1.4.0'
+            $raw = '1.5.0'
         }
     }
     if ($raw.StartsWith('v') -or $raw.StartsWith('V')) {
         $raw = $raw.Substring(1)
     }
-    $numeric = '1.4.0.0'
+    $numeric = '1.5.0.0'
     if ($raw -match '^([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?') {
         $rev = if ($Matches[4]) { $Matches[4] } else { '0' }
         $numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$rev"

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ps-bg" x1="8" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A8EFF"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#133D87"/>
+    </linearGradient>
+  </defs>
+  <path d="M16.2 10H53.8C57.3 10 59.8 13.1 59.1 16.5L53.4 48.5C52.9 51.7 50.1 54 46.9 54H10.2C6.7 54 4.2 50.9 4.9 47.5L10.6 15.5C11.1 12.3 13.9 10 16.2 10Z" fill="url(#ps-bg)"/>
+  <path d="M16.5 11.5H53.5C56.1 11.5 58 13.8 57.5 16.3L51.9 48.2C51.5 50.7 49.3 52.5 46.8 52.5H10.5C7.9 52.5 6 50.2 6.5 47.7L12.1 15.8C12.5 13.3 14.7 11.5 16.5 11.5Z" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.6"/>
+  <path d="M20.2 21.2L35.2 33.2L17.8 45.2" stroke="#09214D" stroke-opacity="0.45" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19.5 19.6L34.6 31.8L17.2 44" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32.5 44H45.5" stroke="#09214D" stroke-opacity="0.4" stroke-width="4.8" stroke-linecap="round"/>
+  <path d="M32 42.8H45" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round"/>
+</svg>

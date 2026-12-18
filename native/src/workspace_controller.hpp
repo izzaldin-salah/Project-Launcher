@@ -15,6 +15,10 @@ public:
     struct Hooks {
         std::function<bool(LauncherConfig)> save;
         std::function<void(std::string, bool)> toast;
+        std::function<int(std::string, std::string, bool, bool)> toast_rich;
+        std::function<int(std::string, std::string, bool)> toast_loading;
+        std::function<void(int, std::string, std::string, bool, bool, bool)> morph_toast;
+        std::function<void(std::string, std::string, std::string, std::function<void()>)> toast_action;
         std::function<void(std::string, std::string)> event;
         std::function<void()> refresh;
         std::function<bool(std::wstring&)> pick_folder, pick_executable, pick_image;
@@ -49,7 +53,14 @@ private:
     std::map<std::string, ActionSnapshot> terminal_states;
     std::map<std::string, std::wstring> run_projects;
     std::map<std::string, std::pair<ActionState, DWORD>> observed;
+    struct PendingServerToast {
+        int toast_id = 0;
+        std::string label;
+        std::chrono::steady_clock::time_point started_at{};
+    };
+    slint::Timer server_toast_timer;
     std::map<std::string, std::string> card_states;
+    std::map<std::string, PendingServerToast> server_start_toasts;
     std::map<std::wstring, uint64_t> icon_generations;
     std::set<std::string> stopping_actions;
     std::map<std::string, size_t> cleared_output_offsets;
@@ -57,8 +68,9 @@ private:
     std::vector<LocalUrl> selected_urls;
     void schedule_update(bool metadata_changed = true);
     void update();
+    void check_server_toast(const std::string& id, const ActionSnapshot& snapshot);
     void wire();
-    void refresh_panel();
+    void refresh_panel(bool force = false);
     void select_action(const std::string& id);
     void open_workspace(const std::wstring&, bool open_drawer = true);
     void launch_terminal(const std::wstring&, const QuickAction* action = nullptr);

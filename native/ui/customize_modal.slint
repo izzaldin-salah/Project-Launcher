@@ -50,16 +50,17 @@ export component CustomizeModal inherits Rectangle {
 
     card := Rectangle {
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2 + (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
+        y: (parent.height - self.height) / 2 - (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
+        opacity: Motion.enabled ? root.progress : (root.open ? 1.0 : 0.0);
         width: min(460px, parent.width - 32px);
         height: modal-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
         border-color: #EAEBEB;
         border-radius: Theme.radius-card;
-        drop-shadow-offset-y: 12px;
-        drop-shadow-blur: 24px;
-        drop-shadow-color: #0000002B;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #0F1817.with-alpha(0.16);
         clip: true;
 
         TouchArea { enabled: root.open; }
@@ -75,9 +76,10 @@ export component CustomizeModal inherits Rectangle {
                     padding-left: 24px; padding-right: 18px; alignment: space-between;
                     Text {
                         text: "Customize Project";
-                        font-family: Theme.font-serif;
-                        font-size: 22px;
-                        font-weight: 500;
+                        font-family: Theme.font-sans;
+                        font-size: 20px;
+                        font-weight: 600;
+                        letter-spacing: -0.3px;
                         color: #1A1D1F;
                         vertical-alignment: center;
                     }

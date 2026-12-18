@@ -3,6 +3,7 @@
 #include "../src/ide_launcher.hpp"
 #include "../src/win32_utils.hpp"
 #include "../src/fs_watcher.hpp"
+#include "../src/app_updater.hpp"
 
 #include <iostream>
 #include <cassert>
@@ -287,11 +288,137 @@ int main() {
             "Invalid persisted global_shortcut_keys falls back to Ctrl+Shift+P");
     }
 
+    // ----------------------------------------------------
+    // Test 9: In-App Updater (SemVer, Allowlist, JSON, BCrypt SHA-256, Download)
+    // ----------------------------------------------------
+    std::cout << "\n[Test 9] In-App Updater Core & Integrity Verification" << std::endl;
+    {
+        TEST_ASSERT(AppUpdater::is_newer_version("v1.5.0", "1.4.0"), "v1.5.0 is newer than 1.4.0");
+        TEST_ASSERT(AppUpdater::is_newer_version("1.10.0", "1.9.9"), "1.10.0 is newer than 1.9.9");
+        TEST_ASSERT(AppUpdater::is_newer_version("2.0.0", "1.99.99"), "2.0.0 is newer than 1.99.99");
+        TEST_ASSERT(!AppUpdater::is_newer_version("1.4.0", "1.4.0"), "Equal versions are not newer");
+        TEST_ASSERT(!AppUpdater::is_newer_version("1.3.9", "1.4.0"), "Older version is not newer");
+        TEST_ASSERT(AppUpdater::is_newer_version("1.4.0", "1.4.0-rc1"), "Stable beats prerelease of same version");
+        TEST_ASSERT(!AppUpdater::is_newer_version("not-a-ver", "1.4.0"), "Malformed version rejected");
+
+        TEST_ASSERT(AppUpdater::is_trusted_github_url("https://api.github.com/repos/izzaldin-salah/Project-Launcher/releases/latest"),
+            "Allows api.github.com HTTPS URL");
+        TEST_ASSERT(AppUpdater::is_trusted_github_url("https://objects.githubusercontent.com/github-production-release-asset/foo.exe"),
+            "Allows objects.githubusercontent.com HTTPS URL");
+        TEST_ASSERT(!AppUpdater::is_trusted_github_url("http://github.com/izzaldin-salah/Project-Launcher/releases"),
+            "Rejects plain HTTP URL");
+        TEST_ASSERT(!AppUpdater::is_trusted_github_url("https://github.com.evil.example/setup.exe"),
+            "Rejects lookalike untrusted host");
+        TEST_ASSERT(!AppUpdater::is_trusted_github_url("https://github.com:8443/setup.exe"),
+            "Rejects non-standard HTTPS port");
+
+        const std::string release_json = R"({
+            "tag_name": "v9.9.0",
+            "html_url": "https://github.com/izzaldin-salah/Project-Launcher/releases/tag/v9.9.0",
+            "draft": false,
+            "prerelease": false,
+            "body": "Faster updates and polish.",
+            "assets": [
+                {
+                    "name": "Launchdeck-Setup-Windows-x64.exe",
+                    "size": 36700160,
+                    "browser_download_url": "https://github.com/izzaldin-salah/Project-Launcher/releases/download/v9.9.0/Launchdeck-Setup-Windows-x64.exe"
+                },
+                {
+                    "name": "SHA256SUMS.txt",
+                    "size": 512,
+                    "browser_download_url": "https://github.com/izzaldin-salah/Project-Launcher/releases/download/v9.9.0/SHA256SUMS.txt"
+                },
+                {
+                    "name": "ProjectLauncher-Windows-x64.zip",
+                    "size": 1234567,
+                    "browser_download_url": "https://evil.example/ProjectLauncher-Windows-x64.zip"
+                }
+            ]
+        })";
+        UpdateReleaseInfo parsed_rel;
+        std::string parse_err;
+        TEST_ASSERT(AppUpdater::parse_release_json(release_json, parsed_rel, parse_err), "Parses GitHub release JSON");
+        TEST_ASSERT(parsed_rel.version == "9.9.0" && parsed_rel.installer_size == 36700160, "Extracts version and installer size");
+        TEST_ASSERT(!parsed_rel.installer_url.empty() && !parsed_rel.checksums_url.empty(), "Extracts trusted installer and checksum URLs");
+        TEST_ASSERT(parsed_rel.portable_url.empty(), "Drops untrusted asset URL");
+
+        UpdateReleaseInfo draft_rel;
+        TEST_ASSERT(!AppUpdater::parse_release_json(R"({"tag_name":"v9.9.1","draft":true})", draft_rel, parse_err),
+            "Ignores draft releases");
+
+        // Compute real BCrypt SHA-256 on known payload ("abc" -> ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)
+        const auto sample_file = test_root / "sha-sample.bin";
+        {
+            std::ofstream out(sample_file, std::ios::binary);
+            out << "abc";
+        }
+        std::string computed_sha, sha_err;
+        TEST_ASSERT(AppUpdater::compute_file_sha256(sample_file, computed_sha, sha_err)
+            && computed_sha == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            "BCrypt SHA-256 matches NIST test vector for \"abc\"");
+
+        const std::string sums_content =
+            "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD *Launchdeck-Setup-Windows-x64.exe\r\n"
+            "0000000000000000000000000000000000000000000000000000000000000000 *ProjectLauncher-Windows-x64.zip\r\n";
+        std::string extracted_sha;
+        TEST_ASSERT(AppUpdater::parse_sha256sums(sums_content, "Launchdeck-Setup-Windows-x64.exe", extracted_sha)
+            && extracted_sha == computed_sha,
+            "parse_sha256sums extracts lowercase SHA-256 for installer");
+
+        // Full download + verify flow via mock hooks (success + tampered mismatch + cancel)
+        AppUpdater::Hooks hooks;
+        hooks.http_get_text = [&](const std::string& url, std::string& out_body, std::string&) {
+            if (url.find("SHA256SUMS.txt") != std::string::npos) { out_body = sums_content; return true; }
+            out_body = release_json;
+            return true;
+        };
+        std::string payload = "abc";
+        hooks.http_download_file = [&](const std::string&, const std::filesystem::path& dest,
+                                       const AppUpdater::ProgressCallback& prog, const std::atomic_bool& cancel,
+                                       std::string& err) {
+            if (cancel.load()) { err = "Cancelled"; return false; }
+            std::ofstream f(dest, std::ios::binary);
+            f << payload;
+            if (prog) prog(payload.size(), payload.size(), 100);
+            return true;
+        };
+        const auto check_ok = AppUpdater::check_latest_release("1.4.0", &hooks);
+        TEST_ASSERT(check_ok.ok && check_ok.update_available && check_ok.release.version == "9.9.0",
+            "check_latest_release detects newer version");
+
+        std::atomic_bool cancel{false};
+        const auto upd_root = test_root / "upd-profile";
+        // Tampered payload MUST fail SHA-256 verification and leave no .exe behind
+        payload = "tampered!";
+        const auto bad_dl = AppUpdater::download_and_verify_installer(check_ok.release, upd_root, nullptr, cancel, &hooks);
+        TEST_ASSERT(!bad_dl.ok && bad_dl.error.find("SHA-256") != std::string::npos
+            && !std::filesystem::exists(upd_root / "updates" / "Launchdeck-Setup-9.9.0.exe"),
+            "Tampered installer rejected on SHA-256 mismatch");
+
+        // Valid payload succeeds and verifies SHA-256
+        payload = "abc";
+        const auto good_dl = AppUpdater::download_and_verify_installer(check_ok.release, upd_root, nullptr, cancel, &hooks);
+        TEST_ASSERT(good_dl.ok && good_dl.sha256 == computed_sha && std::filesystem::exists(good_dl.installer_path),
+            "Valid installer passes SHA-256 verification and finalizes");
+
+        // Config persistence of auto_check_updates & last_update_check
+        const auto upd_cfg_path = test_root / "upd-settings.json";
+        LauncherConfig upd_cfg = LauncherConfig::load(upd_cfg_path);
+        TEST_ASSERT(upd_cfg.auto_check_updates && upd_cfg.last_update_check == 0, "Default update preferences initialized");
+        upd_cfg.auto_check_updates = false;
+        upd_cfg.last_update_check = 1796000000;
+        TEST_ASSERT(upd_cfg.save(), "Saved update preferences");
+        const auto upd_reloaded = LauncherConfig::load(upd_cfg_path);
+        TEST_ASSERT(!upd_reloaded.auto_check_updates && upd_reloaded.last_update_check == 1796000000,
+            "Reloaded auto_check_updates and last_update_check accurately");
+    }
+
     // Clean up temporary test files
     std::filesystem::remove_all(test_root, ec);
 
     std::cout << "\n========================================" << std::endl;
-    std::cout << "All 8 Test Suites Passed Successfully!" << std::endl;
+    std::cout << "All 9 Test Suites Passed Successfully!" << std::endl;
     std::cout << "========================================" << std::endl;
 
     return 0;

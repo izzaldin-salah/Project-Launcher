@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -46,6 +47,8 @@ struct LauncherConfig {
     std::string global_shortcut_keys = "Ctrl+Shift+P";
     bool minimize_to_tray = true;
     bool animations_enabled = true;
+    bool auto_check_updates = true;
+    std::int64_t last_update_check = 0;
     bool onboarding_completed = false;
     std::string terminal_shell = "powershell"; // "powershell" or "cmd"
     std::wstring terminal_executable;

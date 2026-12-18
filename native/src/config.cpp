@@ -76,6 +76,10 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
         }
         config.minimize_to_tray = boolean("minimize_to_tray", config.minimize_to_tray);
         config.animations_enabled = boolean("animations_enabled", config.animations_enabled);
+        config.auto_check_updates = boolean("auto_check_updates", config.auto_check_updates);
+        if (j.contains("last_update_check") && j["last_update_check"].is_number_integer()) {
+            config.last_update_check = std::max<std::int64_t>(0, j["last_update_check"].get<std::int64_t>());
+        }
         config.onboarding_completed = boolean("onboarding_completed", true);
         config.terminal_shell = string_value("terminal_shell") == "cmd" ? "cmd" : "powershell";
         config.terminal_executable = Win32Utils::to_wstring(string_value("terminal_executable"));
@@ -159,6 +163,7 @@ std::string LauncherConfig::dump_json() const {
         {"view_mode", view_mode}, {"startup", startup}, {"global_shortcut", global_shortcut},
         {"global_shortcut_keys", global_shortcut_keys},
         {"minimize_to_tray", minimize_to_tray}, {"animations_enabled", animations_enabled},
+        {"auto_check_updates", auto_check_updates}, {"last_update_check", last_update_check},
         {"onboarding_completed", onboarding_completed},
         {"terminal_shell", terminal_shell},
         {"terminal_executable", Win32Utils::to_utf8(terminal_executable)},

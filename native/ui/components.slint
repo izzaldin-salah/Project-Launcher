@@ -103,6 +103,21 @@ export struct OnboardingEditorOption {
     available: bool,
 }
 
+export struct ToastData {
+    id: int,
+    title: string,
+    detail: string,
+    detail_mono: bool,
+    variant: string,       // "default", "success", "warning", "error", "info"
+    action_label: string,
+    cancel_label: string,
+    duration_ms: int,      // 2400 default, 3600 error, 4500 actionable
+    entered: bool,
+    exiting: bool,
+    generation: int,
+    stack_depth: int,      // 0 = front/newest, 1 = behind, 2 = deepest visible
+}
+
 export component EditorLogoBadge inherits Rectangle {
     in property <string> icon_id: "custom";
     in property <bool> available: true;
@@ -111,13 +126,9 @@ export component EditorLogoBadge inherits Rectangle {
     width: 44px;
     height: 44px;
     border-radius: Theme.radius-subcard;
-    background: root.icon_id == "vscode" ? #EEF6FF
-        : (root.icon_id == "antigravity" ? #F5F7FC
-        : (root.icon_id == "cursor" ? #F3F4F6
-        : (root.icon_id == "zed" ? #EFF4FF
-        : (root.icon_id == "system" ? #FEF6E6 : #F2F4F4))));
+    background: #FFFFFF;
     border-width: 1px;
-    border-color: root.selected ? #E5A91044 : #0000000D;
+    border-color: root.selected ? #E5A91044 : #EAEBEB;
 
     Image {
         x: (parent.width - self.width) / 2;
@@ -361,7 +372,7 @@ export component ProjectIconView inherits Rectangle {
         color: root.accent;
         font-family: root.preset_icon != "" ? Theme.font-sans : Theme.font-mono;
         font-size: root.size_mode == "sm" ? 11.5px : (root.size_mode == "lg" ? 15px : 13px);
-        font-weight: 700;
+        font-weight: root.preset_icon != "" ? 700 : 600;
         horizontal-alignment: center;
         vertical-alignment: center;
     }

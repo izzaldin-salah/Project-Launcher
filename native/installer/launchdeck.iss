@@ -2,10 +2,10 @@
 ; Compiled via native/scripts/build-installer.ps1 or GitHub Release workflow.
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.5.0"
 #endif
 #ifndef AppNumericVersion
-  #define AppNumericVersion "1.4.0.0"
+  #define AppNumericVersion "1.5.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist-release"
@@ -80,8 +80,25 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ 2015-2022 Runtime..."; Flags: shellexec waituntilterminated; Check: NeedsVCRedist
 #endif
 Filename: "{app}\ProjectLauncher.exe"; Description: "{cm:LaunchProgram,Launchdeck}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ProjectLauncher.exe"; Flags: nowait; Check: ShouldSilentRelaunch
 
 [Code]
+function ShouldSilentRelaunch: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if not WizardSilent then Exit;
+  for I := 1 to ParamCount do
+  begin
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
 function NeedsVCRedist: Boolean;
 var
   Installed: Cardinal;

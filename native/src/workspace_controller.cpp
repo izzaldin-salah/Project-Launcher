@@ -90,7 +90,7 @@ WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> windo
     wire();
 }
 WorkspaceController::~WorkspaceController() {
-    alive->store(false); update_timer.stop();
+    alive->store(false); update_timer.stop(); server_toast_timer.stop();
     processes.reset(); terminals.reset(); git.reset(); icons.reset();
 }
 void WorkspaceController::schedule_update(bool metadata_changed) {
@@ -106,6 +106,33 @@ void WorkspaceController::schedule_update(bool metadata_changed) {
         });
     });
 }
+void WorkspaceController::check_server_toast(const std::string& id, const ActionSnapshot& snapshot) {
+    const auto toast_it = server_start_toasts.find(id);
+    if (toast_it == server_start_toasts.end()) return;
+    const auto& pending = toast_it->second;
+    const auto url = snapshot.preferred_url();
+    if (url && hooks.morph_toast) {
+        hooks.morph_toast(pending.toast_id, "Started \"" + pending.label + "\"",
+                          "Listening on " + url->url, false, true, true);
+        server_start_toasts.erase(toast_it);
+    } else if (!snapshot.active()) {
+        if (hooks.morph_toast) {
+            if (snapshot.state == ActionState::Failed) {
+                const std::string err = snapshot.error.empty()
+                    ? ("Exited with code " + std::to_string(snapshot.exit_code))
+                    : snapshot.error;
+                hooks.morph_toast(pending.toast_id, "Failed \"" + pending.label + "\"", err, true, true, true);
+            } else if (snapshot.state == ActionState::Completed) {
+                hooks.morph_toast(pending.toast_id, "Finished \"" + pending.label + "\"", "Completed (exit 0)", false, true, false);
+            }
+        }
+        server_start_toasts.erase(toast_it);
+    } else if (hooks.morph_toast
+               && std::chrono::steady_clock::now() - pending.started_at >= std::chrono::milliseconds(5800)) {
+        hooks.morph_toast(pending.toast_id, "Started \"" + pending.label + "\"", "Running in background", false, false, false);
+        server_start_toasts.erase(toast_it);
+    }
+}
 void WorkspaceController::update() {
     bool cards_changed = metadata_dirty->exchange(false);
     { std::lock_guard lock(pending_git_mutex);
@@ -119,6 +146,7 @@ void WorkspaceController::update() {
         const auto marker = std::make_pair(snapshot.state, snapshot.process_id);
         if (!snapshot.active() && observed[id] != marker) { git->request(path, true); stopping_actions.erase(id); }
         observed[id] = marker;
+        check_server_toast(id, snapshot);
         const auto url = snapshot.preferred_url();
         const auto signature = std::to_string(static_cast<int>(snapshot.state)) + ":" + (url ? url->url : "");
         if (card_states[id] != signature) { card_states[id] = signature; cards_changed = true; }
@@ -369,7 +397,6 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
     app->set_workspace_preset_icon(preset != config.project_presets.end() ? preset->second.icon.c_str() : "");
     app->set_selected_action_id(""); app->set_action_editor_open(false);
     app->set_selected_action_url("");
-    app->set_workspace_open(open_drawer);
     interact(found->wpath);
     const auto list = all_actions(found->wpath);
     std::string initial_action;
@@ -380,11 +407,12 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
         if (const auto* primary = primary_action(list)) initial_action = primary->id;
     }
     if (!initial_action.empty()) app->set_selected_action_id(initial_action.c_str());
-    refresh_panel();
+    refresh_panel(true);
+    app->set_workspace_open(open_drawer);
 }
-void WorkspaceController::refresh_panel() {
+void WorkspaceController::refresh_panel(bool force) {
     const bool viewing_servers = str(app->get_active_section()) == "servers";
-    if (!app->get_workspace_open() && !viewing_servers) return;
+    if (!force && !app->get_workspace_open() && !viewing_servers) return;
     const auto path = project_path();
     if (path.empty()) return;
     const auto status = git_status(path);
@@ -441,6 +469,7 @@ void WorkspaceController::refresh_panel() {
     app->set_selected_action_status(status_label(snapshot, selected->managed).c_str());
     app->set_selected_action_active(snapshot.active());
     const auto action_key = key(path, selected->id);
+    check_server_toast(action_key, snapshot);
     const size_t offset = cleared_output_offsets.contains(action_key) && cleared_output_offsets[action_key] <= snapshot.output.size()
         ? cleared_output_offsets[action_key] : 0;
     const auto readable_output = Win32Utils::to_utf8(Win32Utils::to_wstring(snapshot.output.substr(offset)));

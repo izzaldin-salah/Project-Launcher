@@ -404,10 +404,14 @@ int main() {
         settle(50);
 
         // Run again to test Drawer console output streaming, Bell Activity Popover, Dev Servers page, and Stop
+        controller.clear_toasts();
         app->invoke_open_workspace(path.c_str());
         app->invoke_run_action(action_id.c_str());
         CHECK(await_state([&] { return text(app->get_selected_action_url()) == "http://localhost:54321"; }));
-        settle(100);
+        CHECK(text(app->get_toast_message()) == "Started \"Development server\""
+            && text(app->get_toast_detail()) == "Listening on http://localhost:54321");
+        settle(360);
+        CHECK(snapshot(*backend->surface, images / "native-toast-server-started.bmp"));
         const auto stable_rows = app->get_workspace_actions();
         const auto stable_cards = app->get_visible_projects();
         const auto stable_urls = app->get_action_urls();
@@ -431,13 +435,15 @@ int main() {
         CHECK(app->get_active_section() == "servers");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
-        // Test Bell Activity Popover
+        // Test Bell Activity Popover + unread badge clears on click
+        CHECK(app->get_unread_notification_count() > 0);
         click(234, 40);
-        CHECK(app->get_activity_open());
+        CHECK(app->get_activity_open() && app->get_unread_notification_count() == 0);
         settle();
+        CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
         CHECK(snapshot(*backend->surface, images / "native-activity-popover.bmp"));
         app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
-        CHECK(!app->get_activity_open());
+        CHECK(!app->get_activity_open() && app->get_unread_notification_count() == 0);
 
         // Clear logs, hide/show preserving running server, then stop from Dev Servers
         app->invoke_clear_action_logs();
@@ -448,7 +454,23 @@ int main() {
         app->invoke_stop_action(action_id.c_str());
         CHECK(await_state([&] { return !app->get_workspace_actions()->row_data(0)->active; }));
         CHECK(text(app->get_selected_action_status()).rfind("Stopped", 0) == 0);
+        CHECK(app->get_toast_visible() && text(app->get_toast_message()) == "Server process stopped cleanly"
+            && text(app->get_toast_detail()) == "Development server (port 54321)");
+        settle(360);
+        CHECK(snapshot(*backend->surface, images / "native-toast-server-stopped.bmp"));
         CloseHandle(output_event);
+
+        // Deleting a saved action shows an Undo toast (4000ms) that restores it cleanly
+        controller.clear_toasts();
+        app->invoke_delete_action(action_id.c_str());
+        CHECK(config.project_actions.begin()->second.empty());
+        CHECK(app->get_toasts()->row_count() == 1
+            && text(app->get_toasts()->row_data(0)->title) == "Action removed"
+            && text(app->get_toasts()->row_data(0)->action_label) == "Undo"
+            && app->get_toasts()->row_data(0)->duration_ms == 4500);
+        app->invoke_toast_action_clicked(app->get_toasts()->row_data(0)->id);
+        CHECK(config.project_actions.begin()->second.size() == 1
+            && config.project_actions.begin()->second.front().id == action_id);
 
         // Custom SVG image icon upload/reset + missing managed icon recovery via CustomizeModal
         click(134, 94); // Back to All Projects
@@ -480,6 +502,14 @@ int main() {
         for (const auto size : {slint::PhysicalSize({820, 580}), slint::PhysicalSize({1440, 900})}) {
             backend->surface->set_size(size); settle();
             CHECK(snapshot(*backend->surface, images / ("native-drawer-" + std::to_string(size.width) + ".bmp")));
+            if (size.width == 820) {
+                const auto before_scroll = frame_hash(*backend->surface);
+                app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({500.f, 300.f}), 0.f, -240.f);
+                settle(40);
+                CHECK(frame_hash(*backend->surface) != before_scroll);
+                app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({500.f, 300.f}), 0.f, 240.f);
+                settle(40);
+            }
         }
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         app->set_action_editor_open(false);
@@ -516,8 +546,18 @@ int main() {
         UiTestWindows::next_folder = (root / "added-folder").wstring();
         app->invoke_add_project_clicked();
         CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
+        // Removing a watched folder offers an Undo toast (4000ms) that restores it cleanly
+        controller.clear_toasts();
+        app->invoke_remove_folder_path(Win32Utils::to_utf8((root / "added-folder").wstring()).c_str());
+        CHECK(await_scan() && config.added_projects.empty());
+        CHECK(app->get_toasts()->row_count() == 1
+            && text(app->get_toasts()->row_data(0)->action_label) == "Undo"
+            && app->get_toasts()->row_data(0)->duration_ms == 4500);
+        app->invoke_toast_action_clicked(app->get_toasts()->row_data(0)->id);
+        CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
 
         // Settings / Preferences page + Custom Editor CRUD + Terminal + Windows Integrations
+        controller.clear_toasts();
         click(134, 270); // Sidebar -> Settings
         CHECK(app->get_active_section() == "settings");
         settle();
@@ -541,12 +581,13 @@ int main() {
         controller.show_and_focus();
         CHECK(app->get_active_section() == "settings" && config.default_ide == "Test editor");
         CHECK(app->get_animations_enabled() && config.animations_enabled);
+        controller.clear_toasts();
         app->invoke_animations_toggled(false);
         CHECK(!app->get_animations_enabled() && !config.animations_enabled && !app->get_motion_enabled());
-        CHECK(app->get_toast_visible());
+        CHECK(!app->get_toast_visible()); // Quiet toggle: no noisy toast when the switch already reflects the state
         CHECK(!LauncherConfig::load(root / "settings.json").animations_enabled);
         app->invoke_animations_toggled(true);
-        CHECK(app->get_animations_enabled() && config.animations_enabled);
+        CHECK(app->get_animations_enabled() && config.animations_enabled && !app->get_toast_visible());
         CHECK(LauncherConfig::load(root / "settings.json").animations_enabled);
         app->set_motion_enabled(true);
 
@@ -583,18 +624,21 @@ int main() {
         CHECK(UiTestWindows::startup && UiTestWindows::hotkey && UiTestWindows::tray);
         CHECK(UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
 
-        // Custom global shortcut recording, persistence, rollback on unavailable hotkey, and reset
+        // Custom global shortcut recording, inline error validation, rollback on unavailable hotkey, and reset
+        controller.clear_toasts();
         app->set_recording_shortcut(true);
         app->invoke_global_shortcut_recording_changed(true);
-        CHECK(!UiTestWindows::hotkey);
-        // Bare modifier or bare key must not commit or exit recording
+        CHECK(!UiTestWindows::hotkey && text(app->get_shortcut_error()).empty());
+        // Bare modifier stays silent; bare key shows inline error under Global shortcut (no toast spam)
         app->invoke_global_shortcut_recorded(true, false, false, "\x11");
-        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P");
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P" && text(app->get_shortcut_error()).empty());
         app->invoke_global_shortcut_recorded(false, false, false, "a");
-        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P");
-        // Valid custom shortcut registers, saves, and updates UI (including Reset button)
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P"
+            && !text(app->get_shortcut_error()).empty() && !app->get_toast_visible());
+        // Valid custom shortcut registers, saves, clears inline error, and updates UI
         app->invoke_global_shortcut_recorded(true, true, false, "l");
-        CHECK(!app->get_recording_shortcut() && UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L");
+        CHECK(!app->get_recording_shortcut() && text(app->get_shortcut_error()).empty()
+            && UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L");
         CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
         CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Alt+L");
         app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, -520.f);
@@ -602,13 +646,16 @@ int main() {
         CHECK(snapshot(*backend->surface, images / "native-settings-custom-shortcut.bmp"));
         app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, 520.f);
         settle();
-        // Unavailable shortcut rolls back without overwriting saved preference
+        // Unavailable shortcut shows inline error and rolls back without overwriting saved preference
+        controller.clear_toasts();
         UiTestWindows::integration_allowed = false;
         app->invoke_global_shortcut_recorded(true, false, true, "k");
-        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
+        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L"
+            && !text(app->get_shortcut_error()).empty() && !app->get_toast_visible());
         UiTestWindows::integration_allowed = true;
-        // Reset restores default Ctrl+Shift+P
+        // Reset restores default Ctrl+Shift+P and clears inline error
         app->invoke_global_shortcut_reset();
+        CHECK(text(app->get_shortcut_error()).empty());
         CHECK(config.global_shortcut_keys == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
         CHECK(UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P");
         CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Shift+P");
@@ -628,6 +675,99 @@ int main() {
         // Return to All Projects via Sidebar nav
         click(134, 94);
         CHECK(app->get_active_section() == "all");
+
+        // Top-center Sonner 3-card toast stack: verify REAL enter animation, 3-card depth stacking, deduplication,
+        // middle-truncated monospace path, hover-to-expand, action button + real exit animation, Esc dismiss, and Bell suppression
+        controller.clear_toasts();
+        settle(40);
+        const auto frame_before_toast = frame_hash(*backend->surface);
+        int toast_action_hits = 0;
+        controller.push_toast("Path copied to clipboard", path, AppController::ToastKind::Success);
+        CHECK(app->get_toasts()->row_count() == 1
+            && app->get_toasts()->row_data(0)->duration_ms == 2400
+            && app->get_toasts()->row_data(0)->detail_mono
+            && app->get_toasts()->row_data(0)->stack_depth == 0);
+        // Frame 0 mounts hidden above the top edge; pump 35ms for enter-timer, render to trigger 0->1 transition, then advance 70ms mid-flight!
+        corner_pixel(*backend->surface);
+        const auto f0 = frame_hash(*backend->surface);
+        CHECK(f0 == frame_before_toast);
+        settle(35);
+        corner_pixel(*backend->surface);
+        const auto f1 = frame_hash(*backend->surface);
+        CHECK(f1 != frame_before_toast);
+        settle(70);
+        const auto f2 = frame_hash(*backend->surface);
+        CHECK(app->window().has_active_animations());
+        CHECK(f2 != frame_before_toast && f2 != f1);
+        CHECK(snapshot(*backend->surface, images / "native-toast-mid-enter.bmp"));
+        settle(360);
+        const auto frame_settled_toast = frame_hash(*backend->surface);
+        CHECK(frame_settled_toast != f2 && !app->window().has_active_animations());
+
+        // Deduplicating an identical active toast bumps generation in-place instead of duplicating
+        controller.push_toast("Path copied to clipboard", path, AppController::ToastKind::Success);
+        CHECK(app->get_toasts()->row_count() == 1 && app->get_toasts()->row_data(0)->generation == 2);
+
+        // Stacking up to 3 visible Sonner cards (oldest -> newest in model, stack_depth = 2, 1, 0)
+        controller.push_toast("Editor unavailable", "Install it or choose another editor.", AppController::ToastKind::Warning);
+        controller.push_toast("Removed from Working now", path, AppController::ToastKind::Info, "Undo", [&] { ++toast_action_hits; });
+        CHECK(app->get_toasts()->row_count() == 3);
+        CHECK(app->get_toasts()->row_data(0)->stack_depth == 2);
+        CHECK(app->get_toasts()->row_data(1)->stack_depth == 1);
+        CHECK(app->get_toasts()->row_data(2)->stack_depth == 0 && app->get_toasts()->row_data(2)->duration_ms == 4500);
+        settle(420);
+        const auto frame_stacked = frame_hash(*backend->surface);
+        CHECK(snapshot(*backend->surface, images / "native-sonner-stacked.bmp"));
+
+        // Hovering the front toast fans out all 3 cards cleanly (hover-to-expand)
+        app->window().dispatch_pointer_move_event(slint::LogicalPosition({640.f, 44.f}));
+        settle(320);
+        const auto frame_expanded = frame_hash(*backend->surface);
+        CHECK(frame_expanded != frame_stacked);
+        CHECK(snapshot(*backend->surface, images / "native-sonner-expanded.bmp"));
+        app->window().dispatch_pointer_exit_event();
+        settle(320);
+
+        // 4th toast evicts the oldest so stack stays capped at 3 active cards
+        controller.push_toast("Update download failed", "SHA-256 verification mismatch", AppController::ToastKind::Error);
+        CHECK(app->get_toasts()->row_data(0)->exiting && app->get_toasts()->row_data(3)->duration_ms == 3600);
+        settle(260);
+        CHECK(app->get_toasts()->row_count() == 3);
+
+        // Escape dismisses the front toast cleanly
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(app->get_toasts()->row_data(2)->exiting);
+        settle(260);
+        CHECK(app->get_toasts()->row_count() == 2);
+
+        // Action button on the front Undo toast runs callback, triggers real 200ms exit animation, then removes it
+        const auto frame_before_exit = frame_hash(*backend->surface);
+        const int undo_toast_id = app->get_toasts()->row_data(1)->id;
+        app->invoke_toast_action_clicked(undo_toast_id);
+        CHECK(toast_action_hits == 1 && app->get_toasts()->row_data(1)->exiting);
+        corner_pixel(*backend->surface);
+        const auto anim_exit_0 = app->window().has_active_animations();
+        settle(40);
+        const auto frame_mid_exit = frame_hash(*backend->surface);
+        const auto anim_exit_1 = app->window().has_active_animations();
+        CHECK(anim_exit_0 && anim_exit_1 && frame_mid_exit != frame_before_exit);
+        settle(240);
+        CHECK(app->get_toasts()->row_count() == 1);
+        controller.clear_toasts();
+        CHECK(app->get_toasts()->row_count() == 0);
+
+        // Opening Bell Activity Popover clears any floating toast and marks unread notifications read
+        CHECK(app->get_unread_notification_count() > 0);
+        controller.push_toast("Copied path", path, AppController::ToastKind::Success);
+        CHECK(app->get_toasts()->row_count() == 1);
+        click(234, 40);
+        CHECK(app->get_activity_open() && app->get_toasts()->row_count() == 0 && app->get_unread_notification_count() == 0);
+        settle();
+        CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
+        CHECK(snapshot(*backend->surface, images / "native-notification-center.bmp"));
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(!app->get_activity_open() && app->get_unread_notification_count() == 0);
+        settle();
 
         // Onboarding 3-step preferences flow (empty folder start, real inline folder browser, editor, terminal, finish & skip)
         app->invoke_open_onboarding();
@@ -741,6 +881,7 @@ int main() {
         app->set_is_refreshing(false);
 
         // Reduced motion mode snaps modal backdrop without intermediate fade frames and leaves zero active animations.
+        controller.clear_toasts();
         app->set_motion_enabled(false);
         app->invoke_open_customize_modal(Win32Utils::to_utf8((root / "replacement" / "Only latest").wstring()).c_str());
         CHECK(corner_pixel(*backend->surface, 1275, 5).r == dimmed);
@@ -752,6 +893,105 @@ int main() {
         app->set_motion_enabled(true);
         settle();
         CHECK(!app->window().has_active_animations());
+
+        // In-App Updater UI flow (offline mock hooks: toggle, up-to-date, update available toast + Settings banner, SHA-256 mismatch, verified download + silent installer launch)
+        {
+            const std::string mock_installer_bytes = "abc";
+            const std::string mock_installer_sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+            std::string mock_release_tag = "v" + AppUpdater::current_version();
+            std::string mock_download_bytes = mock_installer_bytes;
+            bool launched_installer = false;
+            bool launched_silent = false;
+            std::filesystem::path launched_path;
+
+            auto hooks = std::make_shared<AppUpdater::Hooks>();
+            hooks->is_installed_app = [] { return true; };
+            hooks->http_get_text = [&](const std::string& url, std::string& out_body, std::string&) {
+                if (url.find("SHA256SUMS.txt") != std::string::npos) {
+                    out_body = mock_installer_sha + " *Launchdeck-Setup-Windows-x64.exe\n";
+                    return true;
+                }
+                out_body = std::string(R"({"tag_name":")") + mock_release_tag + R"(","html_url":"https://github.com/izzaldin-salah/Project-Launcher/releases/tag/)" + mock_release_tag
+                    + R"(","draft":false,"prerelease":false,"body":"New features and polish","assets":[)"
+                    + R"({"name":"Launchdeck-Setup-Windows-x64.exe","size":36700160,"browser_download_url":"https://github.com/izzaldin-salah/Project-Launcher/releases/download/)" + mock_release_tag + R"(/Launchdeck-Setup-Windows-x64.exe"},)"
+                    + R"({"name":"SHA256SUMS.txt","size":128,"browser_download_url":"https://github.com/izzaldin-salah/Project-Launcher/releases/download/)" + mock_release_tag + R"(/SHA256SUMS.txt"}]})";
+                return true;
+            };
+            hooks->http_download_file = [&](const std::string&, const std::filesystem::path& dest,
+                                            const AppUpdater::ProgressCallback& progress, const std::atomic_bool&,
+                                            std::string&) {
+                std::ofstream out(dest, std::ios::binary);
+                out << mock_download_bytes;
+                if (progress) progress(mock_download_bytes.size(), mock_download_bytes.size(), 100);
+                return true;
+            };
+            hooks->launch_installer = [&](const std::filesystem::path& p, bool silent, std::string&) {
+                launched_installer = true;
+                launched_silent = silent;
+                launched_path = p;
+                return true;
+            };
+            controller.set_updater_hooks(hooks);
+
+            // Toggle persistence
+            CHECK(app->get_auto_check_updates() && config.auto_check_updates);
+            app->invoke_auto_check_updates_toggled(false);
+            CHECK(!app->get_auto_check_updates() && !LauncherConfig::load(root / "settings.json").auto_check_updates);
+            app->invoke_auto_check_updates_toggled(true);
+            CHECK(app->get_auto_check_updates() && LauncherConfig::load(root / "settings.json").auto_check_updates);
+
+            // 1. Up-to-date check
+            app->invoke_check_for_updates();
+            CHECK(await_state([&] { return !controller.is_update_busy() && text(app->get_update_state()) == "up_to_date"; }));
+
+            // 2. Newer version detected -> toast with Update action + unread bell event + Settings banner
+            mock_release_tag = "v9.9.0";
+            const int unread_before = app->get_unread_notification_count();
+            app->invoke_check_for_updates();
+            CHECK(await_state([&] { return !controller.is_update_busy() && text(app->get_update_state()) == "available"; }));
+            CHECK(text(app->get_update_version()) == "9.9.0");
+            CHECK(app->get_unread_notification_count() == unread_before + 1);
+            CHECK(app->get_toasts()->row_count() == 1 && text(app->get_toasts()->row_data(0)->action_label) == "Update");
+            click(134, 270); // Navigate to Settings
+            CHECK(app->get_active_section() == "settings");
+            settle();
+            CHECK(snapshot(*backend->surface, images / "native-settings-update-available.bmp"));
+
+            // 3. Loading spinner toast + in-place morph test + tampered download rejected by SHA-256 check
+            controller.clear_toasts();
+            const int loading_id = controller.push_toast("Downloading Launchdeck v9.9.0\xE2\x80\xA6",
+                                                         "Verifying SHA-256 signature from GitHub Releases",
+                                                         AppController::ToastKind::Loading);
+            CHECK(loading_id > 0 && app->get_toasts()->row_count() == 1
+                && text(app->get_toasts()->row_data(0)->variant) == "loading"
+                && app->get_toasts()->row_data(0)->duration_ms == 0);
+            settle(360);
+            CHECK(snapshot(*backend->surface, images / "native-toast-loading.bmp"));
+            controller.update_toast(loading_id, "Update verified \xC2\xB7 v9.9.0",
+                                    "SHA-256 matched. Ready to restart and install.",
+                                    AppController::ToastKind::Success);
+            CHECK(app->get_toasts()->row_count() == 1
+                && app->get_toasts()->row_data(0)->id == loading_id
+                && text(app->get_toasts()->row_data(0)->variant) == "success"
+                && app->get_toasts()->row_data(0)->duration_ms == 2400);
+            controller.clear_toasts();
+
+            mock_download_bytes = "bad-bytes";
+            app->invoke_download_and_install_update();
+            CHECK(await_state([&] { return !controller.is_update_busy() && text(app->get_update_state()) == "available"; }));
+            CHECK(!launched_installer && text(app->get_update_status_text()).find("SHA-256") != std::string::npos);
+
+            // 4. Verified download passes SHA-256, morphs toast in-place to Update verified, and launches silent installer
+            controller.clear_toasts();
+            mock_download_bytes = mock_installer_bytes;
+            app->invoke_download_and_install_update();
+            CHECK(await_state([&] { return !controller.is_update_busy() && text(app->get_update_state()) == "installing"; }));
+            CHECK(launched_installer && launched_silent && std::filesystem::exists(launched_path));
+            CHECK(text(app->get_toast_message()) == "Update verified \xC2\xB7 v9.9.0"
+                && text(app->get_toast_type()) == "success");
+            settle(360);
+            CHECK(snapshot(*backend->surface, images / "native-settings-update-installing.bmp"));
+        }
     }
     backend->pump();
     std::filesystem::remove_all(root);
