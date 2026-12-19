@@ -10,6 +10,7 @@
 #include "workspace_controller.hpp"
 #include <slint.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <commctrl.h>
@@ -18,10 +19,12 @@
 #include <chrono>
 #include <cstdio>
 #include <cwchar>
+#include <deque>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <thread>
+#include <unordered_map>
 
 namespace {
 slint::Color parse_color(const std::string& hex) {
@@ -117,6 +120,7 @@ public:
             if (hotkey_registered) Win32Utils::unregister_global_hotkey(hwnd);
             if (tray_registered) Win32Utils::remove_tray_icon(hwnd);
         }
+        set_high_res_timer(false);
     }
 
     void set_updater_hooks(std::shared_ptr<AppUpdater::Hooks> hooks) {
@@ -192,22 +196,40 @@ public:
                 std::snprintf(checked, sizeof(checked), "Last checked %02u:%02u:%02u", time.wHour, time.wMinute, time.wSecond);
                 app->set_last_checked(checked);
                 push_event("Rescanned workspace", std::to_string(projects.get_total_count()) + " projects indexed");
-                if (!error.empty()) toast(error, true);
+                if (!error.empty() && !app->get_onboarding_open()) toast(error, true);
             });
         });
-        restart_watcher();
-        request_scan();
+        if (!minimized) set_high_res_timer(true);
         if (!config.onboarding_completed) {
             open_onboarding();
+        } else {
+            restart_watcher();
+            request_scan();
+        }
+    }
+
+    // Request 1ms Windows timer resolution while visible so Slint's VSync / animation
+    // waits don't quantize to 15.6ms jitter, and release it immediately when hidden to tray.
+    void set_high_res_timer(bool enable) {
+        if (enable == high_res_timer_active) return;
+        if (enable) {
+            if (timeBeginPeriod(1) == TIMERR_NOERROR) high_res_timer_active = true;
+        } else {
+            timeEndPeriod(1);
+            high_res_timer_active = false;
         }
     }
 
     // Keep Slint's visibility and software-renderer damage state in sync with
     // the native window. Showing a previously hidden Slint window invalidates
     // the full surface, which Windows may have discarded while it was hidden.
-    void hide_to_tray() { app->hide(); }
+    void hide_to_tray() {
+        set_high_res_timer(false);
+        app->hide();
+    }
 
     void show_and_focus() {
+        set_high_res_timer(true);
         app->window().set_minimized(false);
         app->show();
         app->window().request_redraw();
@@ -423,6 +445,11 @@ private:
     UpdateReleaseInfo available_update;
     std::string last_notified_update_version;
     int update_toast_id = 0;
+    std::deque<std::chrono::steady_clock::time_point> fps_frames;
+    std::chrono::steady_clock::time_point fps_last_frame{};
+    std::chrono::steady_clock::time_point fps_last_publish{};
+    double fps_window_max_ms = 0.0;
+    bool high_res_timer_active = false;
 
     std::filesystem::path updates_root() const {
         return config.settings_file.empty()
@@ -971,16 +998,21 @@ private:
         };
 
         std::vector<ProjectData> working, visible;
+        std::unordered_map<int, ProjectData> built_by_id;
+        built_by_id.reserve(all.size());
         int dirty_git_total = 0;
         for (const auto& item : all) {
-            const auto d = to_project_data(item);
+            auto d = to_project_data(item);
             if (d.pinned) working.push_back(d);
             if (d.git_changed) ++dirty_git_total;
+            built_by_id.emplace(item.id, std::move(d));
         }
+        visible.reserve(filtered.size());
         for (const auto& item : filtered) {
-            auto d = to_project_data(item);
+            const auto found = built_by_id.find(item.id);
+            const auto d = found != built_by_id.end() ? found->second : to_project_data(item);
             if (active_stack == "Dirty" && !d.git_changed) continue;
-            visible.push_back(std::move(d));
+            visible.push_back(d);
         }
 
         // Sidebar STACKS (supports every detected language/framework)
@@ -1212,6 +1244,41 @@ private:
     }
 
     void wire_callbacks() {
+        app->on_frame_rendered([this] {
+            const auto now = std::chrono::steady_clock::now();
+            if (fps_last_frame.time_since_epoch().count() != 0) {
+                const double dt = std::chrono::duration<double, std::milli>(now - fps_last_frame).count();
+                if (dt > 0.0 && dt < 2000.0) {
+                    if (dt > fps_window_max_ms) fps_window_max_ms = dt;
+                } else {
+                    fps_frames.clear();
+                    fps_window_max_ms = 0.0;
+                }
+            }
+            fps_last_frame = now;
+            fps_frames.push_back(now);
+            const auto cutoff = now - std::chrono::milliseconds(500);
+            while (!fps_frames.empty() && fps_frames.front() < cutoff) fps_frames.pop_front();
+            if (fps_last_publish.time_since_epoch().count() == 0
+                || now - fps_last_publish >= std::chrono::milliseconds(250)) {
+                fps_last_publish = now;
+                int fps = 0;
+                double avg_ms = 0.0;
+                if (fps_frames.size() >= 2) {
+                    const double span_ms = std::chrono::duration<double, std::milli>(fps_frames.back() - fps_frames.front()).count();
+                    if (span_ms > 1.0) {
+                        const double frames = static_cast<double>(fps_frames.size() - 1);
+                        fps = static_cast<int>(frames * 1000.0 / span_ms + 0.5);
+                        avg_ms = span_ms / frames;
+                    }
+                }
+                char label[64];
+                std::snprintf(label, sizeof(label), "%d FPS \xC2\xB7 %.1fms (max %.0fms)", fps, avg_ms, fps_window_max_ms);
+                app->set_fps_value(fps);
+                app->set_fps_label(label);
+                fps_window_max_ms = 0.0;
+            }
+        });
         app->on_dismiss_toast([this](int id) { dismiss_toast(id); });
         app->on_dismiss_front_toast([this] { dismiss_front_toast(); });
         app->on_toast_action_clicked([this](int id) { trigger_toast_action(id); });
@@ -1227,10 +1294,13 @@ private:
             app->set_activity_events(std::make_shared<slint::VectorModel<ActivityEventData>>());
         });
         app->on_search_changed([this](slint::SharedString query) { app->set_search_query(query); refresh_lists(); });
-        app->on_section_changed([this](slint::SharedString) {
+        app->on_section_changed([this](slint::SharedString sec) {
             app->set_workspace_open(false);
             app->set_shortcut_error("");
-            refresh_lists();
+            const std::string s = text(sec);
+            if (s == "all" || s == "working" || s == "servers") {
+                refresh_lists();
+            }
         });
         app->on_stack_filter_changed([this](slint::SharedString st) { app->set_stack_filter(st); refresh_lists(); });
         app->on_view_mode_changed([this](slint::SharedString mode) {
@@ -1517,6 +1587,14 @@ private:
             save_config(std::move(candidate));
             app->set_onboarding_picker_open(false);
             app->set_onboarding_open(false);
+            if (!watcher) {
+                restart_watcher();
+                std::error_code ec;
+                if ((!config.projects_root.empty() && std::filesystem::exists(config.projects_root, ec))
+                    || !config.added_projects.empty()) {
+                    request_scan();
+                }
+            }
         });
         app->on_onboarding_finish([this] {
             if (onboarding_folder_paths.empty()) {

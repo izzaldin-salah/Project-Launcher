@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.21)
-set(LAUNCHER_APP_VERSION "1.5.0" CACHE STRING "Launchdeck semantic version (e.g. 1.5.0)")
+set(LAUNCHER_APP_VERSION "1.5.1" CACHE STRING "Launchdeck semantic version (e.g. 1.5.1)")
 string(REGEX REPLACE "^[vV]" "" _launcher_ver_clean "${LAUNCHER_APP_VERSION}")
 if(_launcher_ver_clean MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
     set(_launcher_ver_major "${CMAKE_MATCH_1}")
     set(_launcher_ver_minor "${CMAKE_MATCH_2}")
     set(_launcher_ver_patch "${CMAKE_MATCH_3}")
 else()
-    set(_launcher_ver_clean "1.5.0")
+    set(_launcher_ver_clean "1.5.1")
     set(_launcher_ver_major 1)
     set(_launcher_ver_minor 5)
     set(_launcher_ver_patch 0)
@@ -31,7 +31,7 @@ target_compile_definitions(launcher_core PUBLIC
     LAUNCHER_VER_MINOR=${_launcher_ver_minor}
     LAUNCHER_VER_PATCH=${_launcher_ver_patch}
     LAUNCHER_GITHUB_REPO="izzaldin-salah/Project-Launcher")
-target_link_libraries(launcher_core PUBLIC comctl32 ole32 shell32 shlwapi user32 advapi32 uuid ws2_32 gdi32 winhttp bcrypt)
+target_link_libraries(launcher_core PUBLIC comctl32 ole32 shell32 shlwapi user32 advapi32 uuid ws2_32 gdi32 winhttp bcrypt winmm)
 if(MSVC)
     target_compile_options(launcher_core PUBLIC /utf-8 /W4 /EHsc /Zc:__cplusplus)
 elseif(MINGW)

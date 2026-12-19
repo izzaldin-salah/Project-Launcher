@@ -23,15 +23,11 @@ export component GridProjectCard inherits Rectangle {
     height: root.empty_slot ? 0px : 224px;
     max-width: 404px;
     visible: !root.empty_slot;
-    clip: true;
     background: #FFFFFF;
     border-width: 1px;
     border-color: card-hover.has-hover ? #C4C4CC : #E4E4E7;
     border-radius: Theme.radius-card;
-    drop-shadow-offset-y: card-hover.has-hover ? 4px : 0px;
-    drop-shadow-blur: card-hover.has-hover ? 12px : 0px;
-    drop-shadow-color: card-hover.has-hover ? #0000000F : transparent;
-    animate border-color, drop-shadow-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+    animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
     card-hover := TouchArea {
         enabled: !root.empty_slot;
@@ -39,13 +35,14 @@ export component GridProjectCard inherits Rectangle {
         mouse-cursor: pointer;
     }
 
-    // Crisp 3px amber top-left pin accent bar (soft bottom corners, flush top edge)
+    // Crisp 3px amber top-left pin accent bar (sits flush inside top border without needing rounded clip: true)
     if root.project.pinned : Rectangle {
         x: 22px;
-        y: -1.5px;
+        y: 1px;
         width: 28px;
-        height: 4.5px;
-        border-radius: 2px;
+        height: 3px;
+        border-bottom-left-radius: 2px;
+        border-bottom-right-radius: 2px;
         background: #C2590A;
     }
 
@@ -315,10 +312,14 @@ export component GridProjectCard inherits Rectangle {
             }
         }
 
-        // Full-Bleed Edge-to-Edge 1px Hairline Divider
-        Rectangle {
-            height: 1px;
-            background: #E4E4E7;
+        // Full-Bleed Edge-to-Edge 1px Hairline Divider (1px side inset meets card border cleanly without clip: true)
+        HorizontalLayout {
+            padding-left: 1px;
+            padding-right: 1px;
+            Rectangle {
+                height: 1px;
+                background: #E4E4E7;
+            }
         }
 
         // Action Footer Bar (14px vertical, 22px horizontal)
@@ -494,27 +495,24 @@ export component ListProjectRow inherits Rectangle {
     callback open_actions();
 
     height: 82px;
-    clip: true;
     background: #FFFFFF;
     border-width: 1px;
     border-color: row-touch.has-hover ? #C4C4CC : #E4E4E7;
     border-radius: Theme.radius-card;
-    drop-shadow-offset-y: row-touch.has-hover ? 4px : 0px;
-    drop-shadow-blur: row-touch.has-hover ? 12px : 0px;
-    drop-shadow-color: row-touch.has-hover ? #0000000F : transparent;
-    animate border-color, drop-shadow-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+    animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
     row-touch := TouchArea {
         clicked => { root.open_editor(); }
         mouse-cursor: pointer;
     }
 
-    // Crisp 3px amber left accent edge when pinned
+    // Crisp 3px amber left accent bar (inset vertically to avoid expensive rounded clip: true on software renderer)
     if root.project.pinned : Rectangle {
-        x: 0px;
-        y: 0px;
+        x: 1px;
+        y: 14px;
         width: 3px;
-        height: parent.height;
+        height: parent.height - 28px;
+        border-radius: 1.5px;
         background: #C2590A;
     }
 

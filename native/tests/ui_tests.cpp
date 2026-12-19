@@ -38,6 +38,7 @@ bool pick_executable(HWND, std::wstring& result) {
 #include "../src/main.cpp"
 #undef Win32Utils
 #include <slint-platform.h>
+#include <cmath>
 #include <deque>
 #include <fstream>
 #include <mutex>
@@ -991,7 +992,65 @@ int main() {
                 && text(app->get_toast_type()) == "success");
             settle(360);
             CHECK(snapshot(*backend->surface, images / "native-settings-update-installing.bmp"));
+
+            // Hybrid smooth scroll verification in Settings:
+            // 1. Notched mouse wheel (-120px) glides smoothly via VSync exponential decay and blends rapid ticks
+            backend->surface->set_size(slint::PhysicalSize({1280, 720}));
+            settle(120);
+            const float scroll_before = app->get_main_scroll_y();
+            backend->surface->window().dispatch_pointer_scroll_event(slint::LogicalPosition({760.f, 400.f}), 0.f, -120.f);
+            settle(20);
+            const float scroll_mid = app->get_main_scroll_y();
+            CHECK(scroll_mid < scroll_before - 5.f && scroll_mid > scroll_before - 105.f);
+            // Rapid 2nd wheel notch mid-glide blends continuously to target without resetting
+            backend->surface->window().dispatch_pointer_scroll_event(slint::LogicalPosition({760.f, 400.f}), 0.f, -60.f);
+            settle(360);
+            corner_pixel(*backend->surface);
+            backend->pump();
+            const float scroll_settled = app->get_main_scroll_y();
+            CHECK(scroll_settled <= scroll_mid && scroll_settled <= scroll_before - 170.f);
+            CHECK(!app->window().has_active_animations());
+
+            // 2. Precision touchpad small delta (+8px upward) bypasses glide and passes 1:1 natively with zero active animations
+            const float tp_before = app->get_main_scroll_y();
+            backend->surface->window().dispatch_pointer_scroll_event(slint::LogicalPosition({760.f, 400.f}), 0.f, 8.f);
+            settle(10);
+            const float tp_after = app->get_main_scroll_y();
+            CHECK(std::abs((tp_after - tp_before) - 8.f) < 1.5f);
+            CHECK(!app->window().has_active_animations());
+            settle(180); // let touchpad gesture cooldown finish
+
+            // FPS HUD toggles cleanly on/off and leaves zero active animations when hidden
+            app->set_fps_overlay_visible(true);
+            settle(280);
+            CHECK(text(app->get_fps_label()).find("FPS") != std::string::npos);
+            CHECK(snapshot(*backend->surface, images / "native-fps-hud.bmp"));
+            app->set_fps_overlay_visible(false);
+            settle(80);
+            CHECK(!app->window().has_active_animations());
         }
+    }
+    {
+        // First-launch onboarding regression: missing default root must NOT trigger a scan error toast while onboarding is open
+        auto fresh_config = LauncherConfig::load(root / "fresh-settings.json");
+        CHECK(!fresh_config.onboarding_completed);
+        fresh_config.projects_root = (root / "missing-first-run-root").wstring();
+        fresh_config.minimize_to_tray = false; fresh_config.global_shortcut = false;
+        auto fresh_app = AppWindow::create();
+        AppController fresh_controller(fresh_app, fresh_config);
+        fresh_controller.initialize(false);
+        for (int elapsed = 0; elapsed < 260; elapsed += 10) {
+            backend->pump(); std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(fresh_app->get_onboarding_open());
+        CHECK(!fresh_app->get_toast_visible() && fresh_app->get_toasts()->row_count() == 0);
+        // Skipping onboarding when default folder does not exist must still stay quiet
+        fresh_app->invoke_onboarding_skip();
+        for (int elapsed = 0; elapsed < 160; elapsed += 10) {
+            backend->pump(); std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(!fresh_app->get_onboarding_open());
+        CHECK(!fresh_app->get_toast_visible() && fresh_app->get_toasts()->row_count() == 0);
     }
     backend->pump();
     std::filesystem::remove_all(root);

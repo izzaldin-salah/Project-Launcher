@@ -750,25 +750,29 @@ export component OnboardingModal inherits Rectangle {
                                         }
                                     }
 
-                                    Text {
+                                    VerticalLayout {
                                         horizontal-stretch: 1;
                                         min-width: 0px;
-                                        text: ed.label;
-                                        font-family: Theme.font-sans;
-                                        font-size: 13.5px;
-                                        font-weight: 500;
-                                        color: ed.available ? #141A17 : #78827D;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
+                                        alignment: center;
+                                        spacing: 1px;
 
-                                    if !ed.available : Text {
-                                        text: "Not found";
-                                        font-family: Theme.font-mono;
-                                        font-size: 10.5px;
-                                        font-weight: 400;
-                                        color: #78827D;
-                                        vertical-alignment: center;
+                                        Text {
+                                            text: ed.label;
+                                            font-family: Theme.font-sans;
+                                            font-size: 13.5px;
+                                            font-weight: 500;
+                                            color: ed.available ? #141A17 : #78827D;
+                                            overflow: elide;
+                                        }
+
+                                        if !ed.available : Text {
+                                            text: "Not installed";
+                                            font-family: Theme.font-sans;
+                                            font-size: 11px;
+                                            font-weight: 400;
+                                            color: #8A9298;
+                                            overflow: elide;
+                                        }
                                     }
 
                                     if ed.available : VerticalLayout {

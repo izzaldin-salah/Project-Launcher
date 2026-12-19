@@ -243,6 +243,7 @@ std::vector<QuickAction> WorkspaceController::all_actions(const std::wstring& pa
         det = cached->second;
     } else {
         det = detect_project_scripts(normalized);
+        detected_actions_cache[normalized] = det;
     }
     for (auto& script : det) {
         if (std::none_of(combined.begin(), combined.end(), [&](const auto& c) { return c.id == script.id; })) {
@@ -320,8 +321,7 @@ void WorkspaceController::projects_changed() {
         paths.insert(project.wpath);
         const auto icon = association(config.project_icons, project.wpath);
         if (icon != config.project_icons.end()) assigned.insert(icon->second);
-        auto det = detect_project_scripts(project.wpath);
-        if (!det.empty()) detected_actions_cache[Win32Utils::normalize_path(project.wpath)] = std::move(det);
+        detected_actions_cache[Win32Utils::normalize_path(project.wpath)] = detect_project_scripts(project.wpath);
     }
     std::erase_if(git_view, [&](const auto& item) { return !paths.contains(item.first); });
     std::erase_if(git_requested, [&](const auto& item) { return !paths.contains(item); });

@@ -265,7 +265,6 @@ export component WatchFoldersView inherits VerticalLayout {
                 spacing: 0px;
                 for evt[eidx] in root.activity_events : Rectangle {
                     height: eidx < 12 ? 38px : 0px;
-                    clip: true;
                     background: transparent;
                     if eidx < 12 : Rectangle {
                         width: parent.width;

@@ -51,9 +51,8 @@ component HeaderToolbar inherits HorizontalLayout {
                 height: 30px;
                 border-radius: Theme.radius-icon;
                 background: root.view_mode == "grid" ? #FFFFFF : transparent;
-                drop-shadow-offset-y: root.view_mode == "grid" ? 1px : 0px;
-                drop-shadow-blur: root.view_mode == "grid" ? 2px : 0px;
-                drop-shadow-color: #00000012;
+                border-width: root.view_mode == "grid" ? 1px : 0px;
+                border-color: #DCDFE0;
                 animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 g-row := HorizontalLayout {
@@ -79,9 +78,8 @@ component HeaderToolbar inherits HorizontalLayout {
                 height: 30px;
                 border-radius: Theme.radius-icon;
                 background: root.view_mode == "list" ? #FFFFFF : transparent;
-                drop-shadow-offset-y: root.view_mode == "list" ? 1px : 0px;
-                drop-shadow-blur: root.view_mode == "list" ? 2px : 0px;
-                drop-shadow-color: #00000012;
+                border-width: root.view_mode == "list" ? 1px : 0px;
+                border-color: #DCDFE0;
                 animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 l-row := HorizontalLayout {
@@ -112,7 +110,6 @@ component HeaderToolbar inherits HorizontalLayout {
         background: #FFFFFF;
         border-width: 1px;
         border-color: root.is_refreshing ? #E5A910 : (rsc-t.has-hover ? #D0D3D4 : #EAEBEB);
-        clip: true;
         animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
         rsc-row := HorizontalLayout {
@@ -408,7 +405,13 @@ export component AppWindow inherits Window {
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
     in-out property <bool> auto_check_updates: true;
-    in property <string> app_version: "1.5.0";
+    in property <string> app_version: "1.5.1";
+    out property <length> main_scroll_y: main-scroll.content-y;
+    in-out property <bool> fps_overlay_visible: false;
+    in property <string> fps_label: "-- FPS";
+    in property <int> fps_value: 60;
+    in-out property <bool> smooth_scroll_enabled: true;
+    callback frame_rendered();
     in property <string> update_state: "idle";
     in property <string> update_version: "";
     in property <string> update_size_label: "";
@@ -582,7 +585,54 @@ export component AppWindow inherits Window {
         root.active_section == "servers" ? "Dev Servers" :
         root.active_section == "folders" ? "Watch Folders" :
         root.active_section == "settings" ? "Preferences" :
-        "Launchdeck";
+        "All Projects";
+
+    // Hybrid smooth scroll state (touchpad -> 1:1 native, notched mouse wheel -> velocity-continuous exponential glide)
+    property <bool> scroll_wheel_active: false;
+    property <bool> scroll_has_prev_tick: false;
+    property <float> scroll_prev_tick_ms: 0.0;
+    property <float> scroll_pos_y: 0.0;
+    property <float> scroll_target_y: 0.0;
+    property <length> scroll_last_driven_y: 0px;
+    property <bool> scroll_touchpad_gesture: false;
+
+    function reset_main_scroll() {
+        root.scroll_wheel_active = false;
+        root.scroll_has_prev_tick = false;
+        root.scroll_touchpad_gesture = false;
+        touchpad-cooldown-timer.running = false;
+        main-scroll.content-y = 0px;
+        root.scroll_pos_y = 0.0;
+        root.scroll_target_y = 0.0;
+        root.scroll_last_driven_y = 0px;
+    }
+
+    function step_hybrid_scroll(now_ms: float) {
+        if (!root.scroll_wheel_active || !Motion.enabled || !root.smooth_scroll_enabled) {
+            root.scroll_wheel_active = false;
+            root.scroll_has_prev_tick = false;
+            return;
+        }
+        if (!root.scroll_has_prev_tick) {
+            root.scroll_prev_tick_ms = now_ms;
+            root.scroll_has_prev_tick = true;
+            return;
+        }
+        root.scroll_target_y = clamp(root.scroll_target_y, main-scroll.min_scroll_y / 1px, 0.0);
+        if (Math.abs(root.scroll_target_y - root.scroll_pos_y) < 0.5) {
+            root.scroll_pos_y = root.scroll_target_y;
+            root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+            main-scroll.content-y = root.scroll_last_driven_y;
+            root.scroll_wheel_active = false;
+            root.scroll_has_prev_tick = false;
+            return;
+        }
+        root.scroll_pos_y = root.scroll_pos_y + (root.scroll_target_y - root.scroll_pos_y)
+            * (1.0 - Math.exp(-18.0 * clamp((now_ms - root.scroll_prev_tick_ms) / 1000.0, 0.001, 0.05)));
+        root.scroll_prev_tick_ms = now_ms;
+        root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+        main-scroll.content-y = root.scroll_last_driven_y;
+    }
 
     forward-focus: key-handler;
 
@@ -593,6 +643,10 @@ export component AppWindow inherits Window {
         key-pressed(event) => {
             if (root.recording_shortcut) {
                 return reject;
+            }
+            if (event.text == Key.F12 || (event.modifiers.control && event.modifiers.shift && (event.text == "f" || event.text == "F"))) {
+                root.fps_overlay_visible = !root.fps_overlay_visible;
+                return accept;
             }
             if (event.modifiers.control && !event.modifiers.shift && (event.text == "k" || event.text == "K")) {
                 root.tray_overlay_open = false;
@@ -668,6 +722,7 @@ export component AppWindow inherits Window {
                     root.activity_open = false;
                     root.workspace_open = false;
                     root.active_section = sec;
+                    root.reset_main_scroll();
                     if (sec == "all") {
                         root.stack_filter = "All";
                         root.stack_filter_changed("All");
@@ -687,6 +742,7 @@ export component AppWindow inherits Window {
                     root.workspace_open = false;
                     root.active_section = "all";
                     root.stack_filter = root.stack_filter == st ? "All" : st;
+                    root.reset_main_scroll();
                     root.section_changed("all");
                     root.stack_filter_changed(root.stack_filter);
                 }
@@ -715,16 +771,96 @@ export component AppWindow inherits Window {
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
+                    content-height: main-content-col.preferred-height;
                     horizontal-scrollbar-policy: always-off;
 
-                    VerticalLayout {
+                    property <length> min_scroll_y: min(0px, self.visible-height - self.content-height);
+
+                    scrolled => {
+                        if (!root.scroll_wheel_active) {
+                            root.scroll_pos_y = self.content-y / 1px;
+                            root.scroll_target_y = root.scroll_pos_y;
+                            root.scroll_last_driven_y = self.content-y;
+                        } else if (Math.abs((self.content-y - root.scroll_last_driven_y) / 1px) > 2.0) {
+                            root.scroll_wheel_active = false;
+                            root.scroll_has_prev_tick = false;
+                            root.scroll_pos_y = self.content-y / 1px;
+                            root.scroll_target_y = root.scroll_pos_y;
+                            root.scroll_last_driven_y = self.content-y;
+                        }
+                    }
+
+                    // Single-shot touchpad gesture cooldown (0% idle CPU)
+                    touchpad-cooldown-timer := Timer {
+                        interval: 160ms;
+                        running: false;
+                        triggered => {
+                            self.running = false;
+                            root.scroll_touchpad_gesture = false;
+                        }
+                    }
+
+                    TouchArea {
+                        x: 0px;
+                        y: 0px;
                         width: main-scroll.visible-width;
-                        alignment: start;
-                        padding-left: root.page_pad_x;
-                        padding-right: root.page_pad_x;
-                        padding-top: 34px;
-                        padding-bottom: 56px;
-                        spacing: 26px;
+                        height: max(main-scroll.visible-height, main-content-col.preferred-height);
+
+                        scroll-event(ev) => {
+                            if (!Motion.enabled || !root.smooth_scroll_enabled || ev.delta-y == 0px) {
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                                return reject;
+                            }
+                            if (main-scroll.min_scroll_y >= 0px) {
+                                return reject;
+                            }
+                            // Precision touchpad / high-res free-spin (< 18px): apply 1:1 immediately (zero animation lag)
+                            if (Math.abs(ev.delta-y / 1px) < 18.0 || root.scroll_touchpad_gesture) {
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                                root.scroll_touchpad_gesture = true;
+                                touchpad-cooldown-timer.running = true;
+                                touchpad-cooldown-timer.restart();
+                                root.scroll_pos_y = clamp(
+                                    (main-scroll.content-y + ev.delta-y) / 1px,
+                                    main-scroll.min_scroll_y / 1px,
+                                    0.0
+                                );
+                                root.scroll_target_y = root.scroll_pos_y;
+                                root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+                                main-scroll.content-y = root.scroll_last_driven_y;
+                                return accept;
+                            }
+                            // Notched mouse wheel (>= 18px): velocity-continuous VSync exponential glide
+                            if (!root.scroll_wheel_active) {
+                                root.scroll_pos_y = main-scroll.content-y / 1px;
+                                root.scroll_target_y = root.scroll_pos_y;
+                                root.scroll_last_driven_y = main-scroll.content-y;
+                                root.scroll_has_prev_tick = false;
+                            }
+                            root.scroll_target_y = clamp(
+                                root.scroll_target_y + (ev.delta-y / 1px),
+                                main-scroll.min_scroll_y / 1px,
+                                0.0
+                            );
+                            if (Math.abs(root.scroll_target_y - root.scroll_pos_y) >= 0.5) {
+                                root.scroll_wheel_active = true;
+                            }
+                            return accept;
+                        }
+
+                        main-content-col := VerticalLayout {
+                            x: 0px;
+                            y: 0px;
+                            width: main-scroll.visible-width;
+                            height: self.preferred-height;
+                            alignment: start;
+                            padding-left: root.page_pad_x;
+                            padding-right: root.page_pad_x;
+                            padding-top: 34px;
+                            padding-bottom: 56px;
+                            spacing: 26px;
 
                         // Constrained max 1244px center column (3 x 404px cards + 2 x 16px gaps)
                         HorizontalLayout {
@@ -1048,6 +1184,7 @@ export component AppWindow inherits Window {
                         }
                         Rectangle { vertical-stretch: 1; min-height: 0px; background: transparent; }
                     }
+                    }
                 }
 
                 // Crisp 26px top-left concave corner over ScrollView matching Sidebar top #1A2423
@@ -1308,6 +1445,111 @@ export component AppWindow inherits Window {
             suppressed: root.activity_open;
             dismiss_toast(id) => { root.dismiss_toast(id); }
             toast_action_clicked(id) => { root.toast_action_clicked(id); }
+        }
+
+        // Live FPS & Scroll-Mode HUD (toggle with F12 or Ctrl+Shift+F; unmounted = 0% idle CPU)
+        // VSync driver mounted ONLY while a mouse-wheel glide is settling (0% idle CPU)
+        if root.scroll_wheel_active : Rectangle {
+            width: 0px;
+            height: 0px;
+            property <float> frame_ms: animation-tick() / 1ms;
+            init => {
+                root.scroll_prev_tick_ms = self.frame_ms;
+                root.scroll_has_prev_tick = true;
+            }
+            changed frame_ms => {
+                root.step_hybrid_scroll(self.frame_ms);
+            }
+        }
+
+        if root.fps_overlay_visible : Rectangle {
+            property <int> hud_tick: Math.floor(animation-tick() / 1ms);
+            changed hud_tick => { root.frame_rendered(); }
+
+            x: parent.width - self.width - 14px;
+            y: parent.height - self.height - 14px;
+            width: fps-row.preferred-width;
+            height: 30px;
+            border-radius: Theme.radius-control;
+            background: #111919E6;
+            border-width: 1px;
+            border-color: #FFFFFF22;
+
+            fps-row := HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 6px;
+                spacing: 8px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: root.fps_value >= 50 ? #22C55E : (root.fps_value >= 30 ? #F59E0B : #EF4444);
+                    }
+                }
+
+                Text {
+                    text: root.fps_label;
+                    font-family: Theme.font-mono;
+                    font-size: 11px;
+                    font-weight: 500;
+                    color: #F4F5F4;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 1px; height: 14px; background: #FFFFFF24; }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: sm-txt.preferred-width + 12px;
+                        height: 20px;
+                        border-radius: 5px;
+                        background: root.smooth_scroll_enabled ? #B8F230 : #FFFFFF1C;
+                        sm-txt := Text {
+                            text: root.smooth_scroll_enabled ? "Hybrid" : "Native";
+                            font-family: Theme.font-mono;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            color: root.smooth_scroll_enabled ? #111919 : #E6EAE9;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.smooth_scroll_enabled = !root.smooth_scroll_enabled;
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 5px;
+                        background: fps-x.has-hover ? #FFFFFF1F : transparent;
+                        CloseIcon {
+                            x: 4px; y: 4px;
+                            icon_size: 12px;
+                            icon_color: fps-x.has-hover ? #FFFFFF : #98A3A1;
+                        }
+                        fps-x := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.fps_overlay_visible = false; }
+                        }
+                    }
+                }
+            }
         }
     }
 }

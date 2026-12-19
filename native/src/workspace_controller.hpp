@@ -64,7 +64,7 @@ private:
     std::map<std::wstring, uint64_t> icon_generations;
     std::set<std::string> stopping_actions;
     std::map<std::string, size_t> cleared_output_offsets;
-    std::map<std::wstring, std::vector<QuickAction>> detected_actions_cache;
+    mutable std::map<std::wstring, std::vector<QuickAction>> detected_actions_cache;
     std::vector<LocalUrl> selected_urls;
     void schedule_update(bool metadata_changed = true);
     void update();
