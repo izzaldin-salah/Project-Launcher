@@ -5,7 +5,7 @@
 #include <utility>
 namespace UiTestWindows {
 using namespace Win32Utils;
-std::wstring next_folder, next_executable, next_image, copied_text, opened_url;
+std::wstring next_folder, next_executable, next_image, copied_text, opened_url, opened_explorer;
 std::string last_hotkey_spec;
 bool integration_allowed = true, startup = false, hotkey = false, tray = false;
 bool set_run_at_startup(bool enabled) { if (!integration_allowed) return false; startup = enabled; return true; }
@@ -20,6 +20,7 @@ bool add_tray_icon(HWND, UINT, const wchar_t*) { if (!integration_allowed) retur
 bool remove_tray_icon(HWND) { tray = false; return true; }
 bool copy_to_clipboard(const std::wstring& text, HWND) { copied_text = text; return true; }
 bool open_http_url(const std::wstring& text, HWND) { opened_url = text; return true; }
+bool open_in_explorer(const std::wstring& folder, HWND) { opened_explorer = folder; return true; }
 bool pick_image(HWND, std::wstring& result) {
     if (next_image.empty()) return false;
     result = std::exchange(next_image, {}); return true;
@@ -274,8 +275,32 @@ int main() {
         app->window().dispatch_pointer_exit_event();
         settle(220);
 
-        int opened = 0, copied = 0, terminals_opened = 0;
+        // Verify real AppController::open_in_explorer invokes Win32Utils::open_in_explorer
+        UiTestWindows::opened_explorer.clear();
+        app->invoke_open_in_explorer(path.c_str());
+        CHECK(Win32Utils::same_path(UiTestWindows::opened_explorer, project.wstring()));
+
+        // Verify Git remote opener normalizes and opens URL via Win32Utils::open_http_url
+        UiTestWindows::opened_url.clear();
+        app->invoke_open_git_remote("git@github.com:izzaldin-salah/Project-Launcher.git");
+        CHECK(UiTestWindows::opened_url == L"https://github.com/izzaldin-salah/Project-Launcher");
+
+        // Verify Sort modes ("recent", "dirty", "name") persist to settings.json and reorder visible projects
+        const auto relay_path = Win32Utils::normalize_path((root / "projects" / "relay-services").wstring());
+        CHECK(config.add_recent(relay_path));
+        app->invoke_sort_mode_changed("recent");
+        CHECK(app->get_sort_mode() == "recent" && LauncherConfig::load(root / "settings.json").sort_mode == "recent");
+        CHECK(app->get_visible_projects()->row_count() >= 2
+            && text(app->get_visible_projects()->row_data(0)->folder) == "relay-services");
+        app->invoke_sort_mode_changed("dirty");
+        CHECK(app->get_sort_mode() == "dirty" && LauncherConfig::load(root / "settings.json").sort_mode == "dirty");
+        app->invoke_sort_mode_changed("name");
+        CHECK(app->get_sort_mode() == "name" && LauncherConfig::load(root / "settings.json").sort_mode == "name");
+        CHECK(text(app->get_visible_projects()->row_data(0)->folder) == "aperture-web");
+
+        int opened = 0, explorer_opened = 0, copied = 0, terminals_opened = 0;
         app->on_open_project([&](slint::SharedString) { ++opened; });
+        app->on_open_in_explorer([&](slint::SharedString) { ++explorer_opened; });
         app->on_copy_path([&](slint::SharedString) { ++copied; });
         app->on_open_terminal([&](slint::SharedString) { ++terminals_opened; });
         auto click = [&](float x, float y) {
@@ -288,13 +313,15 @@ int main() {
         // Card 0 footer buttons: Open Editor / Terminal / Copy / Actions + clickable path (404px card: x=312..716)
         const float footer_y = static_cast<float>(card_bot_y - 31);
         click(602.f, footer_y); // Copy path button on Card 0
-        CHECK(copied == 1 && opened == 0);
+        CHECK(copied == 1 && opened == 0 && explorer_opened == 0);
         click(380.f, static_cast<float>(card_top_y + 54)); // Clickable monospace path copies path
-        CHECK(copied == 2 && opened == 0);
-        click(410.f, hover_y); // Click card body -> Open project in editor
-        CHECK(opened == 1);
+        CHECK(copied == 2 && opened == 0 && explorer_opened == 0);
+        click(410.f, hover_y); // Click card body -> Open project folder in File Explorer
+        CHECK(explorer_opened == 1 && opened == 0);
+        click(390.f, footer_y); // Click "Open in <IDE>" button -> Open project in IDE
+        CHECK(opened == 1 && explorer_opened == 1);
         click(564.f, footer_y); // Open terminal button on Card 0
-        CHECK(terminals_opened == 1 && opened == 1);
+        CHECK(terminals_opened == 1 && opened == 1 && explorer_opened == 1);
 
         // Customize Modal open via Pencil icon on Card 0 top-right (680, card_top_y + 34) + backdrop fade animation
         const auto undimmed = corner_pixel(*backend->surface, 1275, 5).r;
@@ -525,6 +552,9 @@ int main() {
         CHECK(LauncherConfig::load(root / "settings.json").view_mode == "list");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-list.bmp"));
+        const int list_exp_before = explorer_opened, list_ed_before = opened;
+        click(450.f, static_cast<float>(card_top_y + 35)); // List row body -> File Explorer
+        CHECK(explorer_opened == list_exp_before + 1 && opened == list_ed_before);
         app->invoke_open_workspace(path.c_str());
         CHECK(app->get_workspace_open());
         app->window().dispatch_key_press_event(slint::SharedString("\x1b")); settle(10);

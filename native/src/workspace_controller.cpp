@@ -365,6 +365,8 @@ void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
     data.git_dirty_text = status.state == GitState::Repository
         ? (status.changed ? (std::to_string(status.changed) + (status.changed == 1 ? " uncommitted change" : " uncommitted changes")).c_str() : "Clean working tree")
         : "";
+    data.git_remote_url = status.remote_url.c_str();
+    data.git_remote_label = status.remote_label.c_str();
     const auto assigned = association(config.project_icons, project.wpath);
     if (assigned != config.project_icons.end()) data.custom_icon = icon_image(assigned->second, data.has_icon);
     const auto list = all_actions(project.wpath);
@@ -417,6 +419,8 @@ void WorkspaceController::refresh_panel(bool force) {
     if (path.empty()) return;
     const auto status = git_status(path);
     app->set_workspace_git(status.label().c_str()); app->set_workspace_git_error(status.error.c_str());
+    app->set_workspace_git_remote_url(status.remote_url.c_str());
+    app->set_workspace_git_remote_label(status.remote_label.c_str());
     const auto assigned = association(config.project_icons, path);
     bool has_icon = false;
     app->set_workspace_icon(assigned == config.project_icons.end() ? slint::Image{} : icon_image(assigned->second, has_icon));

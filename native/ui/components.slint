@@ -30,6 +30,8 @@ export struct ProjectData {
     git_changed_count: int,
     git_changed: bool,
     git_is_repo: bool,
+    git_remote_url: string,
+    git_remote_label: string,
     running: bool,
     run_label: string,
     running_action_id: string,
@@ -126,9 +128,9 @@ export component EditorLogoBadge inherits Rectangle {
     width: 44px;
     height: 44px;
     border-radius: Theme.radius-subcard;
-    background: #FFFFFF;
+    background: Theme.surface;
     border-width: 1px;
-    border-color: root.selected ? #E5A91044 : #EAEBEB;
+    border-color: root.selected ? Theme.accent-amber-border : Theme.border;
 
     Image {
         x: (parent.width - self.width) / 2;
@@ -286,8 +288,8 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Fortran" ? #734F96
         : root.stack == "Groovy" ? #4298B8
         : root.stack == "WebAssembly" ? #654FF0
-        : root.stack == "Markdown" ? #111111
-        : #63636B;
+        : root.stack == "Markdown" ? Theme.ink
+        : Theme.ink-muted;
 
     if root.stack != "" && root.stack != "Folder" : StackOutlineIcon {
         x: 0px;
@@ -302,7 +304,7 @@ export component StackBrandIcon inherits Rectangle {
         y: 0px;
         icon_size: root.icon_size;
         stroke_w: 1.7px;
-        icon_color: #63636B;
+        icon_color: Theme.ink-muted;
     }
 }
 
@@ -385,7 +387,7 @@ export component DarkToggleSwitch inherits Rectangle {
     width: 44px;
     height: 24px;
     border-radius: 12px;
-    background: root.checked ? #1A2423 : #D1D5DB;
+    background: root.checked ? Theme.primary : Theme.border-control;
     animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
     Rectangle {
@@ -394,7 +396,7 @@ export component DarkToggleSwitch inherits Rectangle {
         width: 20px;
         height: 20px;
         border-radius: 10px;
-        background: #FFFFFF;
+        background: Theme.surface;
         border-width: 1px;
         border-color: #0000001A;
         animate x { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: Motion.ease-in-out; }

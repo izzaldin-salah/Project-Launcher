@@ -55,11 +55,11 @@ component PrimaryNavRow inherits Rectangle {
             height: 22px;
             y: (parent.height - self.height) / 2;
             border-radius: 11px;
-            background: root.lime_badge ? #B8F230 : #FFFFFF1A;
+            background: root.lime_badge ? Theme.spark : #FFFFFF1A;
 
             badge-txt := Text {
                 text: root.count;
-                color: root.lime_badge ? #111919 : #FFFFFFBF;
+                color: root.lime_badge ? Theme.spark-ink : #FFFFFFBF;
                 font-family: Theme.font-sans;
                 font-size: 11px;
                 font-weight: root.lime_badge ? 600 : 500;
@@ -73,7 +73,7 @@ component PrimaryNavRow inherits Rectangle {
             height: 8px;
             y: (parent.height - self.height) / 2;
             border-radius: 4px;
-            background: #B8F230;
+            background: Theme.spark;
         }
     }
 
@@ -103,7 +103,7 @@ export component Sidebar inherits Rectangle {
     property <int> bell_count: root.unread_count;
 
     width: 268px;
-    background: @linear-gradient(180deg, #1A2423 0%, #151F1E 50%, #111919 100%);
+    background: @linear-gradient(180deg, Theme.sidebar-top 0%, Theme.sidebar-mid 50%, Theme.sidebar-bottom 100%);
 
     VerticalLayout {
         // Brand Header + Notification Bell
@@ -157,11 +157,11 @@ export component Sidebar inherits Rectangle {
                     width: max(20px, bell-cnt.preferred-width + 8px);
                     height: 20px;
                     border-radius: 10px;
-                    background: #B8F230;
+                    background: Theme.spark;
 
                     bell-cnt := Text {
                         text: root.bell_count > 99 ? "99+" : root.bell_count;
-                        color: #111919;
+                        color: Theme.spark-ink;
                         font-family: Theme.font-sans;
                         font-size: 11px;
                         font-weight: 700;

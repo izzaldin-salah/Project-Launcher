@@ -127,6 +127,13 @@ namespace Win32Utils {
         return reinterpret_cast<INT_PTR>(ShellExecuteW(owner, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
     }
 
+    bool open_in_explorer(const std::wstring& folder_path, HWND owner) {
+        std::error_code ec;
+        const auto dir = normalize_path(folder_path);
+        if (dir.empty() || !std::filesystem::is_directory(dir, ec)) return false;
+        return reinterpret_cast<INT_PTR>(ShellExecuteW(owner, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    }
+
     bool set_run_at_startup(bool enable) {
         HKEY hKey;
         const wchar_t* subKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";

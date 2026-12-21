@@ -1,7 +1,8 @@
 // Embedded SVG UI icons (loaded from native/ui/icons/ui/*.svg and tinted via Slint colorize)
+import { Theme } from "theme.slint";
 
 export component StrokeIcon inherits Image {
-    in property <brush> icon_color: #1A1D1F;
+    in property <brush> icon_color: Theme.ink;
     in property <length> icon_size: 16px;
     in property <length> stroke_w: 1.8px;
     width: root.icon_size;
@@ -200,4 +201,8 @@ export component ToastWarningIcon inherits StrokeIcon {
 
 export component ToastErrorIcon inherits StrokeIcon {
     source: @image-url("icons/ui/toast-error.svg");
+}
+
+export component GitHubIcon inherits StrokeIcon {
+    source: @image-url("icons/ui/github.svg");
 }

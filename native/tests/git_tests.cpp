@@ -21,8 +21,18 @@ int main() {
     { std::ofstream file(root / "repository" / "hello.txt"); file << "initial\n"; }
     CHECK(command({L"add", L"hello.txt"}).exit_code == 0);
     CHECK(command({L"-c", L"user.name=Fixture", L"-c", L"user.email=fixture@example.invalid", L"commit", L"-m", L"initial"}).exit_code == 0);
+    CHECK(command({L"remote", L"add", L"origin", L"git@github.com:izzaldin-salah/Project-Launcher.git"}).exit_code == 0);
+    CHECK(GitStatusService::normalize_remote_url("https://github.com/org/repo.git") == "https://github.com/org/repo");
+    CHECK(GitStatusService::normalize_remote_url("git@gitlab.com:team/app.git") == "https://gitlab.com/team/app");
+    CHECK(GitStatusService::normalize_remote_url("ssh://git@bitbucket.org:22/team/app.git") == "https://bitbucket.org/team/app");
+    CHECK(GitStatusService::normalize_remote_url("https://user:secret@github.com/org/repo.git") == "https://github.com/org/repo");
+    CHECK(GitStatusService::normalize_remote_url("C:\\local\\repo").empty());
+    CHECK(GitStatusService::remote_host_label("https://github.com/org/repo") == "GitHub");
+    CHECK(GitStatusService::remote_host_label("https://gitlab.com/team/app") == "GitLab");
+    CHECK(GitStatusService::remote_host_label("https://bitbucket.org/team/app") == "Bitbucket");
     auto status = GitStatusService::inspect(directory, git);
     CHECK(status.state == GitState::Repository && status.branch == "main" && status.changed == 0 && !status.detached);
+    CHECK(status.remote_url == "https://github.com/izzaldin-salah/Project-Launcher" && status.remote_label == "GitHub");
     SetEnvironmentVariableW(L"GIT_DIR", L"C:\\absent-external-git-directory");
     SetEnvironmentVariableW(L"GIT_WORK_TREE", L"C:\\absent-external-working-tree");
     status = GitStatusService::inspect(directory, git);

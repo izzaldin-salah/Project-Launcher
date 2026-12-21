@@ -29,9 +29,9 @@ component RadioCheckBadge inherits Rectangle {
     width: 18px;
     height: 18px;
     border-radius: 9px;
-    background: root.checked ? #1A2423 : transparent;
+    background: root.checked ? Theme.primary : transparent;
     border-width: 1.5px;
-    border-color: root.checked ? #1A2423 : #C8C8C2;
+    border-color: root.checked ? Theme.primary : Theme.border-hover;
     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
     if root.checked : CheckIcon {
@@ -39,7 +39,7 @@ component RadioCheckBadge inherits Rectangle {
         y: 3.5px;
         icon_size: 11px;
         stroke_w: 2.8px;
-        icon_color: #B8F230;
+        icon_color: Theme.spark;
     }
 }
 
@@ -100,11 +100,11 @@ export component OnboardingModal inherits Rectangle {
         height: dlg-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
-        border-color: #E4E4E0;
+        border-color: Theme.border;
         border-radius: Theme.radius-card;
         drop-shadow-offset-y: 5px;
         drop-shadow-blur: 6px;
-        drop-shadow-color: #0F1817.with-alpha(0.16);
+        drop-shadow-color: Theme.shadow-base.with-alpha(0.16);
         clip: true;
 
         TouchArea { enabled: root.open; }
@@ -135,8 +135,8 @@ export component OnboardingModal inherits Rectangle {
                             height: 4px;
                             border-radius: 2px;
                             background: is_active
-                                ? @linear-gradient(90deg, #1A2423 0%, #1A2423 80%, #B8F230 100%)
-                                : (is_done ? #1A2423 : #ECECE8);
+                                ? @linear-gradient(90deg, Theme.primary 0%, Theme.primary 80%, Theme.spark 100%)
+                                : (is_done ? Theme.primary : Theme.subtle-hover);
 
                             TouchArea {
                                 enabled: is_done;
@@ -154,7 +154,7 @@ export component OnboardingModal inherits Rectangle {
                     width: sk-txt.preferred-width + 14px;
                     height: 26px;
                     border-radius: Theme.radius-icon;
-                    background: sk-t.has-hover ? #F4F4F2 : transparent;
+                    background: sk-t.has-hover ? Theme.subtle : transparent;
                     animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                     sk-txt := Text {
@@ -162,7 +162,7 @@ export component OnboardingModal inherits Rectangle {
                         font-family: Theme.font-sans;
                         font-size: 12.5px;
                         font-weight: 500;
-                        color: sk-t.has-hover ? #141A17 : #78827D;
+                        color: sk-t.has-hover ? Theme.ink : Theme.ink-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -193,7 +193,7 @@ export component OnboardingModal inherits Rectangle {
                         font-size: 22px;
                         font-weight: 600;
                         letter-spacing: -0.3px;
-                        color: #141A17;
+                        color: Theme.ink;
                         vertical-alignment: center;
                     }
 
@@ -202,16 +202,16 @@ export component OnboardingModal inherits Rectangle {
                         height: 30px;
                         y: (parent.height - self.height) / 2;
                         border-radius: Theme.radius-control;
-                        background: os-t.has-hover ? #F4F4F2 : #FFFFFF;
+                        background: os-t.has-hover ? Theme.subtle : #FFFFFF;
                         border-width: 1px;
-                        border-color: os-t.has-hover ? #C8C8C2 : #E4E4E0;
+                        border-color: os-t.has-hover ? Theme.border-hover : Theme.border;
 
                         os-p := Text {
                             text: "Windows dialog…";
                             font-family: Theme.font-sans;
                             font-size: 12px;
                             font-weight: 500;
-                            color: #525B56;
+                            color: Theme.ink-secondary;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
@@ -226,9 +226,9 @@ export component OnboardingModal inherits Rectangle {
                 Rectangle {
                     height: 36px;
                     border-radius: Theme.radius-control;
-                    background: #F4F4F2;
+                    background: Theme.subtle;
                     border-width: 1px;
-                    border-color: #E4E4E0;
+                    border-color: Theme.border;
 
                     HorizontalLayout {
                         padding-left: 12px;
@@ -242,7 +242,7 @@ export component OnboardingModal inherits Rectangle {
                             font-family: Theme.font-mono;
                             font-size: 11.5px;
                             font-weight: 400;
-                            color: #525B56;
+                            color: Theme.ink-secondary;
                             vertical-alignment: center;
                             overflow: elide;
                         }
@@ -253,16 +253,16 @@ export component OnboardingModal inherits Rectangle {
                                 width: 42px;
                                 height: 24px;
                                 border-radius: Theme.radius-icon;
-                                background: root.picker_can_go_up ? (up-t.has-hover ? #ECECE8 : #FFFFFF) : #F4F4F2;
+                                background: root.picker_can_go_up ? (up-t.has-hover ? Theme.subtle-hover : #FFFFFF) : Theme.subtle;
                                 border-width: 1px;
-                                border-color: root.picker_can_go_up ? #E4E4E0 : #EAEAE6;
+                                border-color: root.picker_can_go_up ? Theme.border : Theme.border;
 
                                 Text {
                                     text: "Up";
                                     font-family: Theme.font-sans;
                                     font-size: 11.5px;
                                     font-weight: 500;
-                                    color: root.picker_can_go_up ? #141A17 : #A1A6A3;
+                                    color: root.picker_can_go_up ? Theme.ink : Theme.ink-placeholder;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
@@ -282,7 +282,7 @@ export component OnboardingModal inherits Rectangle {
                     border-radius: Theme.radius-subcard;
                     background: #FFFFFF;
                     border-width: 1px;
-                    border-color: #E4E4E0;
+                    border-color: Theme.border;
                     clip: true;
 
                     if root.picker_entries.length == 0 : VerticalLayout {
@@ -293,7 +293,7 @@ export component OnboardingModal inherits Rectangle {
                             font-family: Theme.font-sans;
                             font-size: 13px;
                             font-weight: 400;
-                            color: #78827D;
+                            color: Theme.ink-muted;
                             horizontal-alignment: center;
                             wrap: word-wrap;
                         }
@@ -312,10 +312,10 @@ export component OnboardingModal inherits Rectangle {
                             for entry[eidx] in root.picker_entries : Rectangle {
                                 property <bool> is_sel: root.picker_selected_path == entry.path;
                                 height: 42px;
-                                background: is_sel ? #F6F7F5 : (ent-t.has-hover ? #FAFAF8 : #FFFFFF);
+                                background: is_sel ? Theme.tint-soft : (ent-t.has-hover ? Theme.canvas : #FFFFFF);
 
-                                if eidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #EFEFED; }
-                                if is_sel : Rectangle { x: 0px; y: 0px; width: 3px; height: parent.height; background: #1A2423; }
+                                if eidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.subtle; }
+                                if is_sel : Rectangle { x: 0px; y: 0px; width: 3px; height: parent.height; background: Theme.primary; }
 
                                 ent-t := TouchArea {
                                     mouse-cursor: pointer;
@@ -337,7 +337,7 @@ export component OnboardingModal inherits Rectangle {
                                         alignment: center;
                                         FolderSearchIcon {
                                             icon_size: 15px;
-                                            icon_color: is_sel ? #1A2423 : #525B56;
+                                            icon_color: is_sel ? Theme.primary : Theme.ink-secondary;
                                         }
                                     }
 
@@ -348,7 +348,7 @@ export component OnboardingModal inherits Rectangle {
                                         font-family: Theme.font-sans;
                                         font-size: 13px;
                                         font-weight: is_sel ? 600 : 500;
-                                        color: #141A17;
+                                        color: Theme.ink;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
@@ -358,7 +358,7 @@ export component OnboardingModal inherits Rectangle {
                                         font-family: Theme.font-mono;
                                         font-size: 11px;
                                         font-weight: 400;
-                                        color: #78827D;
+                                        color: Theme.ink-muted;
                                         vertical-alignment: center;
                                     }
 
@@ -369,12 +369,12 @@ export component OnboardingModal inherits Rectangle {
                                             width: 26px;
                                             height: 26px;
                                             border-radius: Theme.radius-icon;
-                                            background: dr-t.has-hover ? #ECECE8 : transparent;
+                                            background: dr-t.has-hover ? Theme.subtle-hover : transparent;
                                             ChevronRightIcon {
                                                 x: (parent.width - self.width) / 2;
                                                 y: (parent.height - self.height) / 2;
                                                 icon_size: 14px;
-                                                icon_color: dr-t.has-hover ? #141A17 : #78827D;
+                                                icon_color: dr-t.has-hover ? Theme.ink : Theme.ink-muted;
                                             }
                                             dr-t := TouchArea {
                                                 mouse-cursor: pointer;
@@ -409,12 +409,12 @@ export component OnboardingModal inherits Rectangle {
                             width: 32px;
                             height: 32px;
                             border-radius: Theme.radius-control;
-                            background: #1A2423;
+                            background: Theme.primary;
                             RocketIcon {
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
                                 icon_size: 16px;
-                                icon_color: #B8F230;
+                                icon_color: Theme.spark;
                             }
                         }
                     }
@@ -425,7 +425,7 @@ export component OnboardingModal inherits Rectangle {
                         font-size: 22px;
                         font-weight: 600;
                         letter-spacing: -0.3px;
-                        color: #141A17;
+                        color: Theme.ink;
                         vertical-alignment: center;
                     }
                 }
@@ -434,9 +434,9 @@ export component OnboardingModal inherits Rectangle {
                 if root.selected_folders.length == 0 : Rectangle {
                     height: empty-drop.preferred-height;
                     border-radius: Theme.radius-subcard;
-                    background: #FAFAF8;
+                    background: Theme.canvas;
                     border-width: 1px;
-                    border-color: #D4D4CE;
+                    border-color: Theme.border-dashed;
 
                     empty-drop := VerticalLayout {
                         padding-top: 28px;
@@ -448,7 +448,7 @@ export component OnboardingModal inherits Rectangle {
 
                         HorizontalLayout {
                             alignment: center;
-                            FolderSearchIcon { icon_size: 24px; icon_color: #525B56; }
+                            FolderSearchIcon { icon_size: 24px; icon_color: Theme.ink-secondary; }
                         }
 
                         Text {
@@ -456,7 +456,7 @@ export component OnboardingModal inherits Rectangle {
                             font-family: Theme.font-sans;
                             font-size: 13.5px;
                             font-weight: 500;
-                            color: #141A17;
+                            color: Theme.ink;
                             horizontal-alignment: center;
                         }
 
@@ -468,7 +468,7 @@ export component OnboardingModal inherits Rectangle {
                                 width: cf-row.preferred-width;
                                 height: 34px;
                                 border-radius: Theme.radius-control;
-                                background: cf-t.has-hover ? #263433 : #1A2423;
+                                background: cf-t.has-hover ? Theme.primary-hover : Theme.primary;
                                 animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                 cf-row := HorizontalLayout {
@@ -498,9 +498,9 @@ export component OnboardingModal inherits Rectangle {
                                 width: br-row.preferred-width;
                                 height: 34px;
                                 border-radius: Theme.radius-control;
-                                background: br-t.has-hover ? #ECECE8 : #FFFFFF;
+                                background: br-t.has-hover ? Theme.subtle-hover : #FFFFFF;
                                 border-width: 1px;
-                                border-color: br-t.has-hover ? #C8C8C2 : #E4E4E0;
+                                border-color: br-t.has-hover ? Theme.border-hover : Theme.border;
                                 animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                 br-row := HorizontalLayout {
@@ -512,7 +512,7 @@ export component OnboardingModal inherits Rectangle {
                                         font-family: Theme.font-sans;
                                         font-size: 12.5px;
                                         font-weight: 500;
-                                        color: #141A17;
+                                        color: Theme.ink;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -535,9 +535,9 @@ export component OnboardingModal inherits Rectangle {
                         for folder[fidx] in root.selected_folders : Rectangle {
                             height: 44px;
                             border-radius: Theme.radius-control;
-                            background: #F6F7F5;
+                            background: Theme.tint-soft;
                             border-width: 1px;
-                            border-color: #E4E4E0;
+                            border-color: Theme.border;
 
                             HorizontalLayout {
                                 padding-left: 12px;
@@ -546,7 +546,7 @@ export component OnboardingModal inherits Rectangle {
 
                                 VerticalLayout {
                                     alignment: center;
-                                    FolderSearchIcon { icon_size: 15px; icon_color: #525B56; }
+                                    FolderSearchIcon { icon_size: 15px; icon_color: Theme.ink-secondary; }
                                 }
 
                                 Text {
@@ -556,7 +556,7 @@ export component OnboardingModal inherits Rectangle {
                                     font-family: Theme.font-mono;
                                     font-size: 12px;
                                     font-weight: 400;
-                                    color: #141A17;
+                                    color: Theme.ink;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -569,14 +569,14 @@ export component OnboardingModal inherits Rectangle {
                                         border-radius: 11px;
                                         background: #FFFFFF;
                                         border-width: 1px;
-                                        border-color: #E4E4E0;
+                                        border-color: Theme.border;
 
                                         rc-txt := Text {
                                             text: folder.repo_count + (folder.repo_count == 1 ? " project" : " projects");
                                             font-family: Theme.font-mono;
                                             font-size: 11px;
                                             font-weight: 400;
-                                            color: #525B56;
+                                            color: Theme.ink-secondary;
                                             horizontal-alignment: center;
                                             vertical-alignment: center;
                                         }
@@ -589,12 +589,12 @@ export component OnboardingModal inherits Rectangle {
                                         width: 24px;
                                         height: 24px;
                                         border-radius: Theme.radius-icon;
-                                        background: rm-f.has-hover ? #ECECE8 : transparent;
+                                        background: rm-f.has-hover ? Theme.subtle-hover : transparent;
                                         CloseIcon {
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
                                             icon_size: 13px;
-                                            icon_color: rm-f.has-hover ? #141A17 : #78827D;
+                                            icon_color: rm-f.has-hover ? Theme.ink : Theme.ink-muted;
                                         }
                                         rm-f := TouchArea {
                                             mouse-cursor: pointer;
@@ -618,14 +618,14 @@ export component OnboardingModal inherits Rectangle {
                                 spacing: 5px;
                                 VerticalLayout {
                                     alignment: center;
-                                    PlusIcon { icon_size: 13px; icon_color: add-t.has-hover ? #141A17 : #525B56; }
+                                    PlusIcon { icon_size: 13px; icon_color: add-t.has-hover ? Theme.ink : Theme.ink-secondary; }
                                 }
                                 Text {
                                     text: "Add another folder";
                                     font-family: Theme.font-sans;
                                     font-size: 12.5px;
                                     font-weight: 500;
-                                    color: add-t.has-hover ? #141A17 : #525B56;
+                                    color: add-t.has-hover ? Theme.ink : Theme.ink-secondary;
                                     vertical-alignment: center;
                                 }
                             }
@@ -644,7 +644,7 @@ export component OnboardingModal inherits Rectangle {
                                 font-family: Theme.font-sans;
                                 font-size: 12.5px;
                                 font-weight: 500;
-                                color: add-ost.has-hover ? #141A17 : #78827D;
+                                color: add-ost.has-hover ? Theme.ink : Theme.ink-muted;
                                 vertical-alignment: center;
                             }
                             add-ost := TouchArea {
@@ -676,7 +676,7 @@ export component OnboardingModal inherits Rectangle {
                         font-size: 22px;
                         font-weight: 600;
                         letter-spacing: -0.3px;
-                        color: #141A17;
+                        color: Theme.ink;
                         vertical-alignment: center;
                     }
 
@@ -685,9 +685,9 @@ export component OnboardingModal inherits Rectangle {
                         height: 30px;
                         y: (parent.height - self.height) / 2;
                         border-radius: Theme.radius-control;
-                        background: det-t.has-hover ? #F6F7F5 : #FFFFFF;
+                        background: det-t.has-hover ? Theme.tint-soft : #FFFFFF;
                         border-width: 1px;
-                        border-color: det-t.has-hover ? #C8C8C2 : #E4E4E0;
+                        border-color: det-t.has-hover ? Theme.border-hover : Theme.border;
 
                         det-r := HorizontalLayout {
                             padding-left: 10px;
@@ -695,14 +695,14 @@ export component OnboardingModal inherits Rectangle {
                             spacing: 6px;
                             VerticalLayout {
                                 alignment: center;
-                                RefreshIcon { icon_size: 12px; icon_color: #525B56; }
+                                RefreshIcon { icon_size: 12px; icon_color: Theme.ink-secondary; }
                             }
                             Text {
                                 text: "Detect";
                                 font-family: Theme.font-sans;
                                 font-size: 12px;
                                 font-weight: 500;
-                                color: #525B56;
+                                color: Theme.ink-secondary;
                                 vertical-alignment: center;
                             }
                         }
@@ -731,9 +731,9 @@ export component OnboardingModal inherits Rectangle {
                                 width: parent.width;
                                 height: 52px;
                                 border-radius: Theme.radius-subcard;
-                                background: is_sel ? #F6F7F5 : (ed.available && oed-t.has-hover ? #FAFAF8 : #FFFFFF);
+                                background: is_sel ? Theme.tint-soft : (ed.available && oed-t.has-hover ? Theme.canvas : #FFFFFF);
                                 border-width: is_sel ? 1.5px : 1px;
-                                border-color: is_sel ? #1A2423 : (ed.available ? (oed-t.has-hover ? #C8C8C2 : #E4E4E0) : #ECECE8);
+                                border-color: is_sel ? Theme.primary : (ed.available ? (oed-t.has-hover ? Theme.border-hover : Theme.border) : Theme.subtle-hover);
                                 opacity: ed.available ? 1.0 : 0.65;
                                 animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
@@ -761,7 +761,7 @@ export component OnboardingModal inherits Rectangle {
                                             font-family: Theme.font-sans;
                                             font-size: 13.5px;
                                             font-weight: 500;
-                                            color: ed.available ? #141A17 : #78827D;
+                                            color: ed.available ? Theme.ink : Theme.ink-muted;
                                             overflow: elide;
                                         }
 
@@ -770,7 +770,7 @@ export component OnboardingModal inherits Rectangle {
                                             font-family: Theme.font-sans;
                                             font-size: 11px;
                                             font-weight: 400;
-                                            color: #8A9298;
+                                            color: Theme.ink-faint;
                                             overflow: elide;
                                         }
                                     }
@@ -796,7 +796,7 @@ export component OnboardingModal inherits Rectangle {
                     }
                 }
 
-                Rectangle { height: 1px; background: #E4E4E0; }
+                Rectangle { height: 1px; background: Theme.border; }
 
                 // Secondary 2-Col: System Default & Custom .exe
                 HorizontalLayout {
@@ -809,9 +809,9 @@ export component OnboardingModal inherits Rectangle {
                         min-width: 0px;
                         height: 46px;
                         border-radius: Theme.radius-subcard;
-                        background: is_sel ? #F6F7F5 : (sys-t.has-hover ? #FAFAF8 : #FFFFFF);
+                        background: is_sel ? Theme.tint-soft : (sys-t.has-hover ? Theme.canvas : #FFFFFF);
                         border-width: is_sel ? 1.5px : 1px;
-                        border-color: is_sel ? #1A2423 : (sys-t.has-hover ? #C8C8C2 : #E4E4E0);
+                        border-color: is_sel ? Theme.primary : (sys-t.has-hover ? Theme.border-hover : Theme.border);
                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         HorizontalLayout {
@@ -825,7 +825,7 @@ export component OnboardingModal inherits Rectangle {
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;
                                 text: "System Default";
-                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: #141A17;
+                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: Theme.ink;
                                 vertical-alignment: center; overflow: elide;
                             }
                             VerticalLayout {
@@ -843,9 +843,9 @@ export component OnboardingModal inherits Rectangle {
                         min-width: 0px;
                         height: 46px;
                         border-radius: Theme.radius-subcard;
-                        background: is_sel ? #F6F7F5 : (cus-t.has-hover ? #FAFAF8 : #FFFFFF);
+                        background: is_sel ? Theme.tint-soft : (cus-t.has-hover ? Theme.canvas : #FFFFFF);
                         border-width: is_sel ? 1.5px : 1px;
-                        border-color: is_sel ? #1A2423 : (cus-t.has-hover ? #C8C8C2 : #E4E4E0);
+                        border-color: is_sel ? Theme.primary : (cus-t.has-hover ? Theme.border-hover : Theme.border);
                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         HorizontalLayout {
@@ -859,7 +859,7 @@ export component OnboardingModal inherits Rectangle {
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;
                                 text: "Custom .exe";
-                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: #141A17;
+                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: Theme.ink;
                                 vertical-alignment: center; overflow: elide;
                             }
                             VerticalLayout {
@@ -880,20 +880,20 @@ export component OnboardingModal inherits Rectangle {
                         min-width: 0px;
                         height: 36px;
                         border-radius: Theme.radius-control;
-                        background: ce-in.has-focus ? #FFFFFF : #F6F7F5;
+                        background: ce-in.has-focus ? #FFFFFF : Theme.tint-soft;
                         border-width: 1px;
-                        border-color: ce-in.has-focus ? #1A2423 : #E4E4E0;
+                        border-color: ce-in.has-focus ? Theme.primary : Theme.border;
 
                         if root.custom_editor_path == "" : Text {
                             x: 11px; width: parent.width - 22px; height: parent.height;
                             text: "C:\\path\\to\\editor.exe";
-                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF;
+                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder;
                             vertical-alignment: center; overflow: elide;
                         }
                         ce-in := TextInput {
                             x: 11px; width: parent.width - 22px; height: parent.height;
                             text <=> root.custom_editor_path;
-                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #141A17;
+                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink;
                             vertical-alignment: center; single-line: true;
                         }
                     }
@@ -902,12 +902,12 @@ export component OnboardingModal inherits Rectangle {
                         width: 82px;
                         height: 36px;
                         border-radius: Theme.radius-control;
-                        background: bce-t.has-hover ? #ECECE8 : #F4F4F2;
+                        background: bce-t.has-hover ? Theme.subtle-hover : Theme.subtle;
                         border-width: 1px;
-                        border-color: bce-t.has-hover ? #C8C8C2 : #E4E4E0;
+                        border-color: bce-t.has-hover ? Theme.border-hover : Theme.border;
                         Text {
                             text: "Browse…";
-                            font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #141A17;
+                            font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink;
                             horizontal-alignment: center; vertical-alignment: center;
                         }
                         bce-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_custom_editor(); } }
@@ -931,7 +931,7 @@ export component OnboardingModal inherits Rectangle {
                     font-size: 22px;
                     font-weight: 600;
                     letter-spacing: -0.3px;
-                    color: #141A17;
+                    color: Theme.ink;
                 }
 
                 VerticalLayout {
@@ -942,9 +942,9 @@ export component OnboardingModal inherits Rectangle {
                         property <bool> is_sel: root.selected_terminal_id == "powershell";
                         height: 52px;
                         border-radius: Theme.radius-subcard;
-                        background: is_sel ? #F6F7F5 : (ps-t.has-hover ? #FAFAF8 : #FFFFFF);
+                        background: is_sel ? Theme.tint-soft : (ps-t.has-hover ? Theme.canvas : #FFFFFF);
                         border-width: is_sel ? 1.5px : 1px;
-                        border-color: is_sel ? #1A2423 : (ps-t.has-hover ? #C8C8C2 : #E4E4E0);
+                        border-color: is_sel ? Theme.primary : (ps-t.has-hover ? Theme.border-hover : Theme.border);
                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         HorizontalLayout {
@@ -961,7 +961,7 @@ export component OnboardingModal inherits Rectangle {
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;
                                 text: "PowerShell";
-                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: #141A17;
+                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: Theme.ink;
                                 vertical-alignment: center;
                             }
                             VerticalLayout { alignment: center; RadioCheckBadge { checked: is_sel; } }
@@ -974,9 +974,9 @@ export component OnboardingModal inherits Rectangle {
                         property <bool> is_sel: root.selected_terminal_id == "cmd";
                         height: 52px;
                         border-radius: Theme.radius-subcard;
-                        background: is_sel ? #F6F7F5 : (cmd-t.has-hover ? #FAFAF8 : #FFFFFF);
+                        background: is_sel ? Theme.tint-soft : (cmd-t.has-hover ? Theme.canvas : #FFFFFF);
                         border-width: is_sel ? 1.5px : 1px;
-                        border-color: is_sel ? #1A2423 : (cmd-t.has-hover ? #C8C8C2 : #E4E4E0);
+                        border-color: is_sel ? Theme.primary : (cmd-t.has-hover ? Theme.border-hover : Theme.border);
                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         HorizontalLayout {
@@ -993,12 +993,12 @@ export component OnboardingModal inherits Rectangle {
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;
                                 text: "Command Prompt";
-                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: #141A17;
+                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: Theme.ink;
                                 vertical-alignment: center;
                             }
                             if !is_sel : Text {
                                 text: "CMD";
-                                font-family: Theme.font-mono; font-size: 10.5px; font-weight: 400; color: #78827D;
+                                font-family: Theme.font-mono; font-size: 10.5px; font-weight: 400; color: Theme.ink-muted;
                                 vertical-alignment: center;
                             }
                             VerticalLayout { alignment: center; RadioCheckBadge { checked: is_sel; } }
@@ -1011,9 +1011,9 @@ export component OnboardingModal inherits Rectangle {
                         property <bool> is_sel: root.selected_terminal_id == "custom";
                         height: 52px;
                         border-radius: Theme.radius-subcard;
-                        background: is_sel ? #F6F7F5 : (ctm-t.has-hover ? #FAFAF8 : #FFFFFF);
+                        background: is_sel ? Theme.tint-soft : (ctm-t.has-hover ? Theme.canvas : #FFFFFF);
                         border-width: is_sel ? 1.5px : 1px;
-                        border-color: is_sel ? #1A2423 : (ctm-t.has-hover ? #C8C8C2 : #E4E4E0);
+                        border-color: is_sel ? Theme.primary : (ctm-t.has-hover ? Theme.border-hover : Theme.border);
                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                         HorizontalLayout {
@@ -1028,14 +1028,14 @@ export component OnboardingModal inherits Rectangle {
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
                                         icon_size: 18px;
-                                        icon_color: #1A2423;
+                                        icon_color: Theme.primary;
                                     }
                                 }
                             }
                             Text {
                                 horizontal-stretch: 1; min-width: 0px;
                                 text: "Custom";
-                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: #141A17;
+                                font-family: Theme.font-sans; font-size: 13.5px; font-weight: 500; color: Theme.ink;
                                 vertical-alignment: center;
                             }
                             VerticalLayout { alignment: center; RadioCheckBadge { checked: is_sel; } }
@@ -1053,20 +1053,20 @@ export component OnboardingModal inherits Rectangle {
                         min-width: 0px;
                         height: 36px;
                         border-radius: Theme.radius-control;
-                        background: ct-in.has-focus ? #FFFFFF : #F6F7F5;
+                        background: ct-in.has-focus ? #FFFFFF : Theme.tint-soft;
                         border-width: 1px;
-                        border-color: ct-in.has-focus ? #1A2423 : #E4E4E0;
+                        border-color: ct-in.has-focus ? Theme.primary : Theme.border;
 
                         if root.custom_terminal_path == "" : Text {
                             x: 11px; width: parent.width - 22px; height: parent.height;
                             text: "C:\\path\\to\\shell.exe";
-                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF;
+                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder;
                             vertical-alignment: center; overflow: elide;
                         }
                         ct-in := TextInput {
                             x: 11px; width: parent.width - 22px; height: parent.height;
                             text <=> root.custom_terminal_path;
-                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #141A17;
+                            font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink;
                             vertical-alignment: center; single-line: true;
                         }
                     }
@@ -1075,12 +1075,12 @@ export component OnboardingModal inherits Rectangle {
                         width: 82px;
                         height: 36px;
                         border-radius: Theme.radius-control;
-                        background: bct-t.has-hover ? #ECECE8 : #F4F4F2;
+                        background: bct-t.has-hover ? Theme.subtle-hover : Theme.subtle;
                         border-width: 1px;
-                        border-color: bct-t.has-hover ? #C8C8C2 : #E4E4E0;
+                        border-color: bct-t.has-hover ? Theme.border-hover : Theme.border;
                         Text {
                             text: "Browse…";
-                            font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #141A17;
+                            font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink;
                             horizontal-alignment: center; vertical-alignment: center;
                         }
                         bct-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_custom_terminal(); } }
@@ -1093,8 +1093,8 @@ export component OnboardingModal inherits Rectangle {
             // =================================================================
             Rectangle {
                 height: 60px;
-                background: #F6F7F5;
-                Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #E4E4E0; }
+                background: Theme.tint-soft;
+                Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.border; }
 
                 // Picker Footer (Cancel | Select Folder)
                 if root.step == 1 && root.picker_open : HorizontalLayout {
@@ -1106,8 +1106,8 @@ export component OnboardingModal inherits Rectangle {
                         alignment: center;
                         Rectangle {
                             width: 68px; height: 34px; border-radius: Theme.radius-control;
-                            background: pc-t.has-hover ? #ECECE8 : transparent;
-                            Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #525B56; horizontal-alignment: center; vertical-alignment: center; }
+                            background: pc-t.has-hover ? Theme.subtle-hover : transparent;
+                            Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: Theme.ink-secondary; horizontal-alignment: center; vertical-alignment: center; }
                             pc-t := TouchArea { mouse-cursor: pointer; clicked => { root.picker_open = false; } }
                         }
                     }
@@ -1118,7 +1118,7 @@ export component OnboardingModal inherits Rectangle {
                             property <string> chosen: root.picker_selected_path != "" ? root.picker_selected_path : root.picker_current_path;
                             property <bool> valid: chosen != "";
                             width: psel-txt.preferred-width + 28px; height: 34px; border-radius: Theme.radius-control;
-                            background: valid ? (psel-t.has-hover ? #263433 : #1A2423) : #1A242366;
+                            background: valid ? (psel-t.has-hover ? Theme.primary-hover : Theme.primary) : Theme.primary.with-alpha(0.4);
                             psel-txt := Text { text: "Select Folder"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                             psel-t := TouchArea {
                                 enabled: valid;
@@ -1144,13 +1144,13 @@ export component OnboardingModal inherits Rectangle {
                             font-family: Theme.font-mono;
                             font-size: 11.5px;
                             font-weight: 400;
-                            color: #78827D;
+                            color: Theme.ink-muted;
                         }
 
                         if root.step > 1 : Rectangle {
                             width: 60px; height: 34px; border-radius: Theme.radius-control;
-                            background: bk-t.has-hover ? #ECECE8 : transparent;
-                            Text { text: "Back"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #525B56; horizontal-alignment: center; vertical-alignment: center; }
+                            background: bk-t.has-hover ? Theme.subtle-hover : transparent;
+                            Text { text: "Back"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: Theme.ink-secondary; horizontal-alignment: center; vertical-alignment: center; }
                             bk-t := TouchArea {
                                 mouse-cursor: pointer;
                                 clicked => { root.step = max(1, root.step - 1); }
@@ -1164,7 +1164,7 @@ export component OnboardingModal inherits Rectangle {
 
                         if root.step == 1 : Rectangle {
                             width: c1-txt.preferred-width + 30px; height: 34px; border-radius: Theme.radius-control;
-                            background: root.can_continue_step1 ? (c1-t.has-hover ? #263433 : #1A2423) : #1A242366;
+                            background: root.can_continue_step1 ? (c1-t.has-hover ? Theme.primary-hover : Theme.primary) : Theme.primary.with-alpha(0.4);
                             c1-txt := Text { text: "Continue"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                             c1-t := TouchArea {
                                 enabled: root.can_continue_step1;
@@ -1178,7 +1178,7 @@ export component OnboardingModal inherits Rectangle {
 
                         if root.step == 2 : Rectangle {
                             width: c2-txt.preferred-width + 30px; height: 34px; border-radius: Theme.radius-control;
-                            background: root.can_continue_step2 ? (c2-t.has-hover ? #263433 : #1A2423) : #1A242366;
+                            background: root.can_continue_step2 ? (c2-t.has-hover ? Theme.primary-hover : Theme.primary) : Theme.primary.with-alpha(0.4);
                             c2-txt := Text { text: "Continue"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                             c2-t := TouchArea {
                                 enabled: root.can_continue_step2;
@@ -1192,12 +1192,12 @@ export component OnboardingModal inherits Rectangle {
 
                         if root.step == 3 : Rectangle {
                             width: fin-row.preferred-width; height: 34px; border-radius: Theme.radius-control;
-                            background: root.can_finish_step3 ? (fin-t.has-hover ? #263433 : #1A2423) : #1A242366;
+                            background: root.can_finish_step3 ? (fin-t.has-hover ? Theme.primary-hover : Theme.primary) : Theme.primary.with-alpha(0.4);
                             fin-row := HorizontalLayout {
                                 padding-left: 14px; padding-right: 16px; spacing: 7px;
                                 VerticalLayout {
                                     alignment: center;
-                                    CheckIcon { icon_size: 12px; stroke_w: 2.6px; icon_color: #B8F230; }
+                                    CheckIcon { icon_size: 12px; stroke_w: 2.6px; icon_color: Theme.spark; }
                                 }
                                 Text { text: "Finish"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                             }

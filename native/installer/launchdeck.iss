@@ -2,10 +2,10 @@
 ; Compiled via native/scripts/build-installer.ps1 or GitHub Release workflow.
 
 #ifndef AppVersion
-  #define AppVersion "1.5.1"
+  #define AppVersion "1.5.2"
 #endif
 #ifndef AppNumericVersion
-  #define AppNumericVersion "1.5.1.0"
+  #define AppNumericVersion "1.5.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\dist-release"

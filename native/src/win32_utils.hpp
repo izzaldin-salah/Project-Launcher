@@ -23,6 +23,7 @@ namespace Win32Utils {
     bool pick_executable(HWND parent, std::wstring& out_path);
     bool pick_image(HWND parent, std::wstring& out_path);
     bool open_http_url(const std::wstring& url, HWND owner);
+    bool open_in_explorer(const std::wstring& folder_path, HWND owner = nullptr);
 
     // Startup registry
     bool set_run_at_startup(bool enable);

@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { ScrollView, ComboBox } from "std-widgets.slint";
 import { ProjectData, ActionData, RunningProcessItem, ProjectIconView } from "components.slint";
 import {
-    CloseIcon, GlobeIcon, PlusIcon, PlayIcon, TerminalIcon,
+    CloseIcon, GlobeIcon, GitHubIcon, PlusIcon, PlayIcon, TerminalIcon,
     CopyIcon, CheckIcon, RotateCcwIcon, PencilIcon, TrashIcon
 } from "icons.slint";
 
@@ -14,12 +14,14 @@ export component DevServerBody inherits VerticalLayout {
     in property <string> project_path: "";
     in property <string> project_name: "";
     in property <string> project_type: "";
-    in property <color> project_color: #1A2423;
+    in property <color> project_color: Theme.primary;
     in property <string> project_initial: "PR";
     in property <string> project_preset_icon: "";
     in property <image> project_icon;
     in property <bool> project_has_icon: false;
     in property <string> git_label: "";
+    in property <string> git_remote_url: "";
+    in property <string> git_remote_label: "";
     in property <[ActionData]> actions: [];
 
     in-out property <bool> editor_open: false;
@@ -71,7 +73,7 @@ export component DevServerBody inherits VerticalLayout {
         height: act-proc-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
-        border-color: #EAEBEB;
+        border-color: Theme.border;
         border-radius: Theme.radius-card;
 
         act-proc-col := VerticalLayout {
@@ -86,14 +88,14 @@ export component DevServerBody inherits VerticalLayout {
                                 font-size: 15.5px;
                                 font-weight: 600;
                                 letter-spacing: -0.15px;
-                                color: #1A1D1F;
+                                color: Theme.ink;
                             }
                             Text {
                                 text: root.running_processes.length + " running";
                                 font-family: Theme.font-sans;
                                 font-size: 12.5px;
                                 font-weight: 400;
-                                color: #7A8288;
+                                color: Theme.ink-faint;
                             }
                         }
 
@@ -102,7 +104,7 @@ export component DevServerBody inherits VerticalLayout {
                             font-family: Theme.font-sans;
                             font-size: 13.5px;
                             font-weight: 400;
-                            color: #7A8288;
+                            color: Theme.ink-faint;
                             wrap: word-wrap;
                         }
 
@@ -111,7 +113,7 @@ export component DevServerBody inherits VerticalLayout {
                             for proc[pidx] in root.running_processes : Rectangle {
                                 height: 46px;
                                 background: transparent;
-                                if pidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #F2F3F3; }
+                                if pidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.subtle; }
 
                                 HorizontalLayout {
                                     spacing: 12px;
@@ -121,7 +123,7 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 10px;
                                         Rectangle {
                                             width: 8px; height: 8px; y: (parent.height - self.height) / 2;
-                                            border-radius: 4px; background: #16A34A;
+                                            border-radius: 4px; background: Theme.success-dot;
                                         }
                                         Rectangle {
                                             width: min(pname-t.preferred-width, 200px);
@@ -131,7 +133,7 @@ export component DevServerBody inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 14px;
                                                 font-weight: 500;
-                                                color: pn-touch.has-hover ? #2563EB : #1A1D1F;
+                                                color: pn-touch.has-hover ? Theme.link : Theme.ink;
                                                 vertical-alignment: center;
                                                 overflow: elide;
                                             }
@@ -145,7 +147,7 @@ export component DevServerBody inherits VerticalLayout {
                                             font-family: Theme.font-mono;
                                             font-size: 12px;
                                             font-weight: 400;
-                                            color: #7A8288;
+                                            color: Theme.ink-faint;
                                             vertical-alignment: center;
                                         }
                                         if proc.pid_label != "" : Text {
@@ -153,7 +155,7 @@ export component DevServerBody inherits VerticalLayout {
                                             font-family: Theme.font-mono;
                                             font-size: 12px;
                                             font-weight: 400;
-                                            color: #9CA3AF;
+                                            color: Theme.ink-placeholder;
                                             vertical-alignment: center;
                                         }
                                     }
@@ -167,11 +169,11 @@ export component DevServerBody inherits VerticalLayout {
                                             width: min(open-u.preferred-width, 220px);
                                             height: 30px;
                                             border-radius: Theme.radius-control;
-                                            background: ou-touch.has-hover ? #DCFCE7 : #F0FDF4;
+                                            background: ou-touch.has-hover ? Theme.success-bg-hover : Theme.success-bg;
                                             open-u := HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px; spacing: 6px;
-                                                GlobeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #15803D; }
-                                                Text { text: "Open Browser"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #15803D; vertical-alignment: center; }
+                                                GlobeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: Theme.success; }
+                                                Text { text: "Open Browser"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.success; vertical-alignment: center; }
                                             }
                                             ou-touch := TouchArea {
                                                 mouse-cursor: pointer;
@@ -183,11 +185,11 @@ export component DevServerBody inherits VerticalLayout {
                                             width: stp-r.preferred-width;
                                             height: 30px;
                                             border-radius: Theme.radius-control;
-                                            background: sp-touch.has-hover ? #FEE2E2 : #FEF2F2;
+                                            background: sp-touch.has-hover ? Theme.danger-bg-hover : Theme.danger-bg;
                                             stp-r := HorizontalLayout {
                                                 padding-left: 10px; padding-right: 10px; spacing: 6px;
-                                                Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 2px; background: #DC2626; }
-                                                Text { text: "Stop"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #DC2626; vertical-alignment: center; }
+                                                Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 2px; background: Theme.danger; }
+                                                Text { text: "Stop"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.danger; vertical-alignment: center; }
                                             }
                                             sp-touch := TouchArea {
                                                 mouse-cursor: pointer;
@@ -218,22 +220,22 @@ export component DevServerBody inherits VerticalLayout {
                             visible: present;
                             clip: true;
                             border-radius: Theme.radius-subcard;
-                            background: is_sel ? #E5A910 : #FFFFFF;
+                            background: is_sel ? Theme.accent-amber : #FFFFFF;
                             border-width: is_sel ? 0px : 1px;
-                            border-color: ps-touch.has-hover ? #D0D3D4 : #EAEBEB;
+                            border-color: ps-touch.has-hover ? Theme.border-hover : Theme.border;
 
                             chip-r := HorizontalLayout {
                                 padding-left: 14px; padding-right: 14px; spacing: 8px;
                                 if present && root.projects[idx].running : Rectangle {
                                     width: 8px; height: 8px; y: (parent.height - self.height) / 2;
-                                    border-radius: 4px; background: is_sel ? #FFFFFF : #16A34A;
+                                    border-radius: 4px; background: is_sel ? #FFFFFF : Theme.success-dot;
                                 }
                                 Text {
                                     text: present ? root.projects[idx].name : "";
                                     font-family: Theme.font-sans;
                                     font-size: 13.5px;
                                     font-weight: 500;
-                                    color: is_sel ? #FFFFFF : #374151;
+                                    color: is_sel ? #FFFFFF : Theme.ink-secondary;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -252,7 +254,7 @@ export component DevServerBody inherits VerticalLayout {
                     height: scr-card-col.preferred-height;
                     background: #FFFFFF;
                     border-width: 1px;
-                    border-color: #EAEBEB;
+                    border-color: Theme.border;
                     border-radius: Theme.radius-card;
 
                     scr-card-col := VerticalLayout {
@@ -271,27 +273,51 @@ export component DevServerBody inherits VerticalLayout {
                                 font-size: 15.5px;
                                 font-weight: 600;
                                 letter-spacing: -0.15px;
-                                color: #1A1D1F;
+                                color: Theme.ink;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
 
-                            Rectangle {
-                                width: add-cmd-r.preferred-width;
-                                height: 32px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-control;
-                                background: addc-touch.has-hover ? #F5F6F6 : #FFFFFF;
-                                border-width: 1px;
-                                border-color: #E2E4E5;
-                                add-cmd-r := HorizontalLayout {
-                                    padding-left: 12px; padding-right: 12px; spacing: 6px;
-                                    PlusIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #1A1D1F; }
-                                    Text { text: "Add Command"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                if !root.is_drawer && root.git_remote_url != "" : Rectangle {
+                                    width: brem-r.preferred-width;
+                                    height: 32px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-control;
+                                    background: brem-touch.has-hover ? Theme.subtle : #FFFFFF;
+                                    border-width: 1px;
+                                    border-color: brem-touch.has-hover ? Theme.border-hover : Theme.border;
+                                    brem-r := HorizontalLayout {
+                                        padding-left: 11px; padding-right: 11px; spacing: 6px;
+                                        if root.git_remote_label == "GitHub" : GitHubIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: brem-touch.has-hover ? Theme.link : Theme.ink; }
+                                        if root.git_remote_label != "GitHub" : GlobeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: brem-touch.has-hover ? Theme.link : Theme.ink; }
+                                        Text { text: root.git_remote_label != "" ? root.git_remote_label : "Remote"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: brem-touch.has-hover ? Theme.link : Theme.ink; vertical-alignment: center; }
+                                    }
+                                    brem-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open_browser(root.git_remote_url); }
+                                    }
                                 }
-                                addc-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.new_action(); }
+
+                                Rectangle {
+                                    width: add-cmd-r.preferred-width;
+                                    height: 32px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-control;
+                                    background: addc-touch.has-hover ? Theme.subtle : #FFFFFF;
+                                    border-width: 1px;
+                                    border-color: Theme.border;
+                                    add-cmd-r := HorizontalLayout {
+                                        padding-left: 12px; padding-right: 12px; spacing: 6px;
+                                        PlusIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: Theme.ink; }
+                                        Text { text: "Add Command"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
+                                    }
+                                    addc-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.new_action(); }
+                                    }
                                 }
                             }
                         }
@@ -299,9 +325,9 @@ export component DevServerBody inherits VerticalLayout {
                         // Inline Action Editor Form
                         if root.editor_open : Rectangle {
                             height: form-col.preferred-height;
-                            background: #F8F9F9;
+                            background: Theme.tint-soft;
                             border-width: 1px;
-                            border-color: #EAEBEB;
+                            border-color: Theme.border;
                             border-radius: Theme.radius-subcard;
 
                             form-col := VerticalLayout {
@@ -314,13 +340,13 @@ export component DevServerBody inherits VerticalLayout {
                                     VerticalLayout {
                                         width: 180px;
                                         spacing: 4px;
-                                        Text { text: "Action name"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
+                                        Text { text: "Action name"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: Theme.ink-secondary; }
                                         Rectangle {
                                             height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
-                                            border-color: name-in.has-focus ? #1A2423 : #D8DCDD;
+                                            border-color: name-in.has-focus ? Theme.primary : Theme.border-control;
                                             name-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
-                                                text <=> root.draft_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: #1A1D1F;
+                                                text <=> root.draft_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: Theme.ink;
                                                 vertical-alignment: center; single-line: true;
                                             }
                                         }
@@ -330,14 +356,14 @@ export component DevServerBody inherits VerticalLayout {
                                         horizontal-stretch: 1;
                                         min-width: 0px;
                                         spacing: 4px;
-                                        Text { text: "Shell command"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
+                                        Text { text: "Shell command"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: Theme.ink-secondary; }
                                         Rectangle {
                                             height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
-                                            border-color: cmd-in.has-focus ? #1A2423 : #D8DCDD;
+                                            border-color: cmd-in.has-focus ? Theme.primary : Theme.border-control;
                                             cmd-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
                                                 text <=> root.draft_command; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
-                                                color: #1A1D1F; vertical-alignment: center; single-line: true;
+                                                color: Theme.ink; vertical-alignment: center; single-line: true;
                                             }
                                         }
                                     }
@@ -350,22 +376,22 @@ export component DevServerBody inherits VerticalLayout {
                                         horizontal-stretch: 1;
                                         min-width: 0px;
                                         spacing: 4px;
-                                        Text { text: "Working directory (optional)"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
+                                        Text { text: "Working directory (optional)"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: Theme.ink-secondary; }
                                         HorizontalLayout {
                                             spacing: 6px;
                                             Rectangle {
                                                 horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
-                                                background: #FFFFFF; border-width: 1px; border-color: #D8DCDD;
+                                                background: #FFFFFF; border-width: 1px; border-color: Theme.border-control;
                                                 dir-in := TextInput {
                                                     x: 10px; width: parent.width - 20px; height: parent.height;
                                                     text <=> root.draft_directory; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
-                                                    color: #1A1D1F; vertical-alignment: center; single-line: true;
+                                                    color: Theme.ink; vertical-alignment: center; single-line: true;
                                                 }
                                             }
                                             Rectangle {
                                                 width: max(76px, br-txt.preferred-width + 20px); height: 34px; border-radius: Theme.radius-control;
-                                                background: br-touch.has-hover ? #EFEFEF : #FFFFFF; border-width: 1px; border-color: #D8DCDD;
-                                                br-txt := Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                                background: br-touch.has-hover ? Theme.subtle : #FFFFFF; border-width: 1px; border-color: Theme.border-control;
+                                                br-txt := Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                                                 br-touch := TouchArea { mouse-cursor: pointer; clicked => { root.browse_directory(); } }
                                             }
                                         }
@@ -374,14 +400,14 @@ export component DevServerBody inherits VerticalLayout {
                                     VerticalLayout {
                                         width: 180px;
                                         spacing: 4px;
-                                        Text { text: "Optional URL"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: #4B5563; }
+                                        Text { text: "Optional URL"; font-family: Theme.font-sans; font-size: 12px; font-weight: 500; color: Theme.ink-secondary; }
                                         Rectangle {
                                             height: 34px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
-                                            border-color: url-in.has-focus ? #1A2423 : #D8DCDD;
+                                            border-color: url-in.has-focus ? Theme.primary : Theme.border-control;
                                             url-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
                                                 text <=> root.draft_url; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
-                                                color: #1A1D1F; vertical-alignment: center; single-line: true;
+                                                color: Theme.ink; vertical-alignment: center; single-line: true;
                                             }
                                         }
                                     }
@@ -393,12 +419,12 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 12px;
                                         Rectangle {
                                             width: m-txt.preferred-width + 18px; height: 28px; border-radius: Theme.radius-control;
-                                            background: root.draft_managed ? #1A2423 : #FFFFFF;
-                                            border-width: 1px; border-color: #D8DCDD;
+                                            background: root.draft_managed ? Theme.primary : #FFFFFF;
+                                            border-width: 1px; border-color: Theme.border-control;
                                             m-txt := Text {
                                                 text: root.draft_managed ? "Managed (capture logs)" : "Terminal window";
                                                 font-family: Theme.font-sans; font-size: 12px; font-weight: 500;
-                                                color: root.draft_managed ? #FFFFFF : #4B5563;
+                                                color: root.draft_managed ? #FFFFFF : Theme.ink-secondary;
                                                 horizontal-alignment: center; vertical-alignment: center;
                                             }
                                             TouchArea { mouse-cursor: pointer; clicked => { root.draft_managed = !root.draft_managed; } }
@@ -409,13 +435,13 @@ export component DevServerBody inherits VerticalLayout {
                                         spacing: 8px;
                                         Rectangle {
                                             width: 68px; height: 32px; border-radius: Theme.radius-control;
-                                            background: cnl-t.has-hover ? #EAEBEB : transparent;
-                                            Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #6C737A; horizontal-alignment: center; vertical-alignment: center; }
+                                            background: cnl-t.has-hover ? Theme.border : transparent;
+                                            Text { text: "Cancel"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink-muted; horizontal-alignment: center; vertical-alignment: center; }
                                             cnl-t := TouchArea { mouse-cursor: pointer; clicked => { root.editor_open = false; } }
                                         }
                                         Rectangle {
                                             width: 98px; height: 32px; border-radius: Theme.radius-control;
-                                            background: sav-t.has-hover ? #263433 : #1A2423;
+                                            background: sav-t.has-hover ? Theme.primary-hover : Theme.primary;
                                             Text { text: "Save Script"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                                             sav-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_action(); } }
                                         }
@@ -429,7 +455,7 @@ export component DevServerBody inherits VerticalLayout {
                             font-family: Theme.font-sans;
                             font-size: 13.5px;
                             font-weight: 400;
-                            color: #7A8288;
+                            color: Theme.ink-faint;
                             wrap: word-wrap;
                         }
 
@@ -437,9 +463,9 @@ export component DevServerBody inherits VerticalLayout {
                             spacing: 0px;
                             for act[aidx] in root.actions : Rectangle {
                                 height: 60px;
-                                background: act.id == root.selected_action_id ? #FAFBFB : transparent;
+                                background: act.id == root.selected_action_id ? Theme.tint-soft : transparent;
 
-                                if aidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: #F2F3F3; }
+                                if aidx > 0 : Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.subtle; }
 
                                 TouchArea {
                                     mouse-cursor: pointer;
@@ -466,14 +492,14 @@ export component DevServerBody inherits VerticalLayout {
                                                 font-family: Theme.font-mono;
                                                 font-size: 14px;
                                                 font-weight: 600;
-                                                color: #1A1D1F;
+                                                color: Theme.ink;
                                             }
                                             Text {
                                                 text: act.detected ? "· Detected" : "· Custom";
                                                 font-family: Theme.font-sans;
                                                 font-size: 12px;
                                                 font-weight: 400;
-                                                color: #8A9298;
+                                                color: Theme.ink-faint;
                                                 vertical-alignment: center;
                                             }
                                             if act.active : Text {
@@ -481,7 +507,7 @@ export component DevServerBody inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 12px;
                                                 font-weight: 500;
-                                                color: #15803D;
+                                                color: Theme.success;
                                                 vertical-alignment: center;
                                             }
                                         }
@@ -491,7 +517,7 @@ export component DevServerBody inherits VerticalLayout {
                                             font-family: Theme.font-mono;
                                             font-size: 12px;
                                             font-weight: 400;
-                                            color: #7A8288;
+                                            color: Theme.ink-faint;
                                             overflow: elide;
                                         }
                                     }
@@ -505,14 +531,14 @@ export component DevServerBody inherits VerticalLayout {
                                             spacing: 2px;
                                             Rectangle {
                                                 width: 28px; height: 32px; border-radius: Theme.radius-icon;
-                                                background: ae-touch.has-hover ? #F0F1F1 : transparent;
-                                                PencilIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #6C737A; }
+                                                background: ae-touch.has-hover ? Theme.subtle : transparent;
+                                                PencilIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: Theme.ink-muted; }
                                                 ae-touch := TouchArea { mouse-cursor: pointer; clicked => { root.edit_action(act.id); } }
                                             }
                                             Rectangle {
                                                 width: 28px; height: 32px; border-radius: Theme.radius-icon;
-                                                background: ad-touch.has-hover ? #FEF2F2 : transparent;
-                                                TrashIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: ad-touch.has-hover ? #DC2626 : #9CA3AF; }
+                                                background: ad-touch.has-hover ? Theme.danger-bg : transparent;
+                                                TrashIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: ad-touch.has-hover ? Theme.danger : Theme.ink-placeholder; }
                                                 ad-touch := TouchArea { mouse-cursor: pointer; clicked => { root.delete_action(act.id); } }
                                             }
                                         }
@@ -523,9 +549,9 @@ export component DevServerBody inherits VerticalLayout {
                                                 width: vl-txt.preferred-width + 20px;
                                                 height: 32px;
                                                 border-radius: Theme.radius-control;
-                                                background: vl-touch.has-hover ? #E7E9E9 : #F3F4F4;
+                                                background: vl-touch.has-hover ? Theme.subtle-hover : Theme.subtle;
                                                 vl-txt := Text {
-                                                    text: "View Logs"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #374151;
+                                                    text: "View Logs"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink-secondary;
                                                     horizontal-alignment: center; vertical-alignment: center;
                                                 }
                                                 vl-touch := TouchArea { mouse-cursor: pointer; clicked => { root.select_action(act.id); } }
@@ -535,7 +561,7 @@ export component DevServerBody inherits VerticalLayout {
                                                 width: st-row.preferred-width;
                                                 height: 32px;
                                                 border-radius: Theme.radius-control;
-                                                background: act.stopping ? #991B1B : (st-touch.has-hover ? #B91C1C : #DC2626);
+                                                background: act.stopping ? #991B1B : (st-touch.has-hover ? Theme.danger-ink : Theme.danger);
                                                 st-row := HorizontalLayout {
                                                     padding-left: 12px; padding-right: 12px; spacing: 6px;
                                                     Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 2px; background: #FFFFFF; }
@@ -549,7 +575,7 @@ export component DevServerBody inherits VerticalLayout {
                                             width: rn-row.preferred-width;
                                             height: 32px;
                                             border-radius: Theme.radius-control;
-                                            background: rn-touch.has-hover ? #263433 : #1A2423;
+                                            background: rn-touch.has-hover ? Theme.primary-hover : Theme.primary;
                                             rn-row := HorizontalLayout {
                                                 padding-left: 14px; padding-right: 14px; spacing: 6px;
                                                 PlayIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFF; }
@@ -593,7 +619,7 @@ export component DevServerBody inherits VerticalLayout {
                                     min-width: 0px;
                                     spacing: 10px;
 
-                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #B8F230; }
+                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: Theme.spark; }
 
                                     Text {
                                         text: root.selected_action_id != ""
@@ -612,7 +638,7 @@ export component DevServerBody inherits VerticalLayout {
                                         font-family: Theme.font-sans;
                                         font-size: 12px;
                                         font-weight: 500;
-                                        color: root.selected_action_active ? #B8F230 : #FFFFFF8C;
+                                        color: root.selected_action_active ? Theme.spark : #FFFFFF8C;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -626,7 +652,7 @@ export component DevServerBody inherits VerticalLayout {
                                         width: cs-r.preferred-width;
                                         height: 28px;
                                         border-radius: Theme.radius-control;
-                                        background: cs-t.has-hover ? #B91C1C : #DC2626;
+                                        background: cs-t.has-hover ? Theme.danger-ink : Theme.danger;
                                         cs-r := HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 6px;
                                             Rectangle { width: 9px; height: 9px; y: (parent.height - self.height) / 2; border-radius: 2px; background: #FFFFFF; }
@@ -660,7 +686,7 @@ export component DevServerBody inherits VerticalLayout {
                             }
                         }
 
-                        // Auto-Detected Localhost URL Bar (#1B2A26 w/ #B8F230 CTA)
+                        // Auto-Detected Localhost URL Bar (#1B2A26 w/ Theme.spark CTA)
                         if root.selected_action_url != "" : Rectangle {
                             min-height: 46px;
                             background: #1B2A26;
@@ -712,7 +738,7 @@ export component DevServerBody inherits VerticalLayout {
                                         background: cu-t.has-hover ? #FFFFFF24 : #FFFFFF14;
                                         cu-r := HorizontalLayout {
                                             padding-left: 10px; padding-right: 10px; spacing: 5px;
-                                            if root.copied_local : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #B8F230; }
+                                            if root.copied_local : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: Theme.spark; }
                                             if !root.copied_local : CopyIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFFCC; }
                                             Text { text: root.copied_local ? "Copied" : "Copy URL"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFFCC; vertical-alignment: center; }
                                         }
@@ -729,7 +755,7 @@ export component DevServerBody inherits VerticalLayout {
                                         width: ob-r.preferred-width;
                                         height: 28px;
                                         border-radius: Theme.radius-control;
-                                        background: ob-t.has-hover ? #C8F752 : #B8F230;
+                                        background: ob-t.has-hover ? Theme.spark-hover : Theme.spark;
                                         ob-r := HorizontalLayout {
                                             padding-left: 12px; padding-right: 12px; spacing: 6px;
                                             GlobeIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #111919; }
@@ -799,12 +825,14 @@ export component DevServerDrawer inherits Rectangle {
     in property <string> project_path: "";
     in property <string> project_name: "";
     in property <string> project_type: "";
-    in property <color> project_color: #1A2423;
+    in property <color> project_color: Theme.primary;
     in property <string> project_initial: "PR";
     in property <string> project_preset_icon: "";
     in property <image> project_icon;
     in property <bool> project_has_icon: false;
     in property <string> git_label: "";
+    in property <string> git_remote_url: "";
+    in property <string> git_remote_label: "";
     in property <[ActionData]> actions: [];
 
     in-out property <bool> editor_open: false;
@@ -857,7 +885,7 @@ export component DevServerDrawer inherits Rectangle {
                 y: parent.height - 1px;
                 width: parent.width;
                 height: 1px;
-                background: #EAEBEB;
+                background: Theme.border;
             }
 
             HorizontalLayout {
@@ -893,7 +921,7 @@ export component DevServerDrawer inherits Rectangle {
                             font-size: 15.5px;
                             font-weight: 600;
                             letter-spacing: -0.15px;
-                            color: #1A1D1F;
+                            color: Theme.ink;
                             overflow: elide;
                         }
                         Text {
@@ -901,27 +929,66 @@ export component DevServerDrawer inherits Rectangle {
                             font-family: Theme.font-mono;
                             font-size: 12px;
                             font-weight: 400;
-                            color: #7A8288;
+                            color: Theme.ink-faint;
                             overflow: elide;
                         }
                     }
                 }
 
-                Rectangle {
-                    width: 34px;
-                    height: 34px;
-                    y: (parent.height - self.height) / 2;
-                    border-radius: Theme.radius-control;
-                    background: close-touch.has-hover ? #F3F4F4 : transparent;
-                    CloseIcon {
-                        x: (parent.width - self.width) / 2;
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    if root.git_remote_url != "" : Rectangle {
+                        width: drem-row.preferred-width;
+                        height: 32px;
                         y: (parent.height - self.height) / 2;
-                        icon_size: 18px;
-                        icon_color: close-touch.has-hover ? #1A1D1F : #6C737A;
+                        border-radius: Theme.radius-control;
+                        background: drem-touch.has-hover ? Theme.subtle : #FFFFFF;
+                        border-width: 1px;
+                        border-color: drem-touch.has-hover ? Theme.border-hover : Theme.border;
+                        animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                        drem-row := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 11px;
+                            spacing: 6px;
+                            VerticalLayout {
+                                alignment: center;
+                                if root.git_remote_label == "GitHub" : GitHubIcon { icon_size: 14px; icon_color: drem-touch.has-hover ? Theme.link : Theme.ink; }
+                                if root.git_remote_label != "GitHub" : GlobeIcon { icon_size: 13px; icon_color: drem-touch.has-hover ? Theme.link : Theme.ink; }
+                            }
+                            Text {
+                                text: root.git_remote_label != "" ? root.git_remote_label : "Remote";
+                                font-family: Theme.font-sans;
+                                font-size: 12.5px;
+                                font-weight: 500;
+                                color: drem-touch.has-hover ? Theme.link : Theme.ink;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        drem-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.open_browser(root.git_remote_url); }
+                        }
                     }
-                    close-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.close_drawer(); }
+
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-control;
+                        background: close-touch.has-hover ? Theme.subtle : transparent;
+                        CloseIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 18px;
+                            icon_color: close-touch.has-hover ? Theme.ink : Theme.ink-muted;
+                        }
+                        close-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close_drawer(); }
+                        }
                     }
                 }
             }
@@ -952,6 +1019,8 @@ export component DevServerDrawer inherits Rectangle {
                     project_icon: root.project_icon;
                     project_has_icon: root.project_has_icon;
                     git_label: root.git_label;
+                    git_remote_url: root.git_remote_url;
+                    git_remote_label: root.git_remote_label;
                     actions: root.actions;
                     editor_open <=> root.editor_open;
                     draft_id <=> root.draft_id;

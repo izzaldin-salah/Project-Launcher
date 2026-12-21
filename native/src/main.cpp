@@ -109,6 +109,8 @@ public:
     ~AppController() {
         alive->store(false);
         update_cancel.store(true);
+        toast_cleanup_timer.stop();
+        feedback_clear_timer.stop();
         auto_update_timer.stop();
         update_exit_timer.stop();
         if (update_worker.joinable()) update_worker.join();
@@ -145,6 +147,7 @@ public:
         app->set_user_initials(Win32Utils::first_character(username).c_str());
         update_directory();
         app->set_view_mode(config.view_mode.c_str());
+        app->set_sort_mode(config.sort_mode.c_str());
         app->window().on_close_requested([this] {
             // Always handle Slint's close request, even if native integration
             // could not be attached. RunUntilQuit otherwise leaves a hidden
@@ -1015,6 +1018,36 @@ private:
             visible.push_back(d);
         }
 
+        // Apply active sort mode ("recent" | "name" | "dirty")
+        const std::string sort_mode = config.sort_mode;
+        auto name_less = [](const ProjectData& a, const ProjectData& b) {
+            const auto wa = Win32Utils::to_wstring(text(a.name));
+            const auto wb = Win32Utils::to_wstring(text(b.name));
+            return CompareStringOrdinal(wa.c_str(), -1, wb.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+        };
+        if (sort_mode == "recent") {
+            auto recent_rank = [&](const ProjectData& d) -> size_t {
+                const auto wp = Win32Utils::to_wstring(text(d.path));
+                for (size_t i = 0; i < config.recent_projects.size(); ++i) {
+                    if (Win32Utils::same_path(config.recent_projects[i], wp)) return i;
+                }
+                return config.recent_projects.size();
+            };
+            std::stable_sort(visible.begin(), visible.end(), [&](const ProjectData& a, const ProjectData& b) {
+                const auto ra = recent_rank(a), rb = recent_rank(b);
+                if (ra != rb) return ra < rb;
+                if (a.pinned != b.pinned) return a.pinned > b.pinned;
+                return name_less(a, b);
+            });
+        } else if (sort_mode == "dirty") {
+            std::stable_sort(visible.begin(), visible.end(), [&](const ProjectData& a, const ProjectData& b) {
+                if (a.git_changed != b.git_changed) return a.git_changed > b.git_changed;
+                if (a.git_changed && a.git_changed_count != b.git_changed_count) return a.git_changed_count > b.git_changed_count;
+                if (a.git_is_repo != b.git_is_repo) return a.git_is_repo > b.git_is_repo;
+                return name_less(a, b);
+            });
+        }
+
         // Sidebar STACKS (supports every detected language/framework)
         static const char* SIDEBAR_STACK_ORDER[] = {
             "React", "Next.js", "TypeScript", "JavaScript", "Vue", "Svelte", "Angular", "Astro",
@@ -1198,6 +1231,19 @@ private:
         if (save_config(std::move(candidate))) { refresh_editors(); }
     }
 
+    void open_in_explorer(const slint::SharedString& path) {
+        const auto wpath = Win32Utils::to_wstring(text(path));
+        if (workspace) workspace->interact(wpath);
+        if (!Win32Utils::open_in_explorer(wpath, hwnd)) {
+            push_toast("Could not open folder in File Explorer",
+                       "The project directory may be missing or inaccessible.",
+                       ToastKind::Error);
+            return;
+        }
+        const auto pname = std::filesystem::path(wpath).filename().wstring();
+        push_event("Opened in File Explorer", Win32Utils::to_utf8(pname));
+    }
+
     void open_project(const slint::SharedString& path) {
         if (workspace) workspace->interact(Win32Utils::to_wstring(text(path)));
         std::wstring executable, arguments;
@@ -1307,6 +1353,14 @@ private:
             auto candidate = config; candidate.view_mode = text(mode);
             if (!save_config(std::move(candidate))) app->set_view_mode(config.view_mode.c_str());
         });
+        app->on_sort_mode_changed([this](slint::SharedString mode) {
+            const auto raw = text(mode);
+            const std::string normalized = (raw == "recent" || raw == "dirty") ? raw : "name";
+            app->set_sort_mode(normalized.c_str());
+            auto candidate = config; candidate.sort_mode = normalized;
+            if (save_config(std::move(candidate))) refresh_lists();
+            else app->set_sort_mode(config.sort_mode.c_str());
+        });
         app->on_toggle_pin([this](slint::SharedString path) {
             const std::string p = text(path);
             const bool pinned_now = projects.toggle_pin(p);
@@ -1328,7 +1382,16 @@ private:
                 push_toast("Path copied to clipboard", text(path), ToastKind::Success);
             } else toast("Could not copy the path. The clipboard may be busy; try again.", true);
         });
+        app->on_open_in_explorer([this](slint::SharedString path) { open_in_explorer(path); });
         app->on_open_project([this](slint::SharedString path) { open_project(path); });
+        app->on_open_git_remote([this](slint::SharedString url) {
+            const std::string normalized = GitStatusService::normalize_remote_url(text(url));
+            if (normalized.empty() || !Win32Utils::open_http_url(Win32Utils::to_wstring(normalized), hwnd)) {
+                push_toast("Could not open Git remote in browser.", normalized, ToastKind::Error);
+                return;
+            }
+            push_event("Opened " + GitStatusService::remote_host_label(normalized), normalized);
+        });
         app->on_refresh_clicked([this] { if (workspace) workspace->refresh_git_all(); restart_watcher(); request_scan(); });
         app->on_change_projects_directory([this] {
             std::wstring picked;

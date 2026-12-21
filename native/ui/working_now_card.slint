@@ -13,9 +13,9 @@ export component WorkingNowCard inherits Rectangle {
     callback open_console(string);
     callback toggle_pin(string);
 
-    background: #FFFFFF;
+    background: Theme.surface;
     border-width: 1px;
-    border-color: #EAEBEB;
+    border-color: Theme.border;
     border-radius: Theme.radius-card;
     height: inner-col.preferred-height;
 
@@ -37,14 +37,14 @@ export component WorkingNowCard inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                     icon_size: 16px;
                     stroke_w: 2px;
-                    icon_color: #16A34A;
+                    icon_color: Theme.success-dot;
                 }
                 Text {
                     text: "Working now";
                     font-family: Theme.font-sans;
                     font-size: 15.5px;
                     font-weight: 600;
-                    color: #1A1D1F;
+                    color: Theme.ink;
                     letter-spacing: -0.15px;
                     vertical-alignment: center;
                 }
@@ -55,7 +55,7 @@ export component WorkingNowCard inherits Rectangle {
                 font-family: Theme.font-sans;
                 font-size: 12.5px;
                 font-weight: 400;
-                color: #7A8288;
+                color: Theme.ink-faint;
                 vertical-alignment: center;
             }
         }
@@ -65,7 +65,7 @@ export component WorkingNowCard inherits Rectangle {
             font-family: Theme.font-sans;
             font-size: 13.5px;
             font-weight: 400;
-            color: #7A8288;
+            color: Theme.ink-faint;
             wrap: word-wrap;
         }
 
@@ -86,7 +86,7 @@ export component WorkingNowCard inherits Rectangle {
                         y: 0px;
                         width: parent.width;
                         height: 1px;
-                        background: #F3F4F4;
+                        background: Theme.border-subtle;
                     }
 
                     HorizontalLayout {
@@ -105,7 +105,7 @@ export component WorkingNowCard inherits Rectangle {
                                 font-family: Theme.font-mono;
                                 font-size: 12.5px;
                                 font-weight: 500;
-                                color: #9CA3AF;
+                                color: Theme.ink-placeholder;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -135,7 +135,7 @@ export component WorkingNowCard inherits Rectangle {
                                         font-family: Theme.font-sans;
                                         font-size: 14px;
                                         font-weight: 500;
-                                        color: name-touch.has-hover ? #2563EB : #1A1D1F;
+                                        color: name-touch.has-hover ? Theme.link : Theme.ink;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
@@ -150,7 +150,7 @@ export component WorkingNowCard inherits Rectangle {
                                     font-family: Theme.font-mono;
                                     font-size: 12px;
                                     font-weight: 400;
-                                    color: #8A9298;
+                                    color: Theme.ink-faint;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
@@ -161,14 +161,14 @@ export component WorkingNowCard inherits Rectangle {
                                     GitBranchIcon {
                                         y: (parent.height - self.height) / 2;
                                         icon_size: 11px;
-                                        icon_color: #7A8288;
+                                        icon_color: Theme.ink-faint;
                                     }
                                     Text {
                                         text: proj.git_branch;
                                         font-family: Theme.font-mono;
                                         font-size: 12px;
                                         font-weight: 400;
-                                        color: #7A8288;
+                                        color: Theme.ink-faint;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
@@ -177,7 +177,7 @@ export component WorkingNowCard inherits Rectangle {
                                         font-family: Theme.font-sans;
                                         font-size: 12px;
                                         font-weight: 500;
-                                        color: #B45309;
+                                        color: Theme.accent-amber-ink;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -197,10 +197,10 @@ export component WorkingNowCard inherits Rectangle {
                                     width: run-pill-txt.preferred-width + 20px;
                                     height: 28px;
                                     border-radius: Theme.radius-control;
-                                    background: run-pill-touch.has-hover ? #DCFCE7 : #F0FDF4;
+                                    background: run-pill-touch.has-hover ? Theme.success-bg-hover : Theme.success-bg;
                                     run-pill-txt := Text {
                                         text: proj.run_label != "" ? proj.run_label : "running";
-                                        color: #15803D;
+                                        color: Theme.success;
                                         font-family: Theme.font-sans;
                                         font-size: 12.5px;
                                         font-weight: 500;
@@ -217,14 +217,14 @@ export component WorkingNowCard inherits Rectangle {
                                     width: 26px;
                                     height: 28px;
                                     border-radius: Theme.radius-icon;
-                                    background: stop-touch.has-hover ? #FEF2F2 : transparent;
+                                    background: stop-touch.has-hover ? Theme.danger-bg : transparent;
                                     Rectangle {
                                         x: (parent.width - 10px) / 2;
                                         y: (parent.height - 10px) / 2;
                                         width: 10px;
                                         height: 10px;
                                         border-radius: 2px;
-                                        background: #DC2626;
+                                        background: Theme.danger;
                                     }
                                     stop-touch := TouchArea {
                                         mouse-cursor: pointer;
@@ -237,7 +237,7 @@ export component WorkingNowCard inherits Rectangle {
                                 width: scr-row.preferred-width;
                                 height: 28px;
                                 border-radius: Theme.radius-control;
-                                background: scr-touch.has-hover ? #F3F4F4 : transparent;
+                                background: scr-touch.has-hover ? Theme.subtle : transparent;
                                 scr-row := HorizontalLayout {
                                     padding-left: 10px;
                                     padding-right: 10px;
@@ -245,11 +245,11 @@ export component WorkingNowCard inherits Rectangle {
                                     PlayIcon {
                                         y: (parent.height - self.height) / 2;
                                         icon_size: 12px;
-                                        icon_color: #374151;
+                                        icon_color: Theme.ink-secondary;
                                     }
                                     Text {
                                         text: proj.default_action_name;
-                                        color: #374151;
+                                        color: Theme.ink-secondary;
                                         font-family: Theme.font-sans;
                                         font-size: 12.5px;
                                         font-weight: 500;
@@ -267,7 +267,7 @@ export component WorkingNowCard inherits Rectangle {
                                 width: open-row.preferred-width;
                                 height: 28px;
                                 border-radius: Theme.radius-control;
-                                background: open-touch.has-hover ? #E7E9E9 : #F4F5F5;
+                                background: open-touch.has-hover ? Theme.subtle-hover : Theme.subtle;
                                 open-row := HorizontalLayout {
                                     padding-left: 10px;
                                     padding-right: 10px;
@@ -275,11 +275,11 @@ export component WorkingNowCard inherits Rectangle {
                                     ExternalLinkIcon {
                                         y: (parent.height - self.height) / 2;
                                         icon_size: 12px;
-                                        icon_color: #1A1D1F;
+                                        icon_color: Theme.ink;
                                     }
                                     Text {
                                         text: "Open";
-                                        color: #1A1D1F;
+                                        color: Theme.ink;
                                         font-family: Theme.font-sans;
                                         font-size: 12.5px;
                                         font-weight: 500;
@@ -297,12 +297,12 @@ export component WorkingNowCard inherits Rectangle {
                                 width: 28px;
                                 height: 28px;
                                 border-radius: Theme.radius-icon;
-                                background: unpin-touch.has-hover ? #F3F4F4 : transparent;
+                                background: unpin-touch.has-hover ? Theme.subtle : transparent;
                                 PinIcon {
                                     x: (parent.width - self.width) / 2;
                                     y: (parent.height - self.height) / 2;
                                     icon_size: 13px;
-                                    icon_color: unpin-touch.has-hover ? #1A1D1F : #9CA3AF;
+                                    icon_color: unpin-touch.has-hover ? Theme.ink : Theme.ink-placeholder;
                                 }
                                 unpin-touch := TouchArea {
                                     mouse-cursor: pointer;

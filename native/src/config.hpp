@@ -42,6 +42,7 @@ struct LauncherConfig {
     std::vector<std::wstring> working_now;                    // list of normalized paths
     std::vector<std::wstring> recent_projects;                // list of normalized paths
     std::string view_mode = "grid";                           // "grid" or "list"
+    std::string sort_mode = "name";                           // "recent", "name", or "dirty"
     bool startup = false;
     bool global_shortcut = true;
     std::string global_shortcut_keys = "Ctrl+Shift+P";

@@ -8,7 +8,7 @@ component SettingsSectionHeader inherits Text {
     font-size: 13.5px;
     font-weight: 600;
     letter-spacing: -0.1px;
-    color: #1A1D1F;
+    color: Theme.ink;
 }
 
 export component SettingsView inherits VerticalLayout {
@@ -28,7 +28,7 @@ export component SettingsView inherits VerticalLayout {
     in property <bool> startup_enabled: false;
     in property <bool> animations_enabled: true;
     in property <bool> auto_check_updates: true;
-    in property <string> app_version: "1.5.1";
+    in property <string> app_version: "1.5.2";
     in property <string> update_state: "idle"; // "idle", "checking", "up_to_date", "available", "downloading", "installing", "error"
     in property <string> update_version: "";
     in property <string> update_size_label: "";
@@ -72,7 +72,7 @@ export component SettingsView inherits VerticalLayout {
         height: upd-top-col.preferred-height;
         background: #FFFFFF;
         border-width: 1px;
-        border-color: root.update_state == "available" ? #C6E8B3 : #DCE0E2;
+        border-color: root.update_state == "available" ? Theme.success-border : Theme.border;
         border-radius: Theme.radius-card;
 
         upd-top-col := VerticalLayout {
@@ -94,14 +94,14 @@ export component SettingsView inherits VerticalLayout {
                             width: 36px;
                             height: 36px;
                             border-radius: 10px;
-                            background: #16A34A1A;
+                            background: Theme.success-bg;
                             border-width: 1px;
-                            border-color: #16A34A33;
+                            border-color: Theme.success-border;
                             DownloadIcon {
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
                                 icon_size: 16px;
-                                icon_color: #15803D;
+                                icon_color: Theme.success;
                             }
                         }
                     }
@@ -123,7 +123,7 @@ export component SettingsView inherits VerticalLayout {
                                 font-family: Theme.font-sans;
                                 font-size: 14.5px;
                                 font-weight: 600;
-                                color: #1A1D1F;
+                                color: Theme.ink;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
@@ -133,13 +133,13 @@ export component SettingsView inherits VerticalLayout {
                                     width: sz-lbl.preferred-width + 12px;
                                     height: 20px;
                                     border-radius: 4px;
-                                    background: #F4F5F5;
+                                    background: Theme.subtle;
                                     sz-lbl := Text {
                                         text: root.update_size_label;
                                         font-family: Theme.font-mono;
                                         font-size: 11px;
                                         font-weight: 400;
-                                        color: #6C737A;
+                                        color: Theme.ink-muted;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
@@ -152,7 +152,7 @@ export component SettingsView inherits VerticalLayout {
                             font-family: Theme.font-sans;
                             font-size: 12.5px;
                             font-weight: 400;
-                            color: #6C737A;
+                            color: Theme.ink-muted;
                             overflow: elide;
                         }
                     }
@@ -167,14 +167,14 @@ export component SettingsView inherits VerticalLayout {
                             width: rn-row.preferred-width + 18px;
                             height: 34px;
                             border-radius: Theme.radius-control;
-                            background: rn-t.has-hover ? #F5F6F6 : #FFFFFF;
+                            background: rn-t.has-hover ? Theme.subtle : #FFFFFF;
                             border-width: 1px;
-                            border-color: rn-t.has-hover ? #D0D3D4 : #E2E4E5;
+                            border-color: rn-t.has-hover ? Theme.border-hover : Theme.border;
                             rn-row := HorizontalLayout {
                                 alignment: center;
                                 spacing: 6px;
-                                VerticalLayout { alignment: center; ExternalLinkIcon { icon_size: 13px; icon_color: #525B56; } }
-                                Text { text: "Notes"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                                VerticalLayout { alignment: center; ExternalLinkIcon { icon_size: 13px; icon_color: Theme.ink-secondary; } }
+                                Text { text: "Notes"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                             }
                             rn-t := TouchArea { mouse-cursor: pointer; clicked => { root.open_update_release_notes(); } }
                         }
@@ -186,7 +186,7 @@ export component SettingsView inherits VerticalLayout {
                             width: dl-row.preferred-width + 24px;
                             height: 34px;
                             border-radius: Theme.radius-control;
-                            background: dl-t.has-hover ? #263433 : #1A2423;
+                            background: dl-t.has-hover ? Theme.primary-hover : Theme.primary;
                             dl-row := HorizontalLayout {
                                 alignment: center;
                                 spacing: 7px;
@@ -210,15 +210,15 @@ export component SettingsView inherits VerticalLayout {
                             width: can-txt.preferred-width + 22px;
                             height: 32px;
                             border-radius: Theme.radius-control;
-                            background: can-t.has-hover ? #FEF2F2 : #FFFFFF;
+                            background: can-t.has-hover ? Theme.danger-bg : #FFFFFF;
                             border-width: 1px;
-                            border-color: can-t.has-hover ? #FCA5A5 : #E2E4E5;
+                            border-color: can-t.has-hover ? Theme.danger-border : Theme.border;
                             can-txt := Text {
                                 text: "Cancel";
                                 font-family: Theme.font-sans;
                                 font-size: 12.5px;
                                 font-weight: 500;
-                                color: can-t.has-hover ? #DC2626 : #1A1D1F;
+                                color: can-t.has-hover ? Theme.danger : Theme.ink;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -231,7 +231,7 @@ export component SettingsView inherits VerticalLayout {
             if root.update_state == "downloading" || root.update_state == "installing" : Rectangle {
                 height: 6px;
                 border-radius: 3px;
-                background: #ECEEEE;
+                background: Theme.subtle-hover;
                 clip: true;
 
                 Rectangle {
@@ -240,7 +240,7 @@ export component SettingsView inherits VerticalLayout {
                     width: parent.width * (root.update_state == "installing" ? 1.0 : (max(0, min(100, root.update_progress)) / 100.0));
                     height: parent.height;
                     border-radius: 3px;
-                    background: root.update_state == "installing" ? #15803D : #1A2423;
+                    background: root.update_state == "installing" ? Theme.success : Theme.primary;
                 }
             }
         }
@@ -250,13 +250,11 @@ export component SettingsView inherits VerticalLayout {
     VerticalLayout {
         spacing: 10px;
 
-        SettingsSectionHeader { text: "Developer tools"; }
-
         Rectangle {
             height: dev-card-col.preferred-height;
             background: #FFFFFF;
             border-width: 1px;
-            border-color: #EAEBEB;
+            border-color: Theme.border;
             border-radius: Theme.radius-card;
 
             dev-card-col := VerticalLayout {
@@ -282,7 +280,7 @@ export component SettingsView inherits VerticalLayout {
                             font-size: 14.5px;
                             font-weight: 600;
                             letter-spacing: -0.1px;
-                            color: #1A1D1F;
+                            color: Theme.ink;
                             vertical-alignment: center;
                         }
 
@@ -290,10 +288,10 @@ export component SettingsView inherits VerticalLayout {
                             width: det-txt.preferred-width + 22px;
                             height: 32px;
                             border-radius: Theme.radius-control;
-                            background: det-t.has-hover ? #F5F6F6 : #FFFFFF;
+                            background: det-t.has-hover ? Theme.subtle : #FFFFFF;
                             border-width: 1px;
-                            border-color: det-t.has-hover ? #D0D3D4 : #E2E4E5;
-                            det-txt := Text { text: "Detect editors"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                            border-color: det-t.has-hover ? Theme.border-hover : Theme.border;
+                            det-txt := Text { text: "Detect editors"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                             det-t := TouchArea { mouse-cursor: pointer; clicked => { root.detect_editors(); } }
                         }
                     }
@@ -319,9 +317,9 @@ export component SettingsView inherits VerticalLayout {
                                     width: parent.width;
                                     height: 70px;
                                     border-radius: Theme.radius-subcard;
-                                    background: is_sel ? #FFFDF5 : #FFFFFF;
+                                    background: is_sel ? Theme.accent-amber-tint : #FFFFFF;
                                     border-width: is_sel ? 1.5px : 1px;
-                                    border-color: is_sel ? #E5A910 : (ed-h.has-hover ? #D0D3D4 : #EAEBEB);
+                                    border-color: is_sel ? Theme.accent-amber : (ed-h.has-hover ? Theme.border-hover : Theme.border);
                                     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                     HorizontalLayout {
@@ -349,7 +347,7 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 14.5px;
                                                 font-weight: 600;
-                                                color: card.available ? #1A1D1F : #9CA3AF;
+                                                color: card.available ? Theme.ink : Theme.ink-placeholder;
                                                 overflow: elide;
                                             }
 
@@ -358,7 +356,7 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 11.5px;
                                                 font-weight: 400;
-                                                color: #9CA3AF;
+                                                color: Theme.ink-placeholder;
                                                 overflow: elide;
                                             }
                                         }
@@ -366,7 +364,7 @@ export component SettingsView inherits VerticalLayout {
                                         if is_sel : VerticalLayout {
                                             alignment: center;
                                             Rectangle {
-                                                width: 22px; height: 22px; border-radius: 11px; background: #E5A910;
+                                                width: 22px; height: 22px; border-radius: 11px; background: Theme.accent-amber;
                                                 CheckIcon { x: 4.5px; y: 4.5px; icon_size: 13px; stroke_w: 2.5px; icon_color: #FFFFFF; }
                                             }
                                         }
@@ -392,9 +390,9 @@ export component SettingsView inherits VerticalLayout {
                     if root.custom_selected || root.custom_editor_open : Rectangle {
                         height: ce-panel.preferred-height;
                         border-radius: Theme.radius-subcard;
-                        background: #FAFAFA;
+                        background: Theme.canvas;
                         border-width: 1px;
-                        border-color: #E6E7E7;
+                        border-color: Theme.border;
 
                         ce-panel := VerticalLayout {
                             padding: 16px;
@@ -406,23 +404,23 @@ export component SettingsView inherits VerticalLayout {
                                 Rectangle {
                                     width: 180px; height: 36px; border-radius: Theme.radius-control;
                                     background: #FFFFFF; border-width: 1px;
-                                    border-color: cn-in.has-focus ? #1A2423 : #DCDFE0;
-                                    if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Editor name"; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; }
-                                    cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                                    border-color: cn-in.has-focus ? Theme.primary : Theme.border-control;
+                                    if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Editor name"; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; }
+                                    cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
                                 }
 
                                 Rectangle {
                                     horizontal-stretch: 1; min-width: 0px; height: 36px; border-radius: Theme.radius-control;
                                     background: #FFFFFF; border-width: 1px;
-                                    border-color: ce-in.has-focus ? #1A2423 : #DCDFE0;
-                                    if root.custom_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Executable path (.exe)"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; overflow: elide; }
-                                    ce-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                                    border-color: ce-in.has-focus ? Theme.primary : Theme.border-control;
+                                    if root.custom_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Executable path (.exe)"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
+                                    ce-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
                                 }
 
                                 Rectangle {
                                     width: 80px; height: 36px; border-radius: Theme.radius-control;
-                                    background: be-t.has-hover ? #F4F4F5 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                                    Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                    background: be-t.has-hover ? Theme.subtle : #FFFFFF; border-width: 1px; border-color: Theme.border;
+                                    Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                                     be-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_editor(); } }
                                 }
                             }
@@ -432,15 +430,15 @@ export component SettingsView inherits VerticalLayout {
 
                                 Rectangle {
                                     horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
-                                    background: #FFFFFF; border-width: 1px; border-color: ca-in.has-focus ? #1A2423 : #DCDFE0;
-                                    if root.custom_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --new-window {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; overflow: elide; }
-                                    ca-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                                    background: #FFFFFF; border-width: 1px; border-color: ca-in.has-focus ? Theme.primary : Theme.border-control;
+                                    if root.custom_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --new-window {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
+                                    ca-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
                                 }
 
                                 if root.custom_selected : Rectangle {
                                     width: 76px; height: 34px; border-radius: Theme.radius-control;
-                                    background: re-t.has-hover ? #FEE2E2 : #FEF2F2;
-                                    Text { text: "Remove"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #DC2626; horizontal-alignment: center; vertical-alignment: center; }
+                                    background: re-t.has-hover ? Theme.danger-bg-hover : Theme.danger-bg;
+                                    Text { text: "Remove"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.danger; horizontal-alignment: center; vertical-alignment: center; }
                                     re-t := TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => {
@@ -452,7 +450,7 @@ export component SettingsView inherits VerticalLayout {
 
                                 Rectangle {
                                     width: uc-txt.preferred-width + 26px; height: 34px; border-radius: Theme.radius-control;
-                                    background: uc-t.has-hover ? #263433 : #1A2423;
+                                    background: uc-t.has-hover ? Theme.primary-hover : Theme.primary;
                                     uc-txt := Text { text: "Save Editor"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                                     uc-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_editor(); } }
                                 }
@@ -462,7 +460,7 @@ export component SettingsView inherits VerticalLayout {
                 }
 
                 // Divider between Default editor and Default terminal
-                Rectangle { height: 1px; background: #F1F2F2; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
 
                 // Default terminal section (inside Developer tools card)
                 VerticalLayout {
@@ -481,14 +479,14 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                TerminalIcon { icon_size: 15px; icon_color: #6C737A; }
+                                TerminalIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
                             Text {
                                 text: "Default terminal";
                                 font-family: Theme.font-sans;
                                 font-size: 14px;
                                 font-weight: 500;
-                                color: #1A1D1F;
+                                color: Theme.ink;
                                 vertical-alignment: center;
                             }
                         }
@@ -502,9 +500,9 @@ export component SettingsView inherits VerticalLayout {
                                     width: shell-seg.preferred-width;
                                     height: 34px;
                                     border-radius: Theme.radius-subcard;
-                                    background: #EFEFEF;
+                                    background: Theme.subtle;
                                     border-width: 1px;
-                                    border-color: #E6E7E7;
+                                    border-color: Theme.border;
 
                                     shell-seg := HorizontalLayout {
                                         padding: 3px;
@@ -516,7 +514,7 @@ export component SettingsView inherits VerticalLayout {
                                             border-radius: 7px;
                                             background: root.terminal_shell != "cmd" ? #FFFFFF : transparent;
                                             border-width: root.terminal_shell != "cmd" ? 1px : 0px;
-                                            border-color: #DCDFE0;
+                                            border-color: Theme.border-control;
                                             animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                                             ps-lbl := Text {
@@ -524,7 +522,7 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 12.5px;
                                                 font-weight: 500;
-                                                color: root.terminal_shell != "cmd" ? #1A1D1F : (ps-t.has-hover ? #1A1D1F : #6C737A);
+                                                color: root.terminal_shell != "cmd" ? Theme.ink : (ps-t.has-hover ? Theme.ink : Theme.ink-muted);
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
                                             }
@@ -543,7 +541,7 @@ export component SettingsView inherits VerticalLayout {
                                             border-radius: 7px;
                                             background: root.terminal_shell == "cmd" ? #FFFFFF : transparent;
                                             border-width: root.terminal_shell == "cmd" ? 1px : 0px;
-                                            border-color: #DCDFE0;
+                                            border-color: Theme.border-control;
                                             animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                                             cmd-lbl := Text {
@@ -551,7 +549,7 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 12.5px;
                                                 font-weight: 500;
-                                                color: root.terminal_shell == "cmd" ? #1A1D1F : (cmd-t.has-hover ? #1A1D1F : #6C737A);
+                                                color: root.terminal_shell == "cmd" ? Theme.ink : (cmd-t.has-hover ? Theme.ink : Theme.ink-muted);
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
                                             }
@@ -574,9 +572,9 @@ export component SettingsView inherits VerticalLayout {
                                     width: ct-row.preferred-width;
                                     height: 34px;
                                     border-radius: Theme.radius-control;
-                                    background: has_custom ? #FFFDF5 : (ct-t.has-hover ? #F5F6F6 : #FFFFFF);
+                                    background: has_custom ? Theme.accent-amber-tint : (ct-t.has-hover ? Theme.subtle : #FFFFFF);
                                     border-width: 1px;
-                                    border-color: has_custom ? #E5A910 : #E2E4E5;
+                                    border-color: has_custom ? Theme.accent-amber : Theme.border;
                                     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                     ct-row := HorizontalLayout {
@@ -585,14 +583,14 @@ export component SettingsView inherits VerticalLayout {
                                         spacing: 5px;
                                         if root.terminal_executable != "" : VerticalLayout {
                                             alignment: center;
-                                            CheckIcon { icon_size: 12px; stroke_w: 2.3px; icon_color: #15803D; }
+                                            CheckIcon { icon_size: 12px; stroke_w: 2.3px; icon_color: Theme.success; }
                                         }
                                         Text {
                                             text: root.terminal_executable != "" ? "Custom" : "Custom…";
                                             font-family: Theme.font-sans;
                                             font-size: 12.5px;
                                             font-weight: 500;
-                                            color: #1A1D1F;
+                                            color: Theme.ink;
                                             vertical-alignment: center;
                                         }
                                     }
@@ -609,9 +607,9 @@ export component SettingsView inherits VerticalLayout {
                     if root.custom_terminal_open || root.terminal_executable != "" : Rectangle {
                         height: ct-panel.preferred-height;
                         border-radius: Theme.radius-subcard;
-                        background: #FAFAFA;
+                        background: Theme.canvas;
                         border-width: 1px;
-                        border-color: #E6E7E7;
+                        border-color: Theme.border;
 
                         ct-panel := VerticalLayout {
                             padding: 14px;
@@ -621,18 +619,18 @@ export component SettingsView inherits VerticalLayout {
                                 spacing: 10px;
                                 Rectangle {
                                     horizontal-stretch: 1; min-width: 0px; height: 36px; border-radius: Theme.radius-control;
-                                    background: #FFFFFF; border-width: 1px; border-color: te-in.has-focus ? #1A2423 : #DCDFE0;
+                                    background: #FFFFFF; border-width: 1px; border-color: te-in.has-focus ? Theme.primary : Theme.border-control;
                                     if root.terminal_executable == "" : Text {
                                         x: 12px; width: parent.width - 24px; height: parent.height;
                                         text: "Terminal executable (.exe), e.g. wezterm-gui.exe";
-                                        font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; overflow: elide;
+                                        font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
                                     }
-                                    te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                                    te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
                                 }
                                 Rectangle {
                                     width: 80px; height: 36px; border-radius: Theme.radius-control;
-                                    background: bt-t.has-hover ? #F4F4F5 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                                    Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                    background: bt-t.has-hover ? Theme.subtle : #FFFFFF; border-width: 1px; border-color: Theme.border;
+                                    Text { text: "Browse…"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                                     bt-t := TouchArea { mouse-cursor: pointer; clicked => { root.browse_terminal(); } }
                                 }
                             }
@@ -641,14 +639,14 @@ export component SettingsView inherits VerticalLayout {
                                 spacing: 10px;
                                 Rectangle {
                                     horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
-                                    background: #FFFFFF; border-width: 1px; border-color: ta-in.has-focus ? #1A2423 : #DCDFE0;
-                                    if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --directory {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #9CA3AF; vertical-alignment: center; overflow: elide; }
-                                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #1A1D1F; vertical-alignment: center; single-line: true; }
+                                    background: #FFFFFF; border-width: 1px; border-color: ta-in.has-focus ? Theme.primary : Theme.border-control;
+                                    if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --directory {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
+                                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
                                 }
                                 Rectangle {
                                     width: 66px; height: 34px; border-radius: Theme.radius-control;
-                                    background: rt-t.has-hover ? #F4F4F5 : #FFFFFF; border-width: 1px; border-color: #E2E4E5;
-                                    Text { text: "Clear"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                    background: rt-t.has-hover ? Theme.subtle : #FFFFFF; border-width: 1px; border-color: Theme.border;
+                                    Text { text: "Clear"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                                     rt-t := TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => {
@@ -659,7 +657,7 @@ export component SettingsView inherits VerticalLayout {
                                 }
                                 Rectangle {
                                     width: 76px; height: 34px; border-radius: Theme.radius-control;
-                                    background: st-t.has-hover ? #263433 : #1A2423;
+                                    background: st-t.has-hover ? Theme.primary-hover : Theme.primary;
                                     Text { text: "Save"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
                                     st-t := TouchArea { mouse-cursor: pointer; clicked => { root.save_terminal(); } }
                                 }
@@ -681,7 +679,7 @@ export component SettingsView inherits VerticalLayout {
             height: beh-card-col.preferred-height;
             background: #FFFFFF;
             border-width: 1px;
-            border-color: #EAEBEB;
+            border-color: Theme.border;
             border-radius: Theme.radius-card;
 
             beh-card-col := VerticalLayout {
@@ -700,9 +698,9 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                PowerIcon { icon_size: 15px; icon_color: #6C737A; }
+                                PowerIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "Launch at Windows startup"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: "Launch at Windows startup"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -714,7 +712,7 @@ export component SettingsView inherits VerticalLayout {
                     }
                 }
 
-                Rectangle { height: 1px; background: #F1F2F2; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
 
                 // Minimize to system tray
                 Rectangle {
@@ -725,9 +723,9 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                MonitorIcon { icon_size: 15px; icon_color: #6C737A; }
+                                MonitorIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "Minimize to system tray"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: "Minimize to system tray"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -739,7 +737,7 @@ export component SettingsView inherits VerticalLayout {
                     }
                 }
 
-                Rectangle { height: 1px; background: #F1F2F2; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
 
                 // Global shortcut (+ inline validation helper when invalid or unavailable)
                 VerticalLayout {
@@ -753,9 +751,9 @@ export component SettingsView inherits VerticalLayout {
                                 horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                                 VerticalLayout {
                                     alignment: center;
-                                    KeyboardIcon { icon_size: 15px; icon_color: #6C737A; }
+                                    KeyboardIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                                 }
-                                Text { text: "Global shortcut"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                                Text { text: "Global shortcut"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
@@ -765,9 +763,9 @@ export component SettingsView inherits VerticalLayout {
                                         width: hk-rst-txt.preferred-width + 16px;
                                         height: 28px;
                                         border-radius: Theme.radius-control;
-                                        background: hk-rst-t.has-hover ? #F4F5F5 : transparent;
+                                        background: hk-rst-t.has-hover ? Theme.subtle : transparent;
                                         border-width: 1px;
-                                        border-color: hk-rst-t.has-hover ? #DCDFE0 : transparent;
+                                        border-color: hk-rst-t.has-hover ? Theme.border-control : transparent;
                                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                         hk-rst-txt := Text {
@@ -775,7 +773,7 @@ export component SettingsView inherits VerticalLayout {
                                             font-family: Theme.font-sans;
                                             font-size: 12px;
                                             font-weight: 500;
-                                            color: hk-rst-t.has-hover ? #1A1D1F : #6C737A;
+                                            color: hk-rst-t.has-hover ? Theme.ink : Theme.ink-muted;
                                             horizontal-alignment: center;
                                             vertical-alignment: center;
                                         }
@@ -791,9 +789,9 @@ export component SettingsView inherits VerticalLayout {
                                         width: max(112px, hk-txt.preferred-width + 22px);
                                         height: 30px;
                                         border-radius: Theme.radius-control;
-                                        background: root.recording_shortcut ? #FFFDF5 : (hk-t.has-hover ? #ECEDED : #F4F5F5);
+                                        background: root.recording_shortcut ? Theme.accent-amber-tint : (hk-t.has-hover ? Theme.subtle-hover : Theme.subtle);
                                         border-width: (root.recording_shortcut || root.shortcut_error != "") ? 1.5px : 1px;
-                                        border-color: root.shortcut_error != "" ? #DC2626 : (root.recording_shortcut ? #E5A910 : (hk-t.has-hover ? #C4C4CC : #E2E4E5));
+                                        border-color: root.shortcut_error != "" ? Theme.danger : (root.recording_shortcut ? Theme.accent-amber : (hk-t.has-hover ? Theme.border-hover : Theme.border));
                                         animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                         hk-txt := Text {
@@ -801,7 +799,7 @@ export component SettingsView inherits VerticalLayout {
                                             font-family: root.recording_shortcut ? Theme.font-sans : Theme.font-mono;
                                             font-size: 12px;
                                             font-weight: 500;
-                                            color: root.recording_shortcut ? #92400E : (root.global_shortcut_enabled ? #1A1D1F : #6C737A);
+                                            color: root.recording_shortcut ? Theme.accent-amber-ink : (root.global_shortcut_enabled ? Theme.ink : Theme.ink-muted);
                                             horizontal-alignment: center;
                                             vertical-alignment: center;
                                         }
@@ -869,13 +867,13 @@ export component SettingsView inherits VerticalLayout {
                             font-family: Theme.font-sans;
                             font-size: 12px;
                             font-weight: 500;
-                            color: #DC2626;
+                            color: Theme.danger;
                             overflow: elide;
                         }
                     }
                 }
 
-                Rectangle { height: 1px; background: #F1F2F2; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
 
                 // UI animations
                 Rectangle {
@@ -886,9 +884,9 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                LayersIcon { icon_size: 15px; icon_color: #6C737A; }
+                                LayersIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "UI animations"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: "UI animations"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -913,7 +911,7 @@ export component SettingsView inherits VerticalLayout {
             height: upd-card-col.preferred-height;
             background: #FFFFFF;
             border-width: 1px;
-            border-color: #EAEBEB;
+            border-color: Theme.border;
             border-radius: Theme.radius-card;
 
             upd-card-col := VerticalLayout {
@@ -932,9 +930,9 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                DownloadIcon { icon_size: 15px; icon_color: #6C737A; }
+                                DownloadIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "Automatic updates"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: "Automatic updates"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -946,7 +944,7 @@ export component SettingsView inherits VerticalLayout {
                     }
                 }
 
-                Rectangle { height: 1px; background: #F1F2F2; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
 
                 // App version & Check for updates
                 Rectangle {
@@ -957,14 +955,14 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                RefreshIcon { icon_size: 15px; icon_color: #6C737A; }
+                                RefreshIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
                             Text {
                                 text: "App version";
                                 font-family: Theme.font-sans;
                                 font-size: 14px;
                                 font-weight: 500;
-                                color: #1A1D1F;
+                                color: Theme.ink;
                                 vertical-alignment: center;
                             }
                             VerticalLayout {
@@ -973,15 +971,15 @@ export component SettingsView inherits VerticalLayout {
                                     width: ver-txt.preferred-width + 14px;
                                     height: 22px;
                                     border-radius: 4px;
-                                    background: #F4F5F5;
+                                    background: Theme.subtle;
                                     border-width: 1px;
-                                    border-color: #E8EAEA;
+                                    border-color: Theme.subtle-hover;
                                     ver-txt := Text {
                                         text: "v" + root.app_version;
                                         font-family: Theme.font-mono;
                                         font-size: 11px;
                                         font-weight: 500;
-                                        color: #525B56;
+                                        color: Theme.ink-secondary;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
@@ -992,7 +990,7 @@ export component SettingsView inherits VerticalLayout {
                                 font-family: Theme.font-sans;
                                 font-size: 12.5px;
                                 font-weight: 500;
-                                color: #15803D;
+                                color: Theme.success;
                                 vertical-alignment: center;
                             }
                             if root.update_state == "error" && root.update_status_text != "" : Text {
@@ -1002,7 +1000,7 @@ export component SettingsView inherits VerticalLayout {
                                 font-family: Theme.font-sans;
                                 font-size: 12px;
                                 font-weight: 400;
-                                color: #DC2626;
+                                color: Theme.danger;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
@@ -1016,7 +1014,7 @@ export component SettingsView inherits VerticalLayout {
                                     width: upd-btn-txt.preferred-width + 22px;
                                     height: 32px;
                                     border-radius: Theme.radius-control;
-                                    background: upd-btn-t.has-hover ? #263433 : #1A2423;
+                                    background: upd-btn-t.has-hover ? Theme.primary-hover : Theme.primary;
                                     upd-btn-txt := Text {
                                         text: "Install v" + root.update_version;
                                         font-family: Theme.font-sans;
@@ -1037,16 +1035,16 @@ export component SettingsView inherits VerticalLayout {
                                     width: chk-txt.preferred-width + 22px;
                                     height: 32px;
                                     border-radius: Theme.radius-control;
-                                    background: (!busy && chk-t.has-hover) ? #F5F6F6 : #FFFFFF;
+                                    background: (!busy && chk-t.has-hover) ? Theme.subtle : #FFFFFF;
                                     border-width: 1px;
-                                    border-color: (!busy && chk-t.has-hover) ? #D0D3D4 : #E2E4E5;
+                                    border-color: (!busy && chk-t.has-hover) ? Theme.border-hover : Theme.border;
                                     opacity: busy ? 0.65 : 1.0;
                                     chk-txt := Text {
                                         text: root.update_state == "checking" ? "Checking…" : "Check for updates";
                                         font-family: Theme.font-sans;
                                         font-size: 12.5px;
                                         font-weight: 500;
-                                        color: #1A1D1F;
+                                        color: Theme.ink;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
                                     }
@@ -1074,7 +1072,7 @@ export component SettingsView inherits VerticalLayout {
             height: setup-card-col.preferred-height;
             background: #FFFFFF;
             border-width: 1px;
-            border-color: #EAEBEB;
+            border-color: Theme.border;
             border-radius: Theme.radius-card;
 
             setup-card-col := VerticalLayout {
@@ -1091,9 +1089,9 @@ export component SettingsView inherits VerticalLayout {
                             horizontal-stretch: 1; min-width: 0px; spacing: 10px;
                             VerticalLayout {
                                 alignment: center;
-                                RocketIcon { icon_size: 15px; icon_color: #6C737A; }
+                                RocketIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "Onboarding"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: #1A1D1F; vertical-alignment: center; }
+                            Text { text: "Onboarding"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -1101,10 +1099,10 @@ export component SettingsView inherits VerticalLayout {
                                 width: ob-txt.preferred-width + 24px;
                                 height: 32px;
                                 border-radius: Theme.radius-control;
-                                background: ob-t.has-hover ? #F5F6F6 : #FFFFFF;
+                                background: ob-t.has-hover ? Theme.subtle : #FFFFFF;
                                 border-width: 1px;
-                                border-color: ob-t.has-hover ? #D0D3D4 : #E2E4E5;
-                                ob-txt := Text { text: "Rerun setup"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #1A1D1F; horizontal-alignment: center; vertical-alignment: center; }
+                                border-color: ob-t.has-hover ? Theme.border-hover : Theme.border;
+                                ob-txt := Text { text: "Rerun setup"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center; }
                                 ob-t := TouchArea { mouse-cursor: pointer; clicked => { root.run_onboarding(); } }
                             }
                         }

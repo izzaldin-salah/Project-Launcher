@@ -14,9 +14,9 @@ export component ActivityPopover inherits Rectangle {
 
     width: 360px;
     height: 46px + pop-scroll.height;
-    background: #FFFFFF;
+    background: Theme.surface;
     border-width: 1px;
-    border-color: #EAEBEB;
+    border-color: Theme.border;
     border-radius: Theme.radius-card;
     drop-shadow-offset-y: 6px;
     drop-shadow-blur: 10px;
@@ -29,8 +29,8 @@ export component ActivityPopover inherits Rectangle {
         // Header
         Rectangle {
             height: 46px;
-            background: #FFFFFF;
-            Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F1F2F2; }
+            background: Theme.surface;
+            Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
 
             HorizontalLayout {
                 padding-left: 16px;
@@ -46,7 +46,7 @@ export component ActivityPopover inherits Rectangle {
                     font-size: 15.5px;
                     font-weight: 600;
                     letter-spacing: -0.15px;
-                    color: #1A1D1F;
+                    color: Theme.ink;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -60,13 +60,13 @@ export component ActivityPopover inherits Rectangle {
                             width: clr-txt.preferred-width + 14px;
                             height: 26px;
                             border-radius: Theme.radius-icon;
-                            background: clr-t.has-hover ? #F3F4F4 : transparent;
+                            background: clr-t.has-hover ? Theme.subtle : transparent;
                             clr-txt := Text {
                                 text: "Clear";
                                 font-family: Theme.font-sans;
                                 font-size: 12px;
                                 font-weight: 500;
-                                color: clr-t.has-hover ? #1A1D1F : #7A8288;
+                                color: clr-t.has-hover ? Theme.ink : Theme.ink-faint;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -83,8 +83,8 @@ export component ActivityPopover inherits Rectangle {
                             width: 28px;
                             height: 28px;
                             border-radius: Theme.radius-icon;
-                            background: cl-t.has-hover ? #F3F4F4 : transparent;
-                            CloseIcon { x: 6px; y: 6px; icon_size: 15px; icon_color: cl-t.has-hover ? #1A1D1F : #6C737A; }
+                            background: cl-t.has-hover ? Theme.subtle : transparent;
+                            CloseIcon { x: 6px; y: 6px; icon_size: 15px; icon_color: cl-t.has-hover ? Theme.ink : Theme.ink-muted; }
                             cl-t := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
                         }
                     }
@@ -103,14 +103,14 @@ export component ActivityPopover inherits Rectangle {
 
                 if root.running_processes.length > 0 : Rectangle {
                     height: act-srv-col.preferred-height;
-                    background: #FAFDF7;
+                    background: Theme.success-bg;
                     act-srv-col := VerticalLayout {
                         padding: 16px;
                         spacing: 10px;
                         Text {
                             text: "ACTIVE DEV SERVERS (" + root.running_processes.length + ")";
                             font-family: Theme.font-sans;
-                            font-size: 11px; font-weight: 600; color: #15803D; letter-spacing: 1px;
+                            font-size: 11px; font-weight: 600; color: Theme.success; letter-spacing: 1px;
                         }
                         for proc in root.running_processes : HorizontalLayout {
                             height: 28px;
@@ -121,22 +121,22 @@ export component ActivityPopover inherits Rectangle {
                                 horizontal-stretch: 1; min-width: 0px; background: transparent;
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: #16A34A; }
-                                    Text { text: proc.project_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: pt-h.has-hover ? #2563EB : #1A1D1F; vertical-alignment: center; overflow: elide; }
-                                    Text { text: proc.script_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: #7A8288; vertical-alignment: center; }
+                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: Theme.success-dot; }
+                                    Text { text: proc.project_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: pt-h.has-hover ? Theme.link : Theme.ink; vertical-alignment: center; overflow: elide; }
+                                    Text { text: proc.script_name; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-faint; vertical-alignment: center; }
                                 }
                                 pt-h := TouchArea { mouse-cursor: pointer; clicked => { root.inspect_server(proc.project_path); } }
                             }
 
                             Rectangle {
                                 width: 26px; height: 26px; border-radius: Theme.radius-icon;
-                                background: st-t.has-hover ? #FEF2F2 : transparent;
-                                Rectangle { x: 8px; y: 8px; width: 10px; height: 10px; border-radius: 2px; background: #DC2626; }
+                                background: st-t.has-hover ? Theme.danger-bg : transparent;
+                                Rectangle { x: 8px; y: 8px; width: 10px; height: 10px; border-radius: 2px; background: Theme.danger; }
                                 st-t := TouchArea { mouse-cursor: pointer; clicked => { root.stop_server(proc.project_path, proc.action_id); } }
                             }
                         }
                     }
-                    Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: #F2F3F3; }
+                    Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border-subtle; }
                 }
 
                 VerticalLayout {
@@ -146,13 +146,13 @@ export component ActivityPopover inherits Rectangle {
                     Text {
                         text: "RECENT EVENTS";
                         font-family: Theme.font-sans;
-                        font-size: 11px; font-weight: 600; color: #7A8288; letter-spacing: 1px;
+                        font-size: 11px; font-weight: 600; color: Theme.ink-faint; letter-spacing: 1px;
                     }
 
                     if root.activity_events.length == 0 : Text {
                         text: "Watching disk folders for project changes.";
                         font-family: Theme.font-sans;
-                        font-size: 13px; font-weight: 400; color: #7A8288; wrap: word-wrap;
+                        font-size: 13px; font-weight: 400; color: Theme.ink-faint; wrap: word-wrap;
                     }
 
                     for evt[idx] in root.activity_events : Rectangle {
@@ -171,7 +171,7 @@ export component ActivityPopover inherits Rectangle {
                                     font-family: Theme.font-sans;
                                     font-size: 12.5px;
                                     font-weight: 500;
-                                    color: #1A1D1F;
+                                    color: Theme.ink;
                                     overflow: elide;
                                 }
                                 if evt.timestamp != "" : Text {
@@ -179,11 +179,11 @@ export component ActivityPopover inherits Rectangle {
                                     font-family: Theme.font-mono;
                                     font-size: 10.5px;
                                     font-weight: 400;
-                                    color: #9CA3AF;
+                                    color: Theme.ink-placeholder;
                                     vertical-alignment: center;
                                 }
                             }
-                            Text { text: evt.detail; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: #7A8288; overflow: elide; }
+                            Text { text: evt.detail; font-family: Theme.font-sans; font-size: 12px; font-weight: 400; color: Theme.ink-faint; overflow: elide; }
                         }
                     }
                 }

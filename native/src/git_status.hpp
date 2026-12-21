@@ -9,6 +9,7 @@ enum class GitState { Unchecked, Pending, Repository, NotRepository, Unavailable
 struct GitStatus {
     GitState state = GitState::Unchecked;
     std::string branch, error;
+    std::string remote_url, remote_label;
     int changed = 0;
     bool detached = false;
     std::string label() const;
@@ -21,6 +22,9 @@ public:
     void request(const std::wstring& project, bool force = false);
     GitStatus snapshot(const std::wstring&) const;
     static GitStatus inspect(const std::wstring& project, const std::wstring& executable, HANDLE cancel = nullptr);
+    static std::string normalize_remote_url(const std::string& raw);
+    static std::string remote_host_label(const std::string& url);
+    static std::string read_remote_url(const std::wstring& project);
 private:
     Completion completion;
     std::wstring executable;

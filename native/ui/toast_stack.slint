@@ -157,13 +157,13 @@ component ToastCard inherits Rectangle {
         width: root.card_w - root.inset_x * 2;
         height: root.card_h;
         border-radius: 14px;
-        background: (!root.stack_expanded && root.clamped_depth == 2) ? #F7F8F8
-            : ((!root.stack_expanded && root.clamped_depth == 1) ? #FBFCFC : #FFFFFF);
+        background: (!root.stack_expanded && root.clamped_depth == 2) ? Theme.subtle
+            : ((!root.stack_expanded && root.clamped_depth == 1) ? Theme.tint-soft : Theme.surface);
         border-width: 1px;
-        border-color: #E4E7E7;
+        border-color: Theme.border;
         drop-shadow-offset-y: 5px;
         drop-shadow-blur: 7px;
-        drop-shadow-color: #1A2423.with-alpha(root.is_front ? 0.12 : 0.08);
+        drop-shadow-color: Theme.primary.with-alpha(root.is_front ? 0.12 : 0.08);
         clip: true;
 
         animate x, width {
@@ -210,7 +210,7 @@ component ToastCard inherits Rectangle {
                             height: 16px;
                             border-radius: 8px;
                             border-width: 2px;
-                            border-color: #52605E33;
+                            border-color: Theme.ink-secondary.with-alpha(0.2);
                             background: transparent;
 
                             property <angle> spin_a: (Motion.enabled && root.toast_visible)
@@ -224,28 +224,28 @@ component ToastCard inherits Rectangle {
                                 width: 2.2px;
                                 height: 2.2px;
                                 border-radius: 1.1px;
-                                background: #52605E;
+                                background: Theme.ink-secondary;
                             }
                         }
                         if root.data.variant == "error" : ToastErrorIcon {
                             x: 1px; y: 1px;
                             icon_size: 18px;
-                            icon_color: #B91C1C;
+                            icon_color: Theme.danger-ink;
                         }
                         if root.data.variant == "warning" : ToastWarningIcon {
                             x: 1px; y: 1px;
                             icon_size: 18px;
-                            icon_color: #9A6700;
+                            icon_color: Theme.accent-amber-ink;
                         }
                         if root.data.variant == "info" : ToastInfoIcon {
                             x: 1px; y: 1px;
                             icon_size: 18px;
-                            icon_color: #1A2423;
+                            icon_color: Theme.primary;
                         }
                         if root.data.variant != "loading" && root.data.variant != "error" && root.data.variant != "warning" && root.data.variant != "info" : ToastSuccessIcon {
                             x: 1px; y: 1px;
                             icon_size: 18px;
-                            icon_color: #15803D;
+                            icon_color: Theme.success;
                         }
                     }
                 }
@@ -262,7 +262,7 @@ component ToastCard inherits Rectangle {
                         font-family: Theme.font-sans;
                         font-size: 13.5px;
                         font-weight: 600;
-                        color: #1A2423;
+                        color: Theme.ink;
                         overflow: elide;
                     }
 
@@ -271,7 +271,7 @@ component ToastCard inherits Rectangle {
                         font-family: root.data.detail_mono ? Theme.font-mono : Theme.font-sans;
                         font-size: 12px;
                         font-weight: 400;
-                        color: #52605E;
+                        color: Theme.ink-secondary;
                         overflow: elide;
                     }
                 }
@@ -286,14 +286,14 @@ component ToastCard inherits Rectangle {
                             width: cnl-txt.preferred-width + 18px;
                             height: 28px;
                             border-radius: 8px;
-                            background: cnl-touch.has-hover ? #E5EAEA : #F1F4F4;
+                            background: cnl-touch.has-hover ? Theme.subtle-hover : Theme.subtle;
 
                             cnl-txt := Text {
                                 text: root.data.cancel_label;
                                 font-family: Theme.font-sans;
                                 font-size: 11.5px;
                                 font-weight: 500;
-                                color: #1A2423;
+                                color: Theme.ink;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -313,7 +313,7 @@ component ToastCard inherits Rectangle {
                             width: act-txt.preferred-width + 20px;
                             height: 28px;
                             border-radius: 8px;
-                            background: act-touch.has-hover ? #2C3B39 : #1A2423;
+                            background: act-touch.has-hover ? Theme.primary-hover : Theme.primary;
 
                             act-txt := Text {
                                 text: root.data.action_label;
@@ -346,12 +346,12 @@ component ToastCard inherits Rectangle {
         width: 22px;
         height: 22px;
         border-radius: 11px;
-        background: close-touch.has-hover ? #F1F4F4 : #FFFFFF;
+        background: close-touch.has-hover ? Theme.subtle : Theme.surface;
         border-width: 1px;
-        border-color: #E4E7E7;
+        border-color: Theme.border;
         drop-shadow-offset-y: 1px;
         drop-shadow-blur: 3px;
-        drop-shadow-color: #1A24231A;
+        drop-shadow-color: Theme.primary.with-alpha(0.10);
         opacity: self.show_close ? 1.0 : 0.0;
         visible: self.show_close || self.opacity > 0.0;
 
@@ -364,7 +364,7 @@ component ToastCard inherits Rectangle {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             icon_size: 11px;
-            icon_color: close-touch.has-hover ? #1A2423 : #52605E;
+            icon_color: close-touch.has-hover ? Theme.ink : Theme.ink-secondary;
         }
 
         close-touch := TouchArea {
