@@ -1,9 +1,7 @@
 #include "workspace_controller.hpp"
+#include "action_detector.hpp"
 #include "win32_utils.hpp"
-#include <nlohmann/json.hpp>
 #include <algorithm>
-#include <cctype>
-#include <fstream>
 
 namespace {
 std::string str(const slint::SharedString& value) { return std::string(value.data(), value.size()); }
@@ -16,59 +14,6 @@ slint::Color parse_hex_color(const std::string& hex) {
     unsigned r = 26, g = 36, b = 35;
     if (hex.size() == 7 && hex[0] == '#') std::sscanf(hex.c_str() + 1, "%02x%02x%02x", &r, &g, &b);
     return slint::Color::from_rgb_uint8(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
-}
-std::string make_detected_id(const std::string& name) {
-    std::string id = "detected-";
-    for (unsigned char c : name) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') id += static_cast<char>(c);
-        else id += '-';
-    }
-    if (id.size() > 64) id.resize(64);
-    return id;
-}
-std::string to_lower_ascii(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return s;
-}
-bool is_non_run_script(const std::string& lname) {
-    static const char* EXACT[] = {
-        "build", "lint", "format", "fmt", "test", "tests", "typecheck", "check", "clean",
-        "prepare", "prebuild", "postbuild", "preinstall", "postinstall", "deploy", "release",
-        "compile", "pack", "audit", "fix", "docs", "generate", "codegen", "migrate"
-    };
-    for (const char* item : EXACT) if (lname == item) return true;
-    static const char* PREFIXES[] = {
-        "build:", "build-", "lint:", "lint-", "test:", "test-", "format:", "format-",
-        "check:", "typecheck:", "clean:", "deploy:", "prebuild", "postbuild", "pretest", "posttest", "prepublish"
-    };
-    for (const char* p : PREFIXES) if (lname.rfind(p, 0) == 0) return true;
-    return false;
-}
-int exact_dev_tier(const std::string& lname) {
-    static const char* NAMES[] = { "dev", "run", "start", "serve", "develop", "server", "local" };
-    for (int i = 0; i < 7; ++i) if (lname == NAMES[i]) return i;
-    return -1;
-}
-bool is_dev_like_script(const std::string& lname, const std::string& lcmd) {
-    if (is_non_run_script(lname)) return false;
-    static const char* NAME_HINTS[] = { "dev", "run", "start", "serve", "preview", "watch", "server", "app", "web" };
-    for (const char* h : NAME_HINTS) if (lname.find(h) != std::string::npos) return true;
-    static const char* CMD_HINTS[] = {
-        " dev", " start", " serve", "vite", "next dev", "nodemon", "tsx ",
-        "cargo run", "go run", "flutter run", "uvicorn", "flask run", "runserver"
-    };
-    for (const char* h : CMD_HINTS) if (lcmd.find(h) != std::string::npos) return true;
-    return false;
-}
-int primary_action_rank(const QuickAction& a) {
-    const bool is_custom = a.id.rfind("detected-", 0) != 0;
-    const auto lname = to_lower_ascii(a.name);
-    const auto lcmd = to_lower_ascii(Win32Utils::to_utf8(a.command));
-    const int exact = exact_dev_tier(lname);
-    if (exact >= 0) return is_custom ? exact : (10 + exact);
-    if (is_dev_like_script(lname, lcmd)) return is_custom ? 8 : 20;
-    if (!is_non_run_script(lname)) return is_custom ? 30 : 40;
-    return is_custom ? 50 : 60;
 }
 }
 WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> window, LauncherConfig& profile,
@@ -147,6 +92,7 @@ void WorkspaceController::update() {
         if (!snapshot.active() && observed[id] != marker) { git->request(path, true); stopping_actions.erase(id); }
         observed[id] = marker;
         check_server_toast(id, snapshot);
+        sync_server_inbox(id, path, snapshot);
         const auto url = snapshot.preferred_url();
         const auto signature = std::to_string(static_cast<int>(snapshot.state)) + ":" + (url ? url->url : "");
         if (card_states[id] != signature) { card_states[id] = signature; cards_changed = true; }
@@ -154,6 +100,61 @@ void WorkspaceController::update() {
     if (cards_changed) hooks.refresh();
     refresh_running_processes();
     refresh_panel();
+    if (app->get_customize_modal_open()) {
+        refresh_customize_image(Win32Utils::normalize_path(Win32Utils::to_wstring(str(app->get_customize_project_path()))));
+    }
+}
+void WorkspaceController::sync_server_inbox(const std::string& action_key, const std::wstring& path, const ActionSnapshot& snapshot) {
+    if (!hooks.notify_inbox) return;
+    const auto sep = action_key.rfind(':');
+    if (sep == std::string::npos || sep + 1 >= action_key.size()) return;
+    const std::string action_id = action_key.substr(sep + 1);
+    const auto* action = find_action(path, action_id);
+    std::string proj_name = Win32Utils::to_utf8(std::filesystem::path(path).filename().wstring());
+    for (const auto& p : projects.get_all_projects()) {
+        if (Win32Utils::same_path(p.wpath, path)) { proj_name = p.name; break; }
+    }
+    const std::string script_name = action ? action->name : action_id;
+
+    if (snapshot.active()) {
+        notified_server_failures.erase(action_key);
+        const auto url = snapshot.preferred_url();
+        if (url && notified_server_urls[action_key] != url->url) {
+            notified_server_urls[action_key] = url->url;
+            if (hooks.remove_inbox) hooks.remove_inbox("server-err:" + action_key);
+            const std::string live_url = url->url;
+            hooks.notify_inbox(
+                "server-ready:" + action_key, "success",
+                "Server ready \xC2\xB7 " + proj_name,
+                live_url, true,
+                "Open", [this, guard = alive, live_url] {
+                    if (guard->load() && hooks.open_url) hooks.open_url(Win32Utils::to_wstring(live_url));
+                },
+                "Logs", [this, guard = alive, path, action_id] {
+                    if (guard->load()) open_project_action(path, action_id);
+                });
+        }
+    } else {
+        if (notified_server_urls.erase(action_key) > 0 && hooks.remove_inbox) {
+            hooks.remove_inbox("server-ready:" + action_key);
+        }
+        if (snapshot.state == ActionState::Failed && !stopping_actions.contains(action_key)
+            && notified_server_failures.insert(action_key).second) {
+            const std::string err = snapshot.error.empty()
+                ? (script_name + " \xC2\xB7 exit " + std::to_string(snapshot.exit_code))
+                : (script_name + " \xC2\xB7 " + snapshot.error);
+            hooks.notify_inbox(
+                "server-err:" + action_key, "error",
+                "Server failed \xC2\xB7 " + proj_name,
+                err, true,
+                "View logs", [this, guard = alive, path, action_id] {
+                    if (guard->load()) open_project_action(path, action_id);
+                },
+                "Restart", [this, guard = alive, path, action_id] {
+                    if (guard->load()) restart_project_action(path, action_id);
+                });
+        }
+    }
 }
 void WorkspaceController::refresh_running_processes() {
     std::vector<RunningProcessItem> items;
@@ -178,58 +179,10 @@ void WorkspaceController::refresh_running_processes() {
 }
 std::wstring WorkspaceController::project_path() const { return Win32Utils::normalize_path(Win32Utils::to_wstring(str(app->get_workspace_path()))); }
 std::vector<QuickAction> WorkspaceController::detect_project_scripts(const std::wstring& path) const {
-    std::vector<QuickAction> detected;
-    std::error_code ec;
-    const std::filesystem::path dir(path);
-    auto add_script = [&](const std::string& name, const std::string& raw_cmd) {
-        if (name.empty() || raw_cmd.empty()) return;
-        const auto id = make_detected_id(name);
-        if (std::any_of(detected.begin(), detected.end(), [&](const auto& existing) { return existing.id == id || existing.name == name; })) return;
-        QuickAction a{id, name, Win32Utils::to_wstring(raw_cmd), L"", true, true, ""};
-        if (a.valid()) detected.push_back(std::move(a));
-    };
-
-    const auto launch_cfg = dir / ".launchdeck.json";
-    if (std::filesystem::is_regular_file(launch_cfg, ec)) {
-        try {
-            std::ifstream in(launch_cfg, std::ios::binary);
-            const auto j = nlohmann::json::parse(in);
-            if (j.is_object() && j.contains("scripts") && j["scripts"].is_object()) {
-                for (const auto& [k, v] : j["scripts"].items()) {
-                    if (v.is_string()) add_script(k, v.get<std::string>());
-                }
-            }
-        } catch (...) {}
-    }
-    const auto pkg_file = dir / "package.json";
-    if (std::filesystem::is_regular_file(pkg_file, ec)) {
-        try {
-            std::ifstream in(pkg_file, std::ios::binary);
-            const auto j = nlohmann::json::parse(in);
-            if (j.is_object() && j.contains("scripts") && j["scripts"].is_object()) {
-                for (const auto& [k, v] : j["scripts"].items()) {
-                    if (v.is_string()) add_script(k, "npm run " + k);
-                }
-            }
-        } catch (...) {}
-    }
-    std::stable_sort(detected.begin(), detected.end(), [](const QuickAction& a, const QuickAction& b) {
-        return primary_action_rank(a) < primary_action_rank(b);
-    });
-    return detected;
+    return ActionDetector::detect(path);
 }
 const QuickAction* WorkspaceController::primary_action(const std::vector<QuickAction>& list) {
-    if (list.empty()) return nullptr;
-    const QuickAction* best = &list.front();
-    int best_rank = primary_action_rank(*best);
-    for (size_t i = 1; i < list.size(); ++i) {
-        const int r = primary_action_rank(list[i]);
-        if (r < best_rank) {
-            best = &list[i];
-            best_rank = r;
-        }
-    }
-    return best;
+    return ActionDetector::primary_action(list);
 }
 std::vector<QuickAction> WorkspaceController::all_actions(const std::wstring& path) const {
     std::vector<QuickAction> combined;
@@ -317,11 +270,18 @@ GitStatus WorkspaceController::git_status(const std::wstring& project) {
 void WorkspaceController::projects_changed() {
     std::set<std::wstring> paths, assigned;
     detected_actions_cache.clear();
+    repo_icons_cache.clear();
     for (const auto& project : projects.get_all_projects()) {
+        const auto norm = Win32Utils::normalize_path(project.wpath);
         paths.insert(project.wpath);
         const auto icon = association(config.project_icons, project.wpath);
         if (icon != config.project_icons.end()) assigned.insert(icon->second);
-        detected_actions_cache[Win32Utils::normalize_path(project.wpath)] = detect_project_scripts(project.wpath);
+        const auto repo_icon = ProjectIconManager::find_repo_icon(std::filesystem::path(project.wpath));
+        if (!repo_icon.empty()) {
+            repo_icons_cache[norm] = repo_icon;
+            assigned.insert(L"repo:" + norm);
+        }
+        detected_actions_cache[norm] = detect_project_scripts(project.wpath);
     }
     std::erase_if(git_view, [&](const auto& item) { return !paths.contains(item.first); });
     std::erase_if(git_requested, [&](const auto& item) { return !paths.contains(item); });
@@ -332,12 +292,71 @@ void WorkspaceController::projects_changed() {
         app->set_workspace_path("");
     }
 }
+slint::Image WorkspaceController::resolve_project_icon(const std::wstring& path, bool& has_icon, std::string& icon_source) {
+    has_icon = false;
+    icon_source.clear();
+    const auto norm = Win32Utils::normalize_path(path);
+    const auto assigned = association(config.project_icons, norm);
+    if (assigned != config.project_icons.end()) {
+        icon_source = "custom";
+        return icon_image(assigned->second, has_icon);
+    }
+    std::filesystem::path repo_file;
+    if (const auto it = repo_icons_cache.find(norm); it != repo_icons_cache.end()) {
+        repo_file = it->second;
+    } else {
+        repo_file = ProjectIconManager::find_repo_icon(std::filesystem::path(norm));
+        if (!repo_file.empty()) repo_icons_cache[norm] = repo_file;
+    }
+    if (repo_file.empty()) return {};
+    const std::wstring key = L"repo:" + norm;
+    if (const auto img = image_cache.find(key); img != image_cache.end()) {
+        has_icon = true;
+        icon_source = "auto";
+        return img->second;
+    }
+    if (failed_icons.contains(key)) return {};
+    const auto decoded = icons->cached(key);
+    if (!decoded) {
+        icons->request_external(key, repo_file);
+        return {};
+    }
+    if (!decoded->pixels) {
+        failed_icons.insert(key);
+        return {};
+    }
+    const auto& pixels = *decoded->pixels;
+    static_assert(sizeof(slint::Rgba8Pixel) == 4);
+    slint::Image image(slint::SharedPixelBuffer<slint::Rgba8Pixel>(pixels.width, pixels.height,
+        reinterpret_cast<const slint::Rgba8Pixel*>(pixels.rgba.data())));
+    image_cache[key] = image;
+    has_icon = true;
+    icon_source = "auto";
+    return image;
+}
+std::vector<ToolChipData> WorkspaceController::build_tool_chips(const ProjectItem& project) const {
+    std::vector<ToolChipData> chips;
+    std::vector<std::string> seen_urls;
+    for (const auto& t : project.tools) {
+        chips.push_back(ToolChipData{t.name.c_str(), t.url.c_str(), false});
+        if (!t.url.empty()) seen_urls.push_back(t.url);
+    }
+    for (const auto& lnk : config.get_project_links(project.wpath)) {
+        if (lnk.url.empty()) continue;
+        if (std::find(seen_urls.begin(), seen_urls.end(), lnk.url) != seen_urls.end()) continue;
+        seen_urls.push_back(lnk.url);
+        chips.push_back(ToolChipData{lnk.label.c_str(), lnk.url.c_str(), true});
+    }
+    return chips;
+}
 void WorkspaceController::refresh_customize_image(const std::wstring& path) {
     if (!Win32Utils::same_path(path, Win32Utils::to_wstring(str(app->get_customize_project_path())))) return;
-    const auto assigned = association(config.project_icons, path);
     bool has_icon = false;
-    app->set_customize_custom_image(assigned == config.project_icons.end() ? slint::Image{} : icon_image(assigned->second, has_icon));
+    std::string source;
+    const auto img = resolve_project_icon(path, has_icon, source);
+    app->set_customize_custom_image(img);
     app->set_customize_has_image(has_icon);
+    app->set_customize_icon_source(source.c_str());
 }
 void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
     data.running = false; data.has_icon = false; data.run_label = ""; data.running_action_id = "";
@@ -355,10 +374,7 @@ void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
         app->set_workspace_name(project.name.c_str()); app->set_workspace_folder(project.folder.c_str());
         app->set_workspace_type(project.type.c_str()); app->set_workspace_color(data.color);
         app->set_workspace_initial(project.initial.c_str()); app->set_workspace_preset_icon(data.preset_icon);
-        std::vector<ToolChipData> tool_chips;
-        tool_chips.reserve(project.tools.size());
-        for (const auto& t : project.tools) tool_chips.push_back(ToolChipData{t.name.c_str(), t.url.c_str()});
-        app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(std::move(tool_chips)));
+        app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(build_tool_chips(project)));
     }
     const auto status = git_status(project.wpath);
     data.git_label = status.label().c_str();
@@ -401,10 +417,7 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
     app->set_workspace_color(parse_hex_color(preset != config.project_presets.end() && !preset->second.color.empty() ? preset->second.color : found->color));
     app->set_workspace_initial(found->initial.c_str());
     app->set_workspace_preset_icon(preset != config.project_presets.end() ? preset->second.icon.c_str() : "");
-    std::vector<ToolChipData> tool_chips;
-    tool_chips.reserve(found->tools.size());
-    for (const auto& t : found->tools) tool_chips.push_back(ToolChipData{t.name.c_str(), t.url.c_str()});
-    app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(std::move(tool_chips)));
+    app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(build_tool_chips(*found)));
     app->set_selected_action_id(""); app->set_action_editor_open(false);
     app->set_selected_action_url("");
     interact(found->wpath);
@@ -420,6 +433,14 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
     refresh_panel(true);
     app->set_workspace_open(open_drawer);
 }
+void WorkspaceController::open_project_action(const std::wstring& path, const std::string& action_id) {
+    open_workspace(path, true);
+    if (!action_id.empty()) select_action(action_id);
+}
+void WorkspaceController::restart_project_action(const std::wstring& path, const std::string& action_id) {
+    open_workspace(path, true);
+    if (!action_id.empty()) run_action(path, action_id);
+}
 void WorkspaceController::refresh_panel(bool force) {
     const bool viewing_servers = str(app->get_active_section()) == "servers";
     if (!force && !app->get_workspace_open() && !viewing_servers) return;
@@ -431,7 +452,8 @@ void WorkspaceController::refresh_panel(bool force) {
     app->set_workspace_git_remote_label(status.remote_label.c_str());
     const auto assigned = association(config.project_icons, path);
     bool has_icon = false;
-    app->set_workspace_icon(assigned == config.project_icons.end() ? slint::Image{} : icon_image(assigned->second, has_icon));
+    std::string icon_source;
+    app->set_workspace_icon(resolve_project_icon(path, has_icon, icon_source));
     app->set_workspace_has_icon(has_icon);
     app->set_workspace_icon_assigned(assigned != config.project_icons.end());
     std::string icon_note;

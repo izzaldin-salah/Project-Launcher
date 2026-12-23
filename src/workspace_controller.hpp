@@ -20,6 +20,10 @@ public:
         std::function<void(int, std::string, std::string, bool, bool, bool)> morph_toast;
         std::function<void(std::string, std::string, std::string, std::function<void()>)> toast_action;
         std::function<void(std::string, std::string)> event;
+        std::function<void(std::string, std::string, std::string, std::string, bool,
+                           std::string, std::function<void()>,
+                           std::string, std::function<void()>)> notify_inbox;
+        std::function<void(std::string)> remove_inbox;
         std::function<void()> refresh;
         std::function<bool(std::wstring&)> pick_folder, pick_executable, pick_image;
         std::function<bool(const std::wstring&)> copy, open_url;
@@ -32,6 +36,10 @@ public:
     void projects_changed();
     void interact(const std::wstring& path);
     void refresh_customize_image(const std::wstring& path);
+    void open_workspace(const std::wstring&, bool open_drawer = true);
+    void open_project_action(const std::wstring& path, const std::string& action_id);
+    void restart_project_action(const std::wstring& path, const std::string& action_id);
+    void reset_icon_for(const std::wstring&);
 private:
     slint::ComponentHandle<AppWindow> app;
     LauncherConfig& config;
@@ -62,6 +70,9 @@ private:
     std::map<std::string, std::string> card_states;
     std::map<std::string, PendingServerToast> server_start_toasts;
     std::map<std::wstring, uint64_t> icon_generations;
+    std::map<std::wstring, std::filesystem::path> repo_icons_cache;
+    std::map<std::string, std::string> notified_server_urls;
+    std::set<std::string> notified_server_failures;
     std::set<std::string> stopping_actions;
     std::map<std::string, size_t> cleared_output_offsets;
     mutable std::map<std::wstring, std::vector<QuickAction>> detected_actions_cache;
@@ -69,10 +80,10 @@ private:
     void schedule_update(bool metadata_changed = true);
     void update();
     void check_server_toast(const std::string& id, const ActionSnapshot& snapshot);
+    void sync_server_inbox(const std::string& action_key, const std::wstring& path, const ActionSnapshot& snapshot);
     void wire();
     void refresh_panel(bool force = false);
     void select_action(const std::string& id);
-    void open_workspace(const std::wstring&, bool open_drawer = true);
     void launch_terminal(const std::wstring&, const QuickAction* action = nullptr);
     void run_action(const std::wstring&, const std::string&);
     void stop_action(const std::wstring&, const std::string&);
@@ -80,8 +91,9 @@ private:
     void save_action();
     void delete_action(const std::string&);
     void change_icon_for(const std::wstring&);
-    void reset_icon_for(const std::wstring&);
     void remove_unused_icon(const std::wstring&);
+    std::vector<ToolChipData> build_tool_chips(const ProjectItem& project) const;
+    slint::Image resolve_project_icon(const std::wstring& path, bool& has_icon, std::string& icon_source);
     std::wstring project_path() const;
     std::vector<QuickAction> all_actions(const std::wstring&) const;
     std::vector<QuickAction> detect_project_scripts(const std::wstring&) const;

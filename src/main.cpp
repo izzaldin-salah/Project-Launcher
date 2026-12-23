@@ -184,6 +184,13 @@ public:
             push_toast(title, detail, ToastKind::Info, action_label, std::move(cb));
         };
         hooks.event = [this](std::string label, std::string detail) { push_event(std::move(label), std::move(detail)); };
+        hooks.notify_inbox = [this](std::string dedupe_key, std::string kind, std::string title, std::string detail,
+                                    bool detail_mono, std::string action_label, std::function<void()> on_action,
+                                    std::string secondary_label, std::function<void()> on_secondary) {
+            push_inbox(std::move(dedupe_key), std::move(kind), std::move(title), std::move(detail), detail_mono,
+                       std::move(action_label), std::move(on_action), std::move(secondary_label), std::move(on_secondary));
+        };
+        hooks.remove_inbox = [this](std::string dedupe_key) { remove_inbox_by_key(dedupe_key); };
         hooks.refresh = [this] { refresh_lists(); };
         hooks.pick_folder = [this](std::wstring& path) { return Win32Utils::pick_folder(hwnd, path); };
         hooks.pick_executable = [this](std::wstring& path) { return Win32Utils::pick_executable(hwnd, path); };
@@ -194,6 +201,19 @@ public:
         scanner = std::make_unique<ProjectScanner>([this, guard = alive](uint64_t generation, auto items, auto error) {
             slint::invoke_from_event_loop([this, guard, generation, items = std::move(items), error = std::move(error)]() mutable {
                 if (!guard->load() || generation != scan_generation) return;
+                std::vector<std::pair<std::string, std::wstring>> newly_discovered;
+                std::set<std::wstring> next_known;
+                for (const auto& item : items) {
+                    const auto norm = Win32Utils::normalize_path(item.wpath);
+                    next_known.insert(norm);
+                    if (initial_scan_done && !known_project_paths.contains(norm)) {
+                        newly_discovered.emplace_back(item.name, norm);
+                    }
+                }
+                known_project_paths = std::move(next_known);
+                const bool was_initialized = initial_scan_done;
+                initial_scan_done = true;
+
                 projects.replace_projects(std::move(items));
                 if (workspace) workspace->projects_changed();
                 refresh_lists();
@@ -204,7 +224,54 @@ public:
                 std::snprintf(checked, sizeof(checked), "Last checked %02u:%02u:%02u", time.wHour, time.wMinute, time.wSecond);
                 app->set_last_checked(checked);
                 push_event("Rescanned workspace", std::to_string(projects.get_total_count()) + " projects indexed");
-                if (!error.empty() && !app->get_onboarding_open()) toast(error, true);
+
+                if (!app->get_onboarding_open()) {
+                    // Check for missing watched folders -> single deduplicated actionable inbox warning
+                    std::error_code ec;
+                    std::wstring missing_folder;
+                    if (!config.projects_root.empty() && !std::filesystem::is_directory(config.projects_root, ec)) {
+                        missing_folder = config.projects_root;
+                    } else {
+                        for (const auto& extra : config.added_projects) {
+                            if (!std::filesystem::is_directory(extra, ec)) { missing_folder = extra; break; }
+                        }
+                    }
+                    if (!missing_folder.empty()) {
+                        push_inbox("missing-folder", "warning", "Watched folder missing",
+                                   Win32Utils::to_utf8(missing_folder), true,
+                                   "Fix folder", [this] {
+                                       app->set_activity_open(false);
+                                       app->set_workspace_open(false);
+                                       app->set_active_section("folders");
+                                   });
+                    } else {
+                        remove_inbox_by_key("missing-folder");
+                    }
+
+                    // Notify only when genuinely new project folders appear on disk after initial boot
+                    if (was_initialized && !newly_discovered.empty()) {
+                        const std::string title = newly_discovered.size() == 1
+                            ? "New project detected"
+                            : (std::to_string(newly_discovered.size()) + " new projects detected");
+                        std::string detail = newly_discovered.front().first;
+                        for (size_t i = 1; i < newly_discovered.size() && i < 3; ++i) {
+                            detail += ", " + newly_discovered[i].first;
+                        }
+                        if (newly_discovered.size() > 3) detail += "…";
+                        const auto first_path = newly_discovered.front().second;
+                        const bool single = newly_discovered.size() == 1;
+                        push_inbox("new-projects", "info", title, detail, false,
+                                   single ? "Open" : "View all", [this, single, first_path] {
+                                       app->set_activity_open(false);
+                                       app->set_active_section("all");
+                                       app->set_stack_filter("All");
+                                       app->set_search_query("");
+                                       refresh_lists();
+                                       if (single && workspace) workspace->open_workspace(first_path, true);
+                                   });
+                    }
+                    if (!error.empty()) toast(error, true);
+                }
             });
         });
         if (!minimized) set_high_res_timer(true);
@@ -437,8 +504,20 @@ private:
     bool was_minimized = false;
     std::vector<DetectedIDE> editor_options;
     std::string selected_custom;
+    struct InboxEntry {
+        int id = 0;
+        std::string dedupe_key;
+        InboxItemData data{};
+        std::function<void()> on_action;
+        std::function<void()> on_secondary;
+    };
     std::vector<ActivityEventData> activity_events;
+    std::vector<InboxEntry> inbox_entries;
+    int next_inbox_id = 1;
     int unread_activity_count = 0;
+    bool initial_scan_done = false;
+    std::set<std::wstring> known_project_paths;
+    std::vector<ProjectLink> customize_draft_links;
     std::vector<std::wstring> onboarding_folder_paths;
     std::wstring onboarding_picker_dir;
     std::vector<ManagedToast> active_toasts;
@@ -514,14 +593,20 @@ private:
 
                     if (user_initiated || last_notified_update_version != available_update.version) {
                         last_notified_update_version = available_update.version;
-                        push_event("Update available: v" + available_update.version,
-                                   "Open Settings to download and install");
+                        const bool has_installer = !available_update.installer_url.empty();
+                        push_inbox("app-update", "update",
+                                   "Update available \xC2\xB7 v" + available_update.version,
+                                   has_installer ? "SHA-256 verified installer ready" : "Available on GitHub Releases",
+                                   false,
+                                   has_installer ? "Install" : "Release notes",
+                                   [this] { open_settings_and_update(); });
                         push_toast("Update available · v" + available_update.version,
                                    "Launchdeck v" + available_update.version + " is ready to install",
                                    ToastKind::Info, "Update", [this] { open_settings_and_update(); }, "Later");
                     }
                 } else {
                     available_update = {};
+                    remove_inbox_by_key("app-update");
                     app->set_update_state("up_to_date");
                     app->set_update_version("");
                     app->set_update_size_label("");
@@ -615,6 +700,7 @@ private:
                 update_toast(update_toast_id, "Update verified · v" + release.version,
                              "SHA-256 matched. Ready to restart and install.", ToastKind::Success);
                 update_toast_id = 0;
+                remove_inbox_by_key("app-update");
                 push_event("Installing Launchdeck v" + release.version, "Verified SHA-256");
                 if (!hooks) {
                     update_exit_timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(150), [this] {
@@ -765,6 +851,94 @@ private:
         app->set_onboarding_open(true);
     }
 
+    void sync_inbox_model() {
+        std::vector<InboxItemData> rows;
+        rows.reserve(inbox_entries.size());
+        for (const auto& entry : inbox_entries) rows.push_back(entry.data);
+        app->set_inbox_items(std::make_shared<slint::VectorModel<InboxItemData>>(std::move(rows)));
+        if (unread_activity_count > static_cast<int>(inbox_entries.size())) {
+            unread_activity_count = static_cast<int>(inbox_entries.size());
+            app->set_unread_notification_count(unread_activity_count);
+        }
+    }
+
+    void push_inbox(std::string dedupe_key, std::string kind, std::string title, std::string detail,
+                    bool detail_mono = false, std::string action_label = "", std::function<void()> on_action = {},
+                    std::string secondary_label = "", std::function<void()> on_secondary = {}) {
+        SYSTEMTIME t = {};
+        GetLocalTime(&t);
+        char ts[16];
+        std::snprintf(ts, sizeof(ts), "%02u:%02u", t.wHour, t.wMinute);
+
+        bool updated_existing = false;
+        if (!dedupe_key.empty()) {
+            for (auto it = inbox_entries.begin(); it != inbox_entries.end(); ++it) {
+                if (it->dedupe_key == dedupe_key) {
+                    const int keep_id = it->id;
+                    InboxEntry updated;
+                    updated.id = keep_id;
+                    updated.dedupe_key = std::move(dedupe_key);
+                    updated.data = InboxItemData{
+                        keep_id, kind.c_str(), title.c_str(), detail.c_str(), detail_mono,
+                        ts, action_label.c_str(), secondary_label.c_str()
+                    };
+                    updated.on_action = std::move(on_action);
+                    updated.on_secondary = std::move(on_secondary);
+                    inbox_entries.erase(it);
+                    inbox_entries.insert(inbox_entries.begin(), std::move(updated));
+                    updated_existing = true;
+                    break;
+                }
+            }
+        }
+        if (!updated_existing) {
+            const int id = next_inbox_id++;
+            InboxEntry entry;
+            entry.id = id;
+            entry.dedupe_key = std::move(dedupe_key);
+            entry.data = InboxItemData{
+                id, kind.c_str(), title.c_str(), detail.c_str(), detail_mono,
+                ts, action_label.c_str(), secondary_label.c_str()
+            };
+            entry.on_action = std::move(on_action);
+            entry.on_secondary = std::move(on_secondary);
+            inbox_entries.insert(inbox_entries.begin(), std::move(entry));
+            if (inbox_entries.size() > 20) inbox_entries.resize(20);
+        }
+        if (!app->get_activity_open()) {
+            if (!updated_existing || unread_activity_count == 0) {
+                ++unread_activity_count;
+                app->set_unread_notification_count(unread_activity_count);
+            }
+        }
+        sync_inbox_model();
+    }
+
+    void remove_inbox_by_key(const std::string& dedupe_key) {
+        if (dedupe_key.empty()) return;
+        const size_t before = inbox_entries.size();
+        std::erase_if(inbox_entries, [&](const InboxEntry& e) { return e.dedupe_key == dedupe_key; });
+        if (inbox_entries.size() != before) sync_inbox_model();
+    }
+
+    void dismiss_inbox_item(int id) {
+        const size_t before = inbox_entries.size();
+        std::erase_if(inbox_entries, [&](const InboxEntry& e) { return e.id == id; });
+        if (inbox_entries.size() != before) sync_inbox_model();
+    }
+
+    void trigger_inbox_action(int id, bool secondary) {
+        std::function<void()> cb;
+        for (const auto& entry : inbox_entries) {
+            if (entry.id == id) {
+                cb = secondary ? entry.on_secondary : entry.on_action;
+                break;
+            }
+        }
+        app->set_activity_open(false);
+        if (cb) cb();
+    }
+
     void push_event(std::string label, std::string detail) {
         SYSTEMTIME t = {};
         GetLocalTime(&t);
@@ -774,10 +948,6 @@ private:
         activity_events.insert(activity_events.begin(), std::move(item));
         if (activity_events.size() > 25) activity_events.resize(25);
         app->set_activity_events(std::make_shared<slint::VectorModel<ActivityEventData>>(activity_events));
-        if (!app->get_activity_open()) {
-            ++unread_activity_count;
-            app->set_unread_notification_count(unread_activity_count);
-        }
     }
 
     void attach_native_window(bool minimized) {
@@ -1004,6 +1174,14 @@ private:
                 if (!guard->load() || generation != watch_generation) return;
                 app->set_monitoring_active(active);
                 app->set_monitor_status(status.c_str());
+                if (active) {
+                    remove_inbox_by_key("watcher-err");
+                } else if (!app->get_onboarding_open() && !status.empty()
+                           && status.find("Starting") == std::string::npos
+                           && status.find("Waiting") == std::string::npos) {
+                    push_inbox("watcher-err", "warning", "Directory monitor paused", status, false,
+                               "Retry", [this] { restart_watcher(); request_scan(); });
+                }
             });
         });
         watcher->start(config.projects_root);
@@ -1021,6 +1199,8 @@ private:
             data.project_type = item.type.c_str(); data.color = parse_color(item.color);
             data.initial = item.initial.c_str(); data.pinned = item.pinned;
             data.updated = item.updated.c_str(); data.tag = item.tag.c_str();
+            const std::string ov = config.get_project_editor(item.wpath);
+            data.editor_label = short_editor(ov.empty() ? config.default_ide : ov).c_str();
             if (workspace) workspace->fill(data, item);
             return data;
         };
@@ -1274,14 +1454,17 @@ private:
     }
 
     void open_project(const slint::SharedString& path) {
-        if (workspace) workspace->interact(Win32Utils::to_wstring(text(path)));
+        const auto wpath = Win32Utils::to_wstring(text(path));
+        if (workspace) workspace->interact(wpath);
+        const std::string override_ide = config.get_project_editor(wpath);
+        const std::string target_ide = override_ide.empty() ? config.default_ide : override_ide;
         std::wstring executable, arguments;
         for (const auto& editor : config.custom_editors) {
-            if (editor.name == config.default_ide) { executable = editor.executable; arguments = editor.arguments; }
+            if (editor.name == target_ide) { executable = editor.executable; arguments = editor.arguments; }
         }
         std::string error;
-        if (!IDELauncher::launch(config.default_ide, Win32Utils::to_wstring(text(path)), executable, arguments, error)) {
-            push_toast(short_editor(config.default_ide) + " could not open project", error, ToastKind::Error, "Choose editor", [this] {
+        if (!IDELauncher::launch(target_ide, wpath, executable, arguments, error)) {
+            push_toast(short_editor(target_ide) + " could not open project", error, ToastKind::Error, "Choose editor", [this] {
                 app->set_activity_open(false);
                 app->set_workspace_open(false);
                 app->set_active_section("settings");
@@ -1290,9 +1473,9 @@ private:
         }
         app->set_launched_project_path(path);
         schedule_feedback_clear();
-        const auto pname = std::filesystem::path(Win32Utils::to_wstring(text(path))).filename().wstring();
+        const auto pname = std::filesystem::path(wpath).filename().wstring();
         const bool recorded = projects.record_launch(text(path));
-        push_event("Launched in " + short_editor(config.default_ide), Win32Utils::to_utf8(pname));
+        push_event("Launched in " + short_editor(target_ide), Win32Utils::to_utf8(pname));
         refresh_lists();
         if (!recorded) push_toast("Editor opened, but recent history could not be saved.", "", ToastKind::Warning);
     }
@@ -1387,11 +1570,14 @@ private:
             clear_toasts();
         });
         app->on_clear_activity_events([this] {
-            activity_events.clear();
+            inbox_entries.clear();
             unread_activity_count = 0;
             app->set_unread_notification_count(0);
-            app->set_activity_events(std::make_shared<slint::VectorModel<ActivityEventData>>());
+            sync_inbox_model();
         });
+        app->on_inbox_action_clicked([this](int id) { trigger_inbox_action(id, false); });
+        app->on_inbox_secondary_clicked([this](int id) { trigger_inbox_action(id, true); });
+        app->on_inbox_dismiss([this](int id) { dismiss_inbox_item(id); });
         app->on_search_changed([this](slint::SharedString query) { app->set_search_query(query); refresh_lists(); });
         app->on_section_changed([this](slint::SharedString sec) {
             app->set_workspace_open(false);
@@ -1451,6 +1637,8 @@ private:
             if (!Win32Utils::pick_folder(hwnd, picked)) return;
             auto candidate = config; candidate.projects_root = Win32Utils::normalize_path(picked);
             if (save_config(std::move(candidate))) {
+                initial_scan_done = false;
+                known_project_paths.clear();
                 projects.replace_projects({}); refresh_lists(); update_directory(); restart_watcher(); request_scan();
             }
         });
@@ -1608,42 +1796,135 @@ private:
                 toast("Could not open release notes in browser.", true);
             }
         });
-        app->on_open_customize_modal([this](slint::SharedString path) {
+        auto sync_customize_links_ui = [this] {
+            std::vector<ProjectLinkItem> rows;
+            rows.reserve(customize_draft_links.size());
+            for (const auto& l : customize_draft_links) {
+                rows.push_back(ProjectLinkItem{ l.label.c_str(), l.url.c_str() });
+            }
+            app->set_customize_links(std::make_shared<slint::VectorModel<ProjectLinkItem>>(std::move(rows)));
+        };
+        auto try_append_draft_link = [this, sync_customize_links_ui](std::string raw_label, std::string raw_url) -> bool {
+            auto trim = [](std::string s) {
+                const auto f = s.find_first_not_of(" \t\r\n");
+                if (f == std::string::npos) return std::string{};
+                return s.substr(f, s.find_last_not_of(" \t\r\n") - f + 1);
+            };
+            std::string url = trim(std::move(raw_url));
+            std::string label = trim(std::move(raw_label));
+            if (url.empty()) {
+                app->set_customize_link_error("Enter a URL (e.g. https://staging.example.com).");
+                return false;
+            }
+            if (url.find("://") == std::string::npos) {
+                const auto colon = url.find(':');
+                const bool looks_like_bad_scheme = colon != std::string::npos && url.rfind("localhost:", 0) != 0;
+                if (looks_like_bad_scheme) {
+                    app->set_customize_link_error("Enter a valid http:// or https:// URL.");
+                    return false;
+                }
+                url = (url.rfind("localhost", 0) == 0 ? "http://" : "https://") + url;
+            }
+            const auto validated = LocalUrlDetector::validate(url);
+            if (!validated) {
+                app->set_customize_link_error("Enter a valid http:// or https:// URL.");
+                return false;
+            }
+            if (customize_draft_links.size() >= 8) {
+                app->set_customize_link_error("Up to 8 links per project.");
+                return false;
+            }
+            if (label.empty()) {
+                // Derive readable label from hostname
+                std::string host = validated->url;
+                const auto scheme_end = host.find("://");
+                if (scheme_end != std::string::npos) host = host.substr(scheme_end + 3);
+                const auto slash = host.find('/');
+                if (slash != std::string::npos) host = host.substr(0, slash);
+                if (host.rfind("www.", 0) == 0) host = host.substr(4);
+                std::string low = host;
+                std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (low.find("figma.com") != std::string::npos) label = "Figma";
+                else if (low.find("vercel.com") != std::string::npos) label = "Vercel";
+                else if (low.find("linear.app") != std::string::npos) label = "Linear";
+                else if (low.find("notion.so") != std::string::npos) label = "Notion";
+                else if (low.find("github.com") != std::string::npos) label = "GitHub";
+                else if (low.find("supabase.com") != std::string::npos) label = "Supabase";
+                else label = host.empty() ? "Link" : host;
+            }
+            if (label.size() > 64) label.resize(64);
+            for (const auto& existing : customize_draft_links) {
+                if (existing.url == validated->url) {
+                    app->set_customize_link_error("That link is already added.");
+                    return false;
+                }
+            }
+            customize_draft_links.push_back({ std::move(label), validated->url });
+            app->set_customize_draft_link_label("");
+            app->set_customize_draft_link_url("");
+            app->set_customize_link_error("");
+            sync_customize_links_ui();
+            return true;
+        };
+
+        app->on_open_customize_modal([this, sync_customize_links_ui](slint::SharedString path) {
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             const auto& all = projects.get_all_projects();
             const auto it = std::find_if(all.begin(), all.end(), [&](const auto& p) { return Win32Utils::same_path(p.wpath, wpath); });
             if (it == all.end()) return;
             app->set_customize_project_path(it->path.c_str());
             app->set_customize_project_folder(it->folder.c_str());
+            app->set_customize_project_initial(it->initial.c_str());
             app->set_customize_nickname_val(projects.get_nickname(it->path).c_str());
-            std::string icon = "folder", sym, col = it->color;
-            for (const auto& [k, p] : config.project_presets) {
-                if (Win32Utils::same_path(k, wpath)) {
-                    const bool is_builtin = p.icon == "folder" || p.icon == "globe" || p.icon == "cpu" || p.icon == "layers"
-                        || p.icon == "rocket" || p.icon == "terminal" || p.icon == "database" || p.icon == "box"
-                        || p.icon == "shield" || p.icon == "flame" || p.icon == "compass" || p.icon == "code";
-                    if (is_builtin) icon = p.icon; else sym = p.icon;
-                    if (!p.color.empty()) col = p.color;
-                    break;
-                }
+            app->set_customize_editor(config.get_project_editor(wpath).c_str());
+
+            std::vector<ProjectEditorChoice> choices;
+            choices.push_back({ "", ("Default (" + short_editor(config.default_ide) + ")").c_str(), true });
+            for (const auto& ed : editor_options) {
+                choices.push_back({ ed.name.c_str(), short_editor(ed.name).c_str(), ed.is_available });
             }
-            app->set_customize_preset_icon(icon.c_str());
-            app->set_customize_custom_symbol(sym.c_str());
-            app->set_customize_color(parse_color(col));
-            app->set_customize_color_hex(col.c_str());
+            app->set_customize_editor_choices(std::make_shared<slint::VectorModel<ProjectEditorChoice>>(std::move(choices)));
+
+            customize_draft_links = config.get_project_links(wpath);
+            sync_customize_links_ui();
+            app->set_customize_draft_link_label("");
+            app->set_customize_draft_link_url("");
+            app->set_customize_link_error("");
+
             app->set_customize_modal_open(true);
             if (workspace) workspace->refresh_customize_image(wpath);
         });
-        app->on_save_customization([this](slint::SharedString path, slint::SharedString name, slint::SharedString ic, slint::SharedString col) {
+        app->on_customize_add_link([try_append_draft_link](slint::SharedString lbl, slint::SharedString u) {
+            try_append_draft_link(text(lbl), text(u));
+        });
+        app->on_customize_remove_link([this, sync_customize_links_ui](int idx) {
+            if (idx < 0 || static_cast<size_t>(idx) >= customize_draft_links.size()) return;
+            customize_draft_links.erase(customize_draft_links.begin() + idx);
+            app->set_customize_link_error("");
+            sync_customize_links_ui();
+        });
+        app->on_save_customization([this, try_append_draft_link](slint::SharedString path, slint::SharedString name, slint::SharedString ed) {
+            const auto pending_url = text(app->get_customize_draft_link_url());
+            if (!pending_url.empty()) {
+                if (!try_append_draft_link(text(app->get_customize_draft_link_label()), pending_url)) {
+                    return; // Keep modal open so inline link_error is visible
+                }
+            }
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             if (!projects.set_nickname(text(path), text(name))) { toast("The nickname could not be saved.", true); return; }
-            if (!config.set_project_preset(wpath, { text(ic), text(col) })) { toast("Project appearance could not be saved.", true); return; }
+            if (!config.set_project_editor(wpath, text(ed))) { toast("The editor preference could not be saved.", true); return; }
+            if (!config.set_project_links(wpath, customize_draft_links)) { toast("Project links could not be saved.", true); return; }
+            app->set_customize_modal_open(false);
             refresh_lists();
         });
         app->on_reset_customization([this](slint::SharedString path) {
             const auto wpath = Win32Utils::normalize_path(Win32Utils::to_wstring(text(path)));
             projects.set_nickname(text(path), "");
+            config.set_project_editor(wpath, "");
+            config.set_project_links(wpath, {});
             config.set_project_preset(wpath, {}, true);
+            customize_draft_links.clear();
+            if (workspace) workspace->reset_icon_for(wpath);
             refresh_lists();
         });
         app->on_open_onboarding([this] { open_onboarding(); });
@@ -1792,6 +2073,8 @@ private:
             app->set_terminal_arguments(Win32Utils::to_utf8(config.terminal_arguments).c_str());
             app->set_onboarding_picker_open(false);
             app->set_onboarding_open(false);
+            initial_scan_done = false;
+            known_project_paths.clear();
             projects.replace_projects({});
             refresh_editors();
             refresh_lists();

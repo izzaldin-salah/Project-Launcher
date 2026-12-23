@@ -4,6 +4,7 @@
 #include "../src/win32_utils.hpp"
 #include "../src/fs_watcher.hpp"
 #include "../src/app_updater.hpp"
+#include "../src/action_detector.hpp"
 
 #include <iostream>
 #include <cassert>
@@ -54,6 +55,9 @@ int main() {
         std::wstring p1 = test_root.wstring() + L"\\Project Alpha";
         cfg.set_nickname(p1, L"Super Alpha");
         cfg.set_working_now(p1, true);
+        TEST_ASSERT(cfg.set_project_editor(p1, "Cursor"), "Save per-project editor override");
+        TEST_ASSERT(cfg.set_project_links(p1, { { "Staging", "https://staging.example.com" }, { "Bad", "javascript:alert(1)" } }),
+            "Save per-project links with unsafe URL filtering");
 
         TEST_ASSERT(cfg.save(), "Save configuration to settings.json");
 
@@ -67,6 +71,11 @@ int main() {
         TEST_ASSERT(loaded.colored_sidebar_icons && !loaded.colored_project_icons, "Stack icon preferences saved independently");
         TEST_ASSERT(loaded.is_working_now(p1) == true, "Loaded working_now has Project Alpha");
         TEST_ASSERT(loaded.get_nickname(p1) == L"Super Alpha", "Loaded nickname is Super Alpha");
+        TEST_ASSERT(loaded.get_project_editor(p1) == "Cursor", "Loaded per-project editor override is Cursor");
+        TEST_ASSERT(loaded.get_project_links(p1).size() == 1
+            && loaded.get_project_links(p1)[0].label == "Staging"
+            && loaded.get_project_links(p1)[0].url == "https://staging.example.com",
+            "Loaded per-project links preserve valid HTTPS bookmarks and drop unsafe schemes");
 
         // Remove nickname
         loaded.set_nickname(p1, L"");
@@ -613,11 +622,208 @@ int main() {
             "Standalone Docker-only repo still promotes Docker to primary stack");
     }
 
+    // ---------------------------------------------------------
+    // Test 11: Multi-Stack Automatic Action Detection
+    // ---------------------------------------------------------
+    std::cout << "\n--- Test 11: Multi-Stack Action Detection ---" << std::endl;
+    {
+        const auto act_root = test_root / "action-detect";
+        std::filesystem::create_directories(act_root, ec);
+        auto mk = [&](const char* name) {
+            const auto d = act_root / name;
+            std::filesystem::create_directories(d, ec);
+            return d;
+        };
+        auto write_f = [&](const std::filesystem::path& p, const std::string& body) {
+            std::filesystem::create_directories(p.parent_path(), ec);
+            std::ofstream out(p, std::ios::binary);
+            out << body;
+        };
+        auto find_cmd = [](const std::vector<QuickAction>& list, const std::string& name) -> std::string {
+            for (const auto& a : list) {
+                if (a.name == name) return Win32Utils::to_utf8(a.command);
+            }
+            return {};
+        };
+
+        // 1. JS package managers: pnpm, bun, yarn, npm + .launchdeck.json override
+        {
+            const auto d = mk("js-pnpm");
+            write_f(d / "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+            write_f(d / "package.json", R"({"scripts":{"build":"vite build","dev":"vite","test":"vitest"}})");
+            write_f(d / ".launchdeck.json", R"({"scripts":{"dev":"pnpm dev --port 4000"}})");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "pnpm dev --port 4000", ".launchdeck.json overrides package.json script");
+            TEST_ASSERT(find_cmd(acts, "build") == "pnpm run build", "pnpm-lock.yaml selects pnpm run");
+            TEST_ASSERT(!acts.empty() && acts.front().name == "dev", "dev ranks first as primary action");
+        }
+        {
+            const auto d = mk("js-bun");
+            write_f(d / "bun.lock", "");
+            write_f(d / "package.json", R"({"scripts":{"start":"bun index.ts"}})");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "start") == "bun run start", "bun.lock selects bun run");
+        }
+        {
+            const auto d = mk("js-yarn");
+            write_f(d / "package.json", R"({"packageManager":"yarn@4.5.0","scripts":{"dev":"next dev"}})");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "yarn dev", "packageManager yarn selects yarn <script>");
+        }
+        {
+            const auto d = mk("deno-app");
+            write_f(d / "deno.jsonc", "// comment\n{\"tasks\":{\"dev\":\"deno run --watch main.ts\",\"test\":\"deno test\"}}\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "deno task dev" && find_cmd(acts, "test") == "deno task test",
+                "deno.jsonc tasks detected with comments ignored");
+        }
+
+        // 2. Python: Django + .venv, FastAPI + custom app var + uv, Flask, Streamlit
+        {
+            const auto d = mk("py-django");
+            write_f(d / "manage.py", "#!/usr/bin/env python\n");
+            write_f(d / ".venv" / "Scripts" / "python.exe", "stub");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "runserver") == ".venv\\Scripts\\python.exe manage.py runserver",
+                "Django detects local .venv python and runserver");
+            TEST_ASSERT(find_cmd(acts, "migrate") == ".venv\\Scripts\\python.exe manage.py migrate",
+                "Django detects migrate");
+            TEST_ASSERT(!acts.empty() && acts.front().name == "runserver", "Django runserver ranks first");
+        }
+        {
+            const auto d = mk("py-fastapi");
+            write_f(d / "pyproject.toml", "[project]\ndependencies = [\"fastapi\", \"uvicorn\", \"pytest\"]\n");
+            write_f(d / "uv.lock", "version = 1\n");
+            write_f(d / "app" / "main.py", "from fastapi import FastAPI\napi = FastAPI()\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "uv run uvicorn app.main:api --reload",
+                "FastAPI detects app/main.py variable name and uv runner");
+            TEST_ASSERT(find_cmd(acts, "test") == "uv run pytest", "pytest detected with uv runner");
+        }
+        {
+            const auto d = mk("py-flask");
+            write_f(d / "requirements.txt", "flask==3.0.0\n");
+            write_f(d / "app.py", "from flask import Flask\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "python -m flask run --debug", "Flask dev server detected");
+        }
+        {
+            const auto d = mk("py-streamlit");
+            write_f(d / "requirements.txt", "streamlit>=1.40\n");
+            write_f(d / "streamlit_app.py", "import streamlit as st\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "python -m streamlit run streamlit_app.py", "Streamlit app detected");
+        }
+
+        // 3. Rust, Flutter, Dart, Go
+        {
+            const auto d = mk("rust-bin");
+            write_f(d / "Cargo.toml", "[package]\nname = \"demo\"\n");
+            write_f(d / "src" / "main.rs", "fn main() {}\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "run") == "cargo run" && find_cmd(acts, "test") == "cargo test"
+                && find_cmd(acts, "build") == "cargo build", "Rust binary actions detected");
+            TEST_ASSERT(!acts.empty() && acts.front().name == "run", "cargo run ranks first");
+        }
+        {
+            const auto d = mk("flutter-app");
+            write_f(d / "pubspec.yaml", "name: app\ndependencies:\n  flutter:\n    sdk: flutter\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "run") == "flutter run" && find_cmd(acts, "test") == "flutter test"
+                && find_cmd(acts, "pub get") == "flutter pub get", "Flutter actions detected");
+        }
+        {
+            const auto d = mk("go-cmd");
+            write_f(d / "go.mod", "module example.com/svc\n");
+            write_f(d / "cmd" / "api" / "main.go", "package main\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "run") == "go run ./cmd/api" && find_cmd(acts, "test") == "go test ./...",
+                "Go cmd/<name> and test detected");
+        }
+
+        // 4. .NET, Laravel/Composer, Rails, Maven/Gradle, CMake, Elixir, Zig
+        {
+            const auto d = mk("dotnet-web");
+            write_f(d / "Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"></Project>\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "watch") == "dotnet watch run" && find_cmd(acts, "run") == "dotnet run"
+                && find_cmd(acts, "build") == "dotnet build", ".NET Web actions detected");
+        }
+        {
+            const auto d = mk("laravel-app");
+            write_f(d / "artisan", "#!/usr/bin/env php\n");
+            write_f(d / "composer.json", R"({"scripts":{"post-autoload-dump":"echo skip","lint":"pint"}})");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "serve") == "php artisan serve" && find_cmd(acts, "lint") == "composer run-script lint"
+                && find_cmd(acts, "post-autoload-dump").empty(), "Laravel serve + Composer scripts detected, hooks skipped");
+        }
+        {
+            const auto d = mk("rails-app");
+            write_f(d / "Gemfile", "gem 'rails'\n");
+            write_f(d / "bin" / "rails", "#!/usr/bin/env ruby\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "server") == "bundle exec rails server", "Rails server detected");
+        }
+        {
+            const auto d = mk("spring-maven");
+            write_f(d / "mvnw.cmd", "@echo off\n");
+            write_f(d / "pom.xml", "<artifactId>spring-boot-starter-web</artifactId>\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "mvnw.cmd spring-boot:run" && find_cmd(acts, "test") == "mvnw.cmd test",
+                "Maven wrapper + Spring Boot detected");
+        }
+        {
+            const auto d = mk("spring-gradle");
+            write_f(d / "gradlew.bat", "@echo off\n");
+            write_f(d / "build.gradle.kts", "plugins { id(\"org.springframework.boot\") }\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "dev") == "gradlew.bat bootRun", "Gradle wrapper + bootRun detected");
+        }
+        {
+            const auto d = mk("cmake-cpp");
+            write_f(d / "CMakeLists.txt", "project(Demo)\ninclude(CTest)\n");
+            write_f(d / "build" / "CMakeCache.txt", "# cache\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "build") == "cmake --build build"
+                && find_cmd(acts, "test") == "ctest --test-dir build --output-on-failure", "CMake build + CTest detected");
+        }
+        {
+            const auto d = mk("phoenix-zig");
+            write_f(d / "mix.exs", "def deps, do: [{:phoenix, \"~> 1.7\"}]\n");
+            write_f(d / "build.zig", "pub fn build() void {}\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "server") == "mix phx.server" && find_cmd(acts, "run") == "zig build run",
+                "Phoenix and Zig actions detected");
+        }
+
+        // 5. Docker Compose (vs bare Dockerfile), Justfile, Taskfile.yml, Makefile
+        {
+            const auto d = mk("bare-dockerfile");
+            write_f(d / "Dockerfile", "FROM node:22\n");
+            TEST_ASSERT(ActionDetector::detect(d.wstring()).empty(), "Bare Dockerfile does not emit bogus actions");
+        }
+        {
+            const auto d = mk("compose-and-runners");
+            write_f(d / "compose.yaml", "services:\n  web:\n    image: nginx\n");
+            write_f(d / "Justfile", "set dotenv-load\n_internal:\n\techo no\npreview:\n\techo hi\nwith-arg x:\n\techo x\n");
+            write_f(d / "Taskfile.yml", "version: '3'\ntasks:\n  lint:\n    cmds:\n      - echo lint\n");
+            write_f(d / "Makefile", "CC := gcc\n.PHONY: clean\nclean:\n\trm -rf out\n");
+            const auto acts = ActionDetector::detect(d.wstring());
+            TEST_ASSERT(find_cmd(acts, "docker up") == "docker compose up" && find_cmd(acts, "docker down") == "docker compose down",
+                "Docker Compose detected");
+            TEST_ASSERT(find_cmd(acts, "preview") == "just preview" && find_cmd(acts, "_internal").empty() && find_cmd(acts, "with-arg").empty(),
+                "Justfile recipes parsed safely");
+            TEST_ASSERT(find_cmd(acts, "lint") == "task lint", "Taskfile.yml task parsed");
+            TEST_ASSERT(find_cmd(acts, "clean") == "make clean" && find_cmd(acts, "CC").empty(),
+                "Makefile targets parsed without variable false positives");
+        }
+    }
+
     // Clean up temporary test files
     std::filesystem::remove_all(test_root, ec);
 
     std::cout << "\n========================================" << std::endl;
-    std::cout << "All 10 Test Suites Passed Successfully!" << std::endl;
+    std::cout << "All 11 Test Suites Passed Successfully!" << std::endl;
     std::cout << "========================================" << std::endl;
 
     return 0;

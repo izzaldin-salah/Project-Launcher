@@ -66,8 +66,30 @@ void WorkspaceController::run_action(const std::wstring& project, const std::str
     const auto action_key = key(project, id);
     run_projects[action_key] = project;
     stopping_actions.erase(action_key);
+    notified_server_failures.erase(action_key);
+    notified_server_urls.erase(action_key);
+    if (hooks.remove_inbox) hooks.remove_inbox("server-err:" + action_key);
     cleared_output_offsets.erase(action_key);
-    if (!processes->start(action_key, project, *action, error)) { hooks.toast(error, true); return; }
+    if (!processes->start(action_key, project, *action, error)) {
+        hooks.toast(error, true);
+        if (hooks.notify_inbox) {
+            std::string proj_name = Win32Utils::to_utf8(std::filesystem::path(project).filename().wstring());
+            for (const auto& p : projects.get_all_projects()) {
+                if (Win32Utils::same_path(p.wpath, project)) { proj_name = p.name; break; }
+            }
+            hooks.notify_inbox(
+                "server-err:" + action_key, "error",
+                "Failed to start \xC2\xB7 " + proj_name,
+                action->name + " \xC2\xB7 " + error, false,
+                "View logs", [this, guard = alive, project, id] {
+                    if (guard->load()) open_project_action(project, id);
+                },
+                "Retry", [this, guard = alive, project, id] {
+                    if (guard->load()) restart_project_action(project, id);
+                });
+        }
+        return;
+    }
     if (Win32Utils::same_path(project, project_path())) app->set_selected_action_id(id.c_str());
     const std::string cmd_utf8 = Win32Utils::to_utf8(action->command);
     const std::string label = display_action_label(*action);
@@ -77,6 +99,24 @@ void WorkspaceController::run_action(const std::wstring& project, const std::str
         server_start_toasts.erase(action_key);
         if (hooks.toast_rich) hooks.toast_rich("Started \"" + label + "\"", "Listening on " + manual->url, false, true);
         else hooks.toast("Started \"" + label + "\"", false);
+        if (hooks.notify_inbox) {
+            std::string proj_name = Win32Utils::to_utf8(std::filesystem::path(project).filename().wstring());
+            for (const auto& p : projects.get_all_projects()) {
+                if (Win32Utils::same_path(p.wpath, project)) { proj_name = p.name; break; }
+            }
+            const std::string live_url = manual->url;
+            notified_server_urls[action_key] = live_url;
+            hooks.notify_inbox(
+                "server-ready:" + action_key, "success",
+                "Server ready \xC2\xB7 " + proj_name,
+                live_url, true,
+                "Open", [this, guard = alive, live_url] {
+                    if (guard->load() && hooks.open_url) hooks.open_url(Win32Utils::to_wstring(live_url));
+                },
+                "Logs", [this, guard = alive, project, id] {
+                    if (guard->load()) open_project_action(project, id);
+                });
+        }
     } else if (hooks.toast_loading && hooks.morph_toast) {
         const int tid = hooks.toast_loading("Starting \"" + label + "\"\xE2\x80\xA6", "Waiting for local server\xE2\x80\xA6", true);
         server_start_toasts[action_key] = PendingServerToast{ tid, label, std::chrono::steady_clock::now() };
@@ -102,6 +142,8 @@ void WorkspaceController::stop_action(const std::wstring& path, const std::strin
         server_start_toasts.erase(pit);
     }
     stopping_actions.insert(action_key);
+    notified_server_urls.erase(action_key);
+    if (hooks.remove_inbox) hooks.remove_inbox("server-ready:" + action_key);
     processes->stop(action_key);
     const std::string label = display_action_label(*action);
     if (hooks.event) hooks.event("Stopped \"" + label + "\"", Win32Utils::to_utf8(path));

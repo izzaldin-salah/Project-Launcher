@@ -205,6 +205,7 @@ int main() {
         CHECK(await_scan());
         settle();
         CHECK(app->get_all_count() == 3 && app->get_pinned_count() == 1);
+        CHECK(app->get_unread_notification_count() == 0 && app->get_inbox_items()->row_count() == 0);
         CHECK(app->get_working_projects()->row_count() == 1 && app->get_visible_projects()->row_count() == 3);
         for (size_t i = 0; i < app->get_visible_projects()->row_count(); ++i) {
             const auto row = app->get_visible_projects()->row_data(i);
@@ -401,11 +402,27 @@ int main() {
         click(640, 260);
         CHECK(app->get_customize_modal_open());
         app->set_customize_nickname_val("Aperture workspace");
-        app->invoke_save_customization(path.c_str(), "Aperture workspace", "rocket", "#2563EB");
-        app->set_customize_modal_open(false);
+        // Verify inline link validation, auto-https bookmark normalization, and per-project editor override
+        app->invoke_customize_add_link("Bad", "javascript:alert(1)");
+        CHECK(!text(app->get_customize_link_error()).empty() && app->get_customize_links()->row_count() == 0);
+        app->invoke_customize_add_link("Figma", "figma.com/file/aperture");
+        CHECK(text(app->get_customize_link_error()).empty() && app->get_customize_links()->row_count() == 1
+            && text(app->get_customize_links()->row_data(0)->url) == "https://figma.com/file/aperture");
+        app->invoke_save_customization(path.c_str(), "Aperture workspace", "Cursor");
         settle();
         CHECK(!app->get_customize_modal_open() && opened == 1);
-        CHECK(LauncherConfig::load(root / "settings.json").get_nickname(project.wstring()) == L"Aperture workspace");
+        {
+            const auto reloaded = LauncherConfig::load(root / "settings.json");
+            CHECK(reloaded.get_nickname(project.wstring()) == L"Aperture workspace");
+            CHECK(reloaded.get_project_editor(project.wstring()) == "Cursor");
+            const auto saved_links = reloaded.get_project_links(project.wstring());
+            CHECK(saved_links.size() == 1 && saved_links[0].label == "Figma" && saved_links[0].url == "https://figma.com/file/aperture");
+        }
+        CHECK(text(app->get_visible_projects()->row_data(0)->editor_label) == "Cursor");
+        // Reset editor override back to global default after verifying card label & persistence
+        app->invoke_open_customize_modal(path.c_str());
+        app->invoke_save_customization(path.c_str(), "Aperture workspace", "");
+        CHECK(LauncherConfig::load(root / "settings.json").get_project_editor(project.wstring()).empty());
         CHECK(std::filesystem::is_directory(project));
         app->invoke_open_customize_modal(path.c_str());
         app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
@@ -426,14 +443,16 @@ int main() {
         CHECK(app->get_workspace_open() && opened == 1);
         settle();
         // Companion utilities stay out of sidebar STACKS (only React + TypeScript) and appear inside the Actions drawer
-        // Linked cloud tools (Supabase, Firebase) carry real dashboard URLs; plain tools (Vite, Tailwind CSS, Docker) have empty URLs
+        // Linked cloud tools (Supabase, Firebase) + custom Figma bookmark carry real URLs; plain tools (Vite, Tailwind CSS, Docker) have empty URLs
         CHECK(app->get_stack_counts()->row_count() == 2);
-        CHECK(app->get_workspace_tools()->row_count() == 5);
+        CHECK(app->get_workspace_tools()->row_count() == 6);
         CHECK(text(app->get_workspace_tools()->row_data(0)->name) == "Supabase"
             && text(app->get_workspace_tools()->row_data(0)->url) == "https://supabase.com/dashboard/project/abcdefghijklmnop");
         CHECK(text(app->get_workspace_tools()->row_data(1)->name) == "Firebase"
             && text(app->get_workspace_tools()->row_data(1)->url) == "https://console.firebase.google.com/project/aperture-prod/overview");
         CHECK(text(app->get_workspace_tools()->row_data(2)->url).empty());
+        CHECK(text(app->get_workspace_tools()->row_data(5)->name) == "Figma"
+            && text(app->get_workspace_tools()->row_data(5)->url) == "https://figma.com/file/aperture");
         CHECK(app->get_workspace_actions()->row_count() == 0);
         CHECK(snapshot(*backend->surface, images / "native-drawer-empty.bmp"));
         auto await_state = [&](auto predicate) {
@@ -531,15 +550,18 @@ int main() {
         CHECK(app->get_active_section() == "servers");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
-        // Test Bell Activity Popover + unread badge clears on click
-        CHECK(app->get_unread_notification_count() > 0);
+        // Test Actionable Attention Inbox Bell Popover + unread badge clears on click + Open URL CTA works
+        CHECK(app->get_unread_notification_count() > 0 && app->get_inbox_items()->row_count() >= 1);
+        CHECK(text(app->get_inbox_items()->row_data(0)->action_label) == "Open"
+            && text(app->get_inbox_items()->row_data(0)->detail) == "http://localhost:54321");
         click(233, 35);
         CHECK(app->get_activity_open() && app->get_unread_notification_count() == 0);
         settle();
         CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
         CHECK(snapshot(*backend->surface, images / "native-activity-popover.bmp"));
-        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
-        CHECK(!app->get_activity_open() && app->get_unread_notification_count() == 0);
+        UiTestWindows::opened_url.clear();
+        app->invoke_inbox_action_clicked(app->get_inbox_items()->row_data(0)->id);
+        CHECK(!app->get_activity_open() && UiTestWindows::opened_url == L"http://localhost:54321");
 
         // Clear logs, hide/show preserving running server, then stop from Dev Servers
         app->invoke_clear_action_logs();
@@ -583,6 +605,16 @@ int main() {
         CHECK(snapshot(*backend->surface, images / "native-grid-custom-icon.bmp"));
         app->invoke_reset_project_icon_for(path.c_str());
         CHECK(!app->get_customize_has_image() && config.project_icons.empty() && std::filesystem::is_regular_file(icon_source));
+        // Zero-effort auto-detected repo favicon loads automatically without manual upload
+        {
+            const auto nw = root / "projects" / "northwind-dashboard";
+            const auto nw_utf8 = Win32Utils::to_utf8(nw.wstring());
+            std::filesystem::create_directories(nw / "public");
+            { std::ofstream fsvg(nw / "public" / "favicon.svg"); fsvg << R"(<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#15803D"/></svg>)"; }
+            app->invoke_open_customize_modal(nw_utf8.c_str());
+            CHECK(await_state([&] { return app->get_customize_has_image() && text(app->get_customize_icon_source()) == "auto"; }));
+            app->set_customize_modal_open(false);
+        }
         // A missing managed icon can still be reset cleanly.
         config.project_icons[Win32Utils::normalize_path(project.wstring())] = L"icons/missing.png";
         app->invoke_open_workspace(path.c_str());
@@ -627,7 +659,8 @@ int main() {
         app->invoke_open_workspace(path.c_str());
         CHECK(app->get_workspace_open());
         app->window().dispatch_key_press_event(slint::SharedString("\x1b")); settle(10);
-        app->invoke_save_customization(path.c_str(), Win32Utils::to_utf8(L"\u0645\u0634\u0631\u0648\u0639").c_str(), "folder", "#1A2423");
+        app->invoke_open_customize_modal(path.c_str());
+        app->invoke_save_customization(path.c_str(), Win32Utils::to_utf8(L"\u0645\u0634\u0631\u0648\u0639").c_str(), "");
         CHECK(LauncherConfig::load(root / "settings.json").get_nickname(project.wstring()) == L"\u0645\u0634\u0631\u0648\u0639");
         app->invoke_toggle_pin(path.c_str());
         CHECK(app->get_pinned_count() == 0);

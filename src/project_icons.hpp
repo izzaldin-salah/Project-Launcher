@@ -27,14 +27,16 @@ public:
     ProjectIconManager(std::filesystem::path profile_directory, Completion loaded);
     ~ProjectIconManager();
     void request(const std::wstring& metadata);
+    void request_external(const std::wstring& key, std::filesystem::path source_file);
     void import_file(std::filesystem::path source, Completion);
     void remove_managed(const std::wstring& metadata);
     std::optional<IconResult> cached(const std::wstring&) const;
     size_t decode_count() const { return decodes.load(); }
     static IconResult decode(const std::filesystem::path&);
+    static std::filesystem::path find_repo_icon(const std::filesystem::path& project_dir);
 private:
-    enum class Kind { Load, Import, Remove };
-    struct Request { Kind kind; std::filesystem::path path; Completion completion; };
+    enum class Kind { Load, LoadExternal, Import, Remove };
+    struct Request { Kind kind; std::wstring key; std::filesystem::path path; Completion completion; };
     std::filesystem::path root;
     Completion loaded;
     mutable std::mutex mutex;

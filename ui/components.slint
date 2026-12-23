@@ -36,6 +36,7 @@ export struct ProjectData {
     run_label: string,
     running_action_id: string,
     default_action_name: string,
+    editor_label: string,
 }
 
 export struct ActionData {
@@ -73,6 +74,28 @@ export struct ActivityEventData {
     timestamp: string,
 }
 
+export struct InboxItemData {
+    id: int,
+    kind: string,           // "error", "warning", "success", "update", "info"
+    title: string,
+    detail: string,
+    detail_mono: bool,
+    timestamp: string,
+    action_label: string,
+    secondary_label: string,
+}
+
+export struct ProjectLinkItem {
+    label: string,
+    url: string,
+}
+
+export struct ProjectEditorChoice {
+    name: string,           // "" = global default, else exact editor name
+    label: string,          // display label e.g. "Default (VS Code)", "Cursor"
+    available: bool,
+}
+
 export struct StackNavItem {
     name: string,
     count: int,
@@ -81,6 +104,7 @@ export struct StackNavItem {
 export struct ToolChipData {
     name: string,
     url: string,
+    is_bookmark: bool,
 }
 
 export struct EditorCardItem {

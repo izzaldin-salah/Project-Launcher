@@ -404,7 +404,7 @@ export component GridProjectCard inherits Rectangle {
                         }
 
                         Text {
-                            text: "Open in " + root.editor_label;
+                            text: "Open in " + (root.project.editor_label != "" ? root.project.editor_label : root.editor_label);
                             font-family: Theme.font-sans;
                             font-size: 13px;
                             font-weight: 500;
@@ -776,7 +776,8 @@ export component ListProjectRow inherits Rectangle {
                             ExternalLinkIcon { icon_size: 13px; icon_color: #FFFFFF; }
                         }
                         Text {
-                            text: root.compact ? root.editor_label : "Open in " + root.editor_label;
+                            property <string> eff_ed: root.project.editor_label != "" ? root.project.editor_label : root.editor_label;
+                            text: root.compact ? self.eff_ed : "Open in " + self.eff_ed;
                             font-family: Theme.font-sans;
                             font-size: 12.5px;
                             font-weight: 500;

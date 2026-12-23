@@ -4,7 +4,8 @@ import { Theme } from "theme.slint";
 
 import {
     ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
-    ActivityEventData, StackNavItem, ToolChipData, EditorCardItem,
+    ActivityEventData, InboxItemData, ProjectLinkItem, ProjectEditorChoice,
+    StackNavItem, ToolChipData, EditorCardItem,
     OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption, ToastData
 } from "components.slint";
 import {
@@ -569,6 +570,7 @@ export component AppWindow inherits Window {
     in property <[RunningProcessItem]> running_processes: [];
     in property <[WatchedFolderData]> watched_folders: [];
     in property <[ActivityEventData]> activity_events: [];
+    in property <[InboxItemData]> inbox_items: [];
     in property <int> all_count: 0;
     in property <int> pinned_count: 0;
     in property <int> dirty_count: 0;
@@ -667,13 +669,17 @@ export component AppWindow inherits Window {
     in-out property <bool> customize_modal_open: false;
     in-out property <string> customize_project_path: "";
     in-out property <string> customize_project_folder: "";
+    in-out property <string> customize_project_initial: "PR";
     in-out property <string> customize_nickname_val: "";
-    in-out property <string> customize_preset_icon: "folder";
-    in-out property <string> customize_custom_symbol: "";
-    in-out property <color> customize_color: Theme.primary;
-    in-out property <string> customize_color_hex: "#1A2423";
+    in-out property <string> customize_editor: "";
+    in property <[ProjectEditorChoice]> customize_editor_choices: [];
+    in property <[ProjectLinkItem]> customize_links: [];
+    in-out property <string> customize_draft_link_label: "";
+    in-out property <string> customize_draft_link_url: "";
+    in-out property <string> customize_link_error: "";
     in property <image> customize_custom_image;
     in property <bool> customize_has_image: false;
+    in property <string> customize_icon_source: "";
     in-out property <bool> tray_overlay_open: false;
 
     // First-Run Onboarding Modal State
@@ -750,8 +756,10 @@ export component AppWindow inherits Window {
     callback onboarding_skip();
     callback onboarding_finish();
     callback open_customize_modal(string);
-    callback save_customization(string, string, string, string);
+    callback save_customization(string, string, string);
     callback reset_customization(string);
+    callback customize_add_link(string, string);
+    callback customize_remove_link(int);
     callback choose_project_icon_for(string);
     callback reset_project_icon_for(string);
     callback open_workspace(string);
@@ -777,6 +785,9 @@ export component AppWindow inherits Window {
     callback toast_action_clicked(int);
     callback notification_center_opened();
     callback clear_activity_events();
+    callback inbox_action_clicked(int);
+    callback inbox_secondary_clicked(int);
+    callback inbox_dismiss(int);
     callback auto_check_updates_toggled(bool);
     callback check_for_updates();
     callback download_and_install_update();
@@ -1547,21 +1558,25 @@ export component AppWindow inherits Window {
                 y: 58px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 8px : 0px);
                 opacity: Motion.enabled ? activity-scrim.progress : 1.0;
                 running_processes: root.running_processes;
-                activity_events: root.activity_events;
+                inbox_items: root.inbox_items;
 
                 close => { root.activity_open = false; }
-                clear_events => { root.clear_activity_events(); }
+                clear_inbox => { root.clear_activity_events(); }
                 inspect_server(p) => {
                     root.activity_open = false;
                     root.open_workspace(p);
                 }
+                open_url(u) => { root.open_external_url(u); }
                 stop_server(p, id) => {
                     root.stop_project_action(p, id);
                 }
+                inbox_action(id) => { root.inbox_action_clicked(id); }
+                inbox_secondary(id) => { root.inbox_secondary_clicked(id); }
+                inbox_dismiss(id) => { root.inbox_dismiss(id); }
             }
         }
 
-        // Customize Project Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
+        // Edit Project Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
         customize-scrim := Rectangle {
             property <float> backdrop_alpha: root.customize_modal_open ? 1.0 : 0.0;
             property <float> panel_progress: root.customize_modal_open ? 1.0 : 0.0;
@@ -1580,18 +1595,21 @@ export component AppWindow inherits Window {
                 height: parent.height;
                 project_path: root.customize_project_path;
                 folder_name: root.customize_project_folder;
+                project_initial: root.customize_project_initial;
                 nickname_val <=> root.customize_nickname_val;
-                selected_icon <=> root.customize_preset_icon;
-                custom_symbol <=> root.customize_custom_symbol;
-                selected_color <=> root.customize_color;
-                selected_color_hex <=> root.customize_color_hex;
+                selected_editor <=> root.customize_editor;
+                editor_choices: root.customize_editor_choices;
+                links: root.customize_links;
+                draft_link_label <=> root.customize_draft_link_label;
+                draft_link_url <=> root.customize_draft_link_url;
+                link_error: root.customize_link_error;
                 custom_image: root.customize_custom_image;
                 has_image: root.customize_has_image;
+                icon_source: root.customize_icon_source;
 
                 close => { root.customize_modal_open = false; }
-                save(p, nick, ic, col) => {
-                    root.customize_modal_open = false;
-                    root.save_customization(p, nick, ic, col);
+                save(p, nick, ed) => {
+                    root.save_customization(p, nick, ed);
                 }
                 reset => {
                     root.customize_modal_open = false;
@@ -1599,6 +1617,8 @@ export component AppWindow inherits Window {
                 }
                 choose_image_file => { root.choose_project_icon_for(root.customize_project_path); }
                 reset_image_file => { root.reset_project_icon_for(root.customize_project_path); }
+                add_link(lbl, u) => { root.customize_add_link(lbl, u); }
+                remove_link(i) => { root.customize_remove_link(i); }
             }
         }
 

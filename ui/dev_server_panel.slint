@@ -1054,11 +1054,11 @@ export component DevServerDrawer inherits Rectangle {
 
                                 VerticalLayout {
                                     alignment: center;
-                                    if tool.name == "Live Site" : GlobeIcon {
+                                    if tool.name == "Live Site" || tool.is_bookmark : GlobeIcon {
                                         icon_size: 12px;
                                         icon_color: is_linked && t-touch.has-hover ? Theme.link : Theme.ink-secondary;
                                     }
-                                    if tool.name != "Live Site" : StackBrandIcon {
+                                    if tool.name != "Live Site" && !tool.is_bookmark : StackBrandIcon {
                                         stack: tool.name;
                                         icon_size: 12px;
                                     }

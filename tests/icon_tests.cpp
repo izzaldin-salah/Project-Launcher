@@ -60,7 +60,27 @@ int main() {
     CHECK(!ProjectIconManager::decode(root / "invalid.jpg").pixels);
     { std::ofstream file(root / "external.svg"); file << R"(<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><image href="file:///C:/private.png"/></svg>)"; }
     CHECK(!ProjectIconManager::decode(root / "external.svg").pixels);
+    // Verify auto-detected repo icon lookup and external async decode (zero managed copy)
+    {
+        const auto repo = root / "sample-repo";
+        std::filesystem::create_directories(repo / "public");
+        const auto fav = repo / "public" / "favicon.svg";
+        { std::ofstream f(fav); f << R"(<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" rx="8" fill="#15803D"/></svg>)"; }
+        CHECK(ProjectIconManager::find_repo_icon(repo) == fav);
+        ResetEvent(done);
+        ProjectIconManager icons(root / "profile2", [&](const auto&) { SetEvent(done); });
+        icons.request_external(L"repo:sample", fav);
+        CHECK(WaitForSingleObject(done, 5000) == WAIT_OBJECT_0);
+        const auto cached = icons.cached(L"repo:sample");
+        CHECK(cached.has_value() && cached->pixels && !cached->pixels->rgba.empty());
+    }
+    // Verify multi-frame Windows .ico decoding when assets/app.ico is reachable from repo root
+    const auto repo_ico = std::filesystem::current_path().parent_path() / "assets" / "app.ico";
+    if (std::filesystem::is_regular_file(repo_ico)) {
+        const auto ico_dec = ProjectIconManager::decode(repo_ico);
+        CHECK(ico_dec.pixels && ico_dec.pixels->width >= 32 && ico_dec.pixels->height >= 32);
+    }
     CloseHandle(done);
     std::filesystem::remove_all(root);
-    std::cout << "PASS: SVG rasterization, managed PNG import/resize, source deletion, decoded cache and invalid/missing icons\n";
+    std::cout << "PASS: SVG/ICO rasterization, auto repo favicon discovery, managed PNG import/resize, source deletion, decoded cache and invalid/missing icons\n";
 }

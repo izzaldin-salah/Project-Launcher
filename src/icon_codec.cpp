@@ -85,7 +85,9 @@ IconResult IconCodec::decode(const std::filesystem::path& path) {
             }
         }
     } else {
-        if (extension != L".png" && extension != L".jpg" && extension != L".jpeg") return fail("Choose a PNG, JPG or SVG icon.");
+        if (extension != L".png" && extension != L".jpg" && extension != L".jpeg" && extension != L".ico") {
+            return fail("Choose a PNG, JPG, ICO or SVG icon.");
+        }
         Apartment apartment;
         Com<IWICImagingFactory> imaging;
         Com<IWICBitmapDecoder> decoder;
@@ -93,7 +95,20 @@ IconResult IconCodec::decode(const std::filesystem::path& path) {
         Com<IWICBitmapScaler> scaler;
         Com<IWICFormatConverter> converter;
         if (!factory(imaging) || FAILED(imaging->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
-            WICDecodeMetadataCacheOnDemand, decoder.put())) || FAILED(decoder->GetFrame(0, frame.put()))) return fail("The image file could not be decoded.");
+            WICDecodeMetadataCacheOnDemand, decoder.put()))) return fail("The image file could not be decoded.");
+        UINT frame_count = 0;
+        if (FAILED(decoder->GetFrameCount(&frame_count)) || frame_count == 0) return fail("The image file could not be decoded.");
+        UINT best_index = 0;
+        uint64_t best_area = 0;
+        for (UINT idx = 0; idx < frame_count; ++idx) {
+            Com<IWICBitmapFrameDecode> cand;
+            UINT cw = 0, ch = 0;
+            if (SUCCEEDED(decoder->GetFrame(idx, cand.put())) && SUCCEEDED(cand->GetSize(&cw, &ch)) && cw > 0 && ch > 0) {
+                const uint64_t area = uint64_t(cw) * ch;
+                if (area > best_area) { best_area = area; best_index = idx; }
+            }
+        }
+        if (FAILED(decoder->GetFrame(best_index, frame.put()))) return fail("The image file could not be decoded.");
         UINT width = 0, height = 0;
         if (FAILED(frame->GetSize(&width, &height)) || !width || !height || width > 8192 || height > 8192
             || uint64_t(width) * height > 16 * 1024 * 1024) return fail("Choose an image up to 16 megapixels.");

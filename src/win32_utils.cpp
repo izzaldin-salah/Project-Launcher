@@ -93,7 +93,7 @@ namespace Win32Utils {
             }
             pfd->SetTitle(folder ? L"Select a folder" : (image ? L"Select a project icon" : L"Select application executable"));
             if (!folder) {
-                COMDLG_FILTERSPEC filter[] = {{image ? L"Project icons" : L"Windows applications", image ? L"*.png;*.jpg;*.jpeg;*.svg" : L"*.exe"}};
+                COMDLG_FILTERSPEC filter[] = {{image ? L"Project icons" : L"Windows applications", image ? L"*.png;*.jpg;*.jpeg;*.svg;*.ico" : L"*.exe"}};
                 pfd->SetFileTypes(1, filter);
             }
 

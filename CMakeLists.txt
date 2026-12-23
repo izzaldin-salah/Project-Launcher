@@ -21,7 +21,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Slint 1.18 REQUIRED)
 
 add_library(launcher_core STATIC
-    src/config.cpp src/win32_utils.cpp src/ide_launcher.cpp src/app_updater.cpp
+    src/config.cpp src/win32_utils.cpp src/ide_launcher.cpp src/app_updater.cpp src/action_detector.cpp
     src/project_manager.cpp src/fs_watcher.cpp src/project_scanner.cpp src/local_url.cpp src/process_manager.cpp src/native_process.cpp src/terminal_launcher.cpp src/git_status.cpp)
 target_include_directories(launcher_core PUBLIC third_party src)
 target_compile_definitions(launcher_core PUBLIC

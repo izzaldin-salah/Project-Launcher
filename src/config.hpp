@@ -18,6 +18,11 @@ struct CustomPresetIcon {
     std::string color;
 };
 
+struct ProjectLink {
+    std::string label;
+    std::string url;
+};
+
 struct QuickAction {
     std::string id;
     std::string name;
@@ -58,6 +63,8 @@ struct LauncherConfig {
     std::wstring terminal_arguments;
     std::unordered_map<std::wstring, std::wstring> project_icons;
     std::unordered_map<std::wstring, CustomPresetIcon> project_presets;
+    std::unordered_map<std::wstring, std::string> project_editors; // normalized_path -> editor name (empty = global default)
+    std::unordered_map<std::wstring, std::vector<ProjectLink>> project_links; // normalized_path -> custom bookmarks
     std::unordered_map<std::wstring, std::vector<QuickAction>> project_actions;
 
     // Helper functions
@@ -73,6 +80,10 @@ struct LauncherConfig {
     std::wstring get_nickname(const std::wstring& path) const;
     bool set_nickname(const std::wstring& path, const std::wstring& nickname);
     bool set_project_preset(const std::wstring& path, const CustomPresetIcon& preset, bool clear = false);
+    std::string get_project_editor(const std::wstring& path) const;
+    bool set_project_editor(const std::wstring& path, const std::string& editor);
+    std::vector<ProjectLink> get_project_links(const std::wstring& path) const;
+    bool set_project_links(const std::wstring& path, const std::vector<ProjectLink>& links);
     bool remove_added_project(const std::wstring& path);
     bool add_recent(const std::wstring& path);
 };

@@ -110,6 +110,34 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
                 config.project_presets[path] = std::move(preset);
             }
         }
+        if (j.contains("project_editors") && j["project_editors"].is_object()) {
+            for (const auto& [key, value] : j["project_editors"].items()) {
+                if (!value.is_string()) continue;
+                const auto path = Win32Utils::normalize_path(Win32Utils::to_wstring(key));
+                std::string ed = value.get<std::string>();
+                if (ed == "Antigravity") ed = "Antigravity IDE";
+                if (!path.empty() && !ed.empty()) config.project_editors[path] = std::move(ed);
+            }
+        }
+        if (j.contains("project_links") && j["project_links"].is_object()) {
+            for (const auto& [key, values] : j["project_links"].items()) {
+                if (!values.is_array()) continue;
+                const auto path = Win32Utils::normalize_path(Win32Utils::to_wstring(key));
+                if (path.empty()) continue;
+                auto& links = config.project_links[path];
+                for (const auto& value : values) {
+                    if (!value.is_object() || links.size() >= 8) continue;
+                    std::string label = value.contains("label") && value["label"].is_string() ? value["label"].get<std::string>() : "";
+                    std::string url = value.contains("url") && value["url"].is_string() ? value["url"].get<std::string>() : "";
+                    if (url.empty() || url.size() > 2048) continue;
+                    if (url.rfind("http://", 0) != 0 && url.rfind("https://", 0) != 0) continue;
+                    if (label.empty()) label = "Link";
+                    if (label.size() > 64) label.resize(64);
+                    links.push_back({ std::move(label), std::move(url) });
+                }
+                if (links.empty()) config.project_links.erase(path);
+            }
+        }
         if (j.contains("project_actions") && j["project_actions"].is_object()) {
             for (const auto& [key, values] : j["project_actions"].items()) {
                 if (!values.is_array()) continue;
@@ -181,6 +209,20 @@ std::string LauncherConfig::dump_json() const {
     j["project_presets"] = json::object();
     for (const auto& [path, preset] : project_presets) {
         j["project_presets"][Win32Utils::to_utf8(path)] = {{"icon", preset.icon}, {"color", preset.color}};
+    }
+    j["project_editors"] = json::object();
+    for (const auto& [path, ed] : project_editors) {
+        if (!ed.empty()) j["project_editors"][Win32Utils::to_utf8(path)] = ed;
+    }
+    j["project_links"] = json::object();
+    for (const auto& [path, links] : project_links) {
+        if (links.empty()) continue;
+        auto& arr = j["project_links"][Win32Utils::to_utf8(path)];
+        arr = json::array();
+        for (const auto& l : links) {
+            if (l.url.empty()) continue;
+            arr.push_back({{"label", l.label.empty() ? "Link" : l.label}, {"url", l.url}});
+        }
     }
     j["project_actions"] = json::object();
     for (const auto& [path, actions] : project_actions) {
@@ -273,6 +315,39 @@ bool LauncherConfig::set_project_preset(const std::wstring& path, const CustomPr
     if (!clear && !preset.icon.empty()) project_presets[Win32Utils::normalize_path(path)] = preset;
     if (save()) return true;
     project_presets = previous;
+    return false;
+}
+std::string LauncherConfig::get_project_editor(const std::wstring& path) const {
+    for (const auto& [key, value] : project_editors) if (Win32Utils::same_path(key, path)) return value;
+    return {};
+}
+bool LauncherConfig::set_project_editor(const std::wstring& path, const std::string& editor) {
+    const auto previous = project_editors;
+    std::erase_if(project_editors, [&](const auto& entry) { return Win32Utils::same_path(entry.first, path); });
+    if (!editor.empty()) project_editors[Win32Utils::normalize_path(path)] = editor;
+    if (save()) return true;
+    project_editors = previous;
+    return false;
+}
+std::vector<ProjectLink> LauncherConfig::get_project_links(const std::wstring& path) const {
+    for (const auto& [key, value] : project_links) if (Win32Utils::same_path(key, path)) return value;
+    return {};
+}
+bool LauncherConfig::set_project_links(const std::wstring& path, const std::vector<ProjectLink>& links) {
+    const auto previous = project_links;
+    std::erase_if(project_links, [&](const auto& entry) { return Win32Utils::same_path(entry.first, path); });
+    std::vector<ProjectLink> clean;
+    for (const auto& l : links) {
+        if (clean.size() >= 8) break;
+        if (l.url.empty() || l.url.size() > 2048) continue;
+        if (l.url.rfind("http://", 0) != 0 && l.url.rfind("https://", 0) != 0) continue;
+        std::string lbl = l.label.empty() ? "Link" : l.label;
+        if (lbl.size() > 64) lbl.resize(64);
+        clean.push_back({ std::move(lbl), l.url });
+    }
+    if (!clean.empty()) project_links[Win32Utils::normalize_path(path)] = std::move(clean);
+    if (save()) return true;
+    project_links = previous;
     return false;
 }
 bool LauncherConfig::remove_added_project(const std::wstring& path) {
