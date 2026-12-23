@@ -14,7 +14,7 @@
 #include <vector>
 
 #ifndef LAUNCHER_APP_VERSION
-#define LAUNCHER_APP_VERSION "1.5.3"
+#define LAUNCHER_APP_VERSION "1.5.4"
 #endif
 
 #ifndef LAUNCHER_GITHUB_REPO
