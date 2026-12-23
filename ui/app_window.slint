@@ -538,12 +538,18 @@ component FramelessTopBar inherits Rectangle {
 export component AppWindow inherits Window {
     in-out property <string> window_title: "Launchdeck";
     title: root.window_title;
-    icon: @image-url("../assets/favicon.svg");
+    icon: @image-url("../assets/app.ico");
     preferred-width: 1280px;
     preferred-height: 820px;
     min-width: 820px;
     min-height: 580px;
-    background: #151918;
+    background: sidebar.background;
+    // Mark the whole window dirty in a single event-loop turn. A redraw request
+    // alone can leave the unchanged areas of a discarded Windows surface blank.
+    public function invalidate_surface() {
+        root.background = transparent;
+        root.background = sidebar.background;
+    }
     default-font-family: Theme.font-sans;
     in-out property <bool> motion_enabled <=> Motion.enabled;
     in-out property <bool> window_focused: true;
@@ -600,6 +606,8 @@ export component AppWindow inherits Window {
     in-out property <string> shortcut_error: "";
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
+    in property <bool> colored_sidebar_icons: false;
+    in property <bool> colored_project_icons: false;
     in-out property <bool> auto_check_updates: true;
     in property <string> app_version: "1.5.3";
     out property <length> main_scroll_y: main-scroll.content-y;
@@ -721,6 +729,8 @@ export component AppWindow inherits Window {
     callback global_shortcut_reset();
     callback tray_toggled(bool);
     callback animations_toggled(bool);
+    callback colored_sidebar_icons_toggled(bool);
+    callback colored_project_icons_toggled(bool);
     callback minimize_to_tray_requested();
     callback terminal_shell_changed(string);
     callback browse_terminal();
@@ -917,6 +927,7 @@ export component AppWindow inherits Window {
                 watched_folder_count: root.watched_folder_count;
                 unread_count: root.unread_notification_count;
                 update_available: root.update_state == "available" || root.update_state == "downloading" || root.update_state == "installing";
+                colored_stack_icons: root.colored_sidebar_icons;
                 stack_counts: root.stack_counts;
 
                 select_section(sec) => {
@@ -1244,6 +1255,7 @@ export component AppWindow inherits Window {
                                             editor_label: root.short_editor_label;
                                             is_copied: root.copied_project_path == proj.path;
                                             compact: root.canvas_width < 760px;
+                                            colored_stack_icons: root.colored_project_icons;
                                             open_explorer => { root.open_in_explorer(proj.path); }
                                             open_editor => { root.open_project(proj.path); }
                                             open_terminal => { root.open_terminal(proj.path); }
@@ -1272,6 +1284,7 @@ export component AppWindow inherits Window {
                                                 max-width: 404px;
                                                 empty_slot: !present;
                                                 wide: root.wide_cards;
+                                                colored_stack_icons: root.colored_project_icons;
                                                 project: present ? root.visible_projects[idx] : { id: -1, name: "", folder: "" };
                                                 editor_label: root.short_editor_label;
                                                 is_copied: present && root.copied_project_path == root.visible_projects[idx].path;
@@ -1369,6 +1382,8 @@ export component AppWindow inherits Window {
                                     shortcut_error: root.shortcut_error;
                                     startup_enabled: root.startup_enabled;
                                     animations_enabled: root.animations_enabled;
+                                    colored_sidebar_icons: root.colored_sidebar_icons;
+                                    colored_project_icons: root.colored_project_icons;
                                     auto_check_updates: root.auto_check_updates;
                                     app_version: root.app_version;
                                     update_state: root.update_state;
@@ -1393,6 +1408,8 @@ export component AppWindow inherits Window {
                                     global_shortcut_reset => { root.global_shortcut_reset(); }
                                     startup_toggled(v) => { root.startup_toggled(v); }
                                     animations_toggled(v) => { root.animations_toggled(v); }
+                                    colored_sidebar_icons_toggled(v) => { root.colored_sidebar_icons_toggled(v); }
+                                    colored_project_icons_toggled(v) => { root.colored_project_icons_toggled(v); }
                                     auto_check_updates_toggled(v) => { root.auto_check_updates_toggled(v); }
                                     check_for_updates => { root.check_for_updates(); }
                                     download_and_install_update => { root.download_and_install_update(); }

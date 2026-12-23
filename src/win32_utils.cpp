@@ -4,8 +4,6 @@
 #include <filesystem>
 #include <iostream>
 #include <algorithm>
-#include <cmath>
-#include <cstdint>
 
 namespace Win32Utils {
 
@@ -384,99 +382,6 @@ namespace Win32Utils {
     }
 
     namespace {
-        HICON create_app_logo_hicon(int size) {
-            if (size <= 0) size = 16;
-
-            BITMAPINFO bi = {};
-            bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-            bi.bmiHeader.biWidth = size;
-            bi.bmiHeader.biHeight = -size; // top-down DIB
-            bi.bmiHeader.biPlanes = 1;
-            bi.bmiHeader.biBitCount = 32;
-            bi.bmiHeader.biCompression = BI_RGB;
-
-            void* bits = nullptr;
-            HDC hdc = GetDC(NULL);
-            HBITMAP hColorBmp = CreateDIBSection(hdc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
-            ReleaseDC(NULL, hdc);
-
-            if (!hColorBmp || !bits) {
-                if (hColorBmp) DeleteObject(hColorBmp);
-                return nullptr;
-            }
-
-            uint32_t* pixels = static_cast<uint32_t*>(bits);
-            memset(pixels, 0, size * size * sizeof(uint32_t));
-
-            // Background tile: #232226 (ARGB 0xFF232226), White: 0xFFFFFFFF
-            const uint32_t c_bg = 0xFF232226;
-            const uint32_t c_fg = 0xFFFFFFFF;
-
-            float r = size * (10.0f / 34.0f);
-            if (r < 1.0f) r = 1.0f;
-
-            for (int y = 0; y < size; ++y) {
-                for (int x = 0; x < size; ++x) {
-                    float dx = 0.0f;
-                    float dy = 0.0f;
-                    if (x < r) dx = r - static_cast<float>(x);
-                    else if (x >= size - r) dx = static_cast<float>(x) - (size - 1.0f - r);
-
-                    if (y < r) dy = r - static_cast<float>(y);
-                    else if (y >= size - r) dy = static_cast<float>(y) - (size - 1.0f - r);
-
-                    if (dx > 0.0f && dy > 0.0f) {
-                        float dist = std::sqrt(dx * dx + dy * dy);
-                        if (dist > r) continue;
-                    }
-                    pixels[y * size + x] = c_bg;
-                }
-            }
-
-            float iconBox = size * (18.0f / 34.0f);
-            float scale = iconBox / 24.0f;
-            float start = (size - iconBox) / 2.0f;
-            float sqSize = 7.0f * scale;
-            float coords[2] = { start + 3.0f * scale, start + 14.0f * scale };
-
-            for (int row = 0; row < 2; ++row) {
-                for (int col = 0; col < 2; ++col) {
-                    float sx = coords[col];
-                    float sy = coords[row];
-                    int x0 = static_cast<int>(std::round(sx));
-                    int y0 = static_cast<int>(std::round(sy));
-                    int x1 = static_cast<int>(std::round(sx + sqSize));
-                    int y1 = static_cast<int>(std::round(sy + sqSize));
-
-                    for (int y = y0; y <= y1; ++y) {
-                        for (int x = x0; x <= x1; ++x) {
-                            if (x < 0 || x >= size || y < 0 || y >= size) continue;
-                            bool isBorder = (x == x0 || x == x1 || y == y0 || y == y1);
-                            if (sqSize <= 3.5f || isBorder) {
-                                pixels[y * size + x] = c_fg;
-                            }
-                        }
-                    }
-                }
-            }
-
-            HBITMAP hMaskBmp = CreateBitmap(size, size, 1, 1, NULL);
-
-            ICONINFO ii = {};
-            ii.fIcon = TRUE;
-            ii.xHotspot = 0;
-            ii.yHotspot = 0;
-            ii.hbmMask = hMaskBmp;
-            ii.hbmColor = hColorBmp;
-
-            HICON hIcon = CreateIconIndirect(&ii);
-
-            DeleteObject(hColorBmp);
-            DeleteObject(hMaskBmp);
-
-            return hIcon;
-        }
-
         static HICON s_active_tray_icon = nullptr;
     }
 
@@ -502,6 +407,8 @@ namespace Win32Utils {
             LR_DEFAULTCOLOR
         ));
 
+        // Only the sized LoadImage result is owned here. Fallback icons are borrowed.
+        const HICON owned_icon = hIcon;
         if (!hIcon) {
             hIcon = LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(icon_id));
         }
@@ -511,18 +418,17 @@ namespace Win32Utils {
         if (!hIcon && hwnd) {
             hIcon = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICONSM));
         }
-        if (!hIcon) {
-            hIcon = create_app_logo_hicon(cx);
-        }
-
-        if (s_active_tray_icon && s_active_tray_icon != hIcon) {
-            DestroyIcon(s_active_tray_icon);
-        }
-        s_active_tray_icon = hIcon;
+        if (!hIcon) return false;
 
         nid.hIcon = hIcon;
         wcsncpy_s(nid.szTip, tooltip, 127);
-        return Shell_NotifyIconW(NIM_ADD, &nid);
+        if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
+            if (owned_icon) DestroyIcon(owned_icon);
+            return false;
+        }
+        if (s_active_tray_icon) DestroyIcon(s_active_tray_icon);
+        s_active_tray_icon = owned_icon;
+        return true;
     }
 
     bool remove_tray_icon(HWND hwnd) {

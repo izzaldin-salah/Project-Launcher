@@ -6,12 +6,19 @@ import {
     CopyIcon, CheckIcon, CheckCircleIcon, GlobeIcon, GitHubIcon
 } from "icons.slint";
 
+component ProjectStackIcon inherits StackBrandIcon {
+    in property <bool> colored: false;
+    icon_color: root.colored ? root.brand_color : Theme.ink-muted;
+    icon_size: 16px;
+}
+
 export component GridProjectCard inherits Rectangle {
     in property <ProjectData> project;
     in property <string> editor_label: "VS Code";
     in property <bool> is_copied: false;
     in property <bool> empty_slot: false;
     in property <bool> wide: true;
+    in property <bool> colored_stack_icons: false;
 
     callback open_explorer();
     callback open_editor();
@@ -209,9 +216,9 @@ export component GridProjectCard inherits Rectangle {
 
                         VerticalLayout {
                             alignment: center;
-                            StackBrandIcon {
+                            ProjectStackIcon {
                                 stack: root.project.primary_stack;
-                                icon_size: 16px;
+                                colored: root.colored_stack_icons;
                             }
                         }
 
@@ -242,9 +249,9 @@ export component GridProjectCard inherits Rectangle {
 
                         VerticalLayout {
                             alignment: center;
-                            StackBrandIcon {
+                            ProjectStackIcon {
                                 stack: root.project.secondary_stack;
-                                icon_size: 16px;
+                                colored: root.colored_stack_icons;
                             }
                         }
 
@@ -522,6 +529,7 @@ export component ListProjectRow inherits Rectangle {
     in property <string> editor_label: "VS Code";
     in property <bool> is_copied: false;
     in property <bool> compact: false;
+    in property <bool> colored_stack_icons: false;
 
     callback open_explorer();
     callback open_editor();
@@ -624,9 +632,9 @@ export component ListProjectRow inherits Rectangle {
                     spacing: 7px;
                     VerticalLayout {
                         alignment: center;
-                        StackBrandIcon {
+                        ProjectStackIcon {
                             stack: root.project.primary_stack;
-                            icon_size: 16px;
+                            colored: root.colored_stack_icons;
                         }
                     }
                     Text {
@@ -649,9 +657,9 @@ export component ListProjectRow inherits Rectangle {
                     spacing: 7px;
                     VerticalLayout {
                         alignment: center;
-                        StackBrandIcon {
+                        ProjectStackIcon {
                             stack: root.project.secondary_stack;
-                            icon_size: 16px;
+                            colored: root.colored_stack_icons;
                         }
                     }
                     Text {

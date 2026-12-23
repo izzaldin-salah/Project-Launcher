@@ -17,7 +17,7 @@ Grab the latest Windows x64 installer (`Launchdeck-Setup-Windows-x64.exe`) and `
 - **Git awareness:** Live branch, dirty working tree status, Dirty-first sorting, and one-click GitHub/GitLab remote open.
 - **Dev servers & Quick Actions drawer:** Run, stop, and stream logs from local scripts with automatic localhost URL detection.
 - **Working Now pinning & sorting:** Pin active repos, sort by **Recent**, **A–Z**, or **Dirty**, and search instantaneously (`Ctrl+K`).
-- **Native Windows integration:** Frameless rounded window chrome, system tray minimize, configurable global hotkey, launch at startup, and custom IDE/terminal presets (VS Code, Cursor, Zed, Antigravity IDE, or custom `.exe`).
+- **Native Windows integration:** Frameless rounded window chrome, standard taskbar minimization, optional close to system tray, configurable global hotkey, launch at startup, and custom IDE/terminal presets (VS Code, Cursor, Zed, Antigravity IDE, or custom `.exe`).
 
 ## Project Structure
 
@@ -29,8 +29,7 @@ Grab the latest Windows x64 installer (`Launchdeck-Setup-Windows-x64.exe`) and `
 │   │   ├── editors/          # IDE & terminal icons
 │   │   ├── stacks/           # 80 Simple Icons tech-stack SVGs
 │   │   └── ui/               # Interface & window-control SVGs
-│   ├── app.ico
-│   └── favicon.svg
+│   └── app.ico                   # Shared Windows, Slint, and installer icon
 ├── installer/                # Inno Setup 6 installer script (launchdeck.iss)
 ├── scripts/                  # Dev watcher, staging, and installer build scripts
 ├── src/                      # C++20 application, scanner, Git, process & updater modules

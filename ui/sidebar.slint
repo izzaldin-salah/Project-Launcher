@@ -1,7 +1,7 @@
 import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
-import { StackNavItem, StackOutlineIcon } from "components.slint";
+import { StackNavItem, StackBrandIcon } from "components.slint";
 import { BellIcon, ChevronDownIcon, ChevronRightIcon } from "icons.slint";
 
 component PrimaryNavRow inherits Rectangle {
@@ -80,6 +80,7 @@ export component Sidebar inherits Rectangle {
     in property <int> watched_folder_count: 1;
     in property <int> unread_count: 0;
     in property <bool> update_available: false;
+    in property <bool> colored_stack_icons: false;
     in property <[StackNavItem]> stack_counts: [];
 
     in-out property <bool> stacks_open: true;
@@ -282,10 +283,11 @@ export component Sidebar inherits Rectangle {
 
                             VerticalLayout {
                                 alignment: center;
-                                StackOutlineIcon {
+                                StackBrandIcon {
                                     stack: item.name;
                                     icon_size: 16px;
-                                    icon_color: #848E8A;
+                                    dark_surface: true;
+                                    icon_color: root.colored_stack_icons ? self.brand_color : #848E8A;
                                 }
                             }
 

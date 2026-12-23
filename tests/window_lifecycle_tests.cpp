@@ -65,7 +65,7 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
         controller.initialize(startup);
         int phase = 0;
         slint::Timer driver;
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         const auto title = L"ProjectLauncher lifecycle test " + std::to_wstring(GetCurrentProcessId());
         auto fail = [&](const char* message) {
             std::cerr << "FAIL scenario " << static_cast<int>(scenario) << " phase " << phase << ": " << message << '\n';
@@ -77,6 +77,7 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
                 const auto cur_hwnd = app->window().win32_hwnd();
                 if (cur_hwnd) GetWindowTextW(cur_hwnd, cur_title, 256);
                 std::cerr << "  diag: IsWindowVisible=" << (cur_hwnd ? IsWindowVisible(cur_hwnd) : -1)
+                          << " IsIconic=" << (cur_hwnd ? IsIconic(cur_hwnd) : -1)
                           << " slint_visible=" << app->window().is_visible()
                           << " title=" << Win32Utils::to_utf8(cur_title) << '\n';
                 fail("window lifecycle timed out"); return;
@@ -100,7 +101,7 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
                     if (!IsWindowVisible(hwnd)) { fail("no usable tray but window was hidden"); return; }
                     exit_requested = true;
                     PostMessageW(hwnd, WM_CLOSE, 0, 0);
-                    phase = 6; // Only the production close handler may exit now.
+                    phase = 10; // Only the production close handler may exit now.
                 } else {
                     app->set_window_title(Win32Utils::to_utf8(title).c_str());
                     SetWindowTextW(hwnd, title.c_str());
@@ -116,26 +117,54 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
             } else if (phase == 1 && !IsWindowVisible(hwnd)) {
                 Win32Utils::focus_existing_instance(title.c_str());
                 phase = 2;
-            } else if (phase == 2 && IsWindowVisible(hwnd) && app->window().is_visible()) {
-                PostMessageW(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+            } else if (phase == 2 && IsWindowVisible(hwnd) && !IsIconic(hwnd) && app->window().is_visible()) {
+                app->invoke_window_minimize_clicked();
                 phase = 3;
-            } else if (phase == 3 && !IsWindowVisible(hwnd)) {
+            } else if (phase == 3) {
+                if (!IsWindowVisible(hwnd)) { fail("title bar minimize hid window to tray"); return; }
+                if (IsIconic(hwnd)) {
+                    ShowWindow(hwnd, SW_RESTORE);
+                    phase = 4;
+                }
+            } else if (phase == 4) {
+                if (!IsWindowVisible(hwnd)) { fail("window hidden while restoring from title bar minimize"); return; }
+                if (!IsIconic(hwnd) && app->window().is_visible()) {
+                    if (scenario == Scenario::Tray) ShowWindow(hwnd, SW_MAXIMIZE);
+                    PostMessageW(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+                    phase = 5;
+                }
+            } else if (phase == 5) {
+                if (!IsWindowVisible(hwnd)) { fail("SC_MINIMIZE hid window to tray"); return; }
+                if (IsIconic(hwnd)) {
+                    ShowWindow(hwnd, SW_RESTORE);
+                    phase = 6;
+                }
+            } else if (phase == 6) {
+                if (!IsWindowVisible(hwnd)) { fail("window hidden while restoring from SC_MINIMIZE"); return; }
+                if (!IsIconic(hwnd) && app->window().is_visible()) {
+                    if (scenario == Scenario::Tray && !IsZoomed(hwnd)) {
+                        fail("minimizing a maximized window lost its maximized state"); return;
+                    }
+                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                    phase = 7;
+                }
+            } else if (phase == 7 && !IsWindowVisible(hwnd)) {
                 PostMessageW(hwnd, Win32Utils::WM_TRAYICON, 0, WM_LBUTTONUP);
-                phase = 4;
-            } else if (phase == 4 && IsWindowVisible(hwnd) && app->window().is_visible()) {
+                phase = 8;
+            } else if (phase == 8 && IsWindowVisible(hwnd) && !IsIconic(hwnd) && app->window().is_visible()) {
                 if (scenario == Scenario::ExplorerLoss) {
                     tray_available = false;
                     PostMessageW(hwnd, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
-                    phase = 5;
+                    phase = 9;
                 } else {
                     exit_requested = true;
                     PostMessageW(hwnd, WM_COMMAND, 1002, 0); // Tray Exit, not a forced quit.
-                    phase = 6;
+                    phase = 10;
                 }
-            } else if (phase == 5 && tray_adds == 2 && IsWindowVisible(hwnd)) {
+            } else if (phase == 9 && tray_adds == 2 && IsWindowVisible(hwnd)) {
                 exit_requested = true;
                 PostMessageW(hwnd, WM_CLOSE, 0, 0); // Lost tray must fall back to real exit.
-                phase = 6;
+                phase = 10;
             }
         });
         slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
@@ -161,6 +190,6 @@ int main() {
         if (run_scenario(scenario, root / std::to_string(static_cast<int>(scenario)))) { result = 1; break; }
     }
     std::filesystem::remove_all(root);
-    if (!result) std::cout << "PASS: real HWND binding, close/reopen, tray minimize/restore, startup, failed integrations and Exit\n";
+    if (!result) std::cout << "PASS: real HWND binding, close/reopen, minimize/restore, tray click restore, startup, failed integrations and Exit\n";
     return result;
 }

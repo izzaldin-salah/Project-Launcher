@@ -27,6 +27,7 @@
 #include <memory>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 
 namespace {
 slint::Color parse_color(const std::string& hex) {
@@ -150,6 +151,8 @@ public:
         update_directory();
         app->set_view_mode(config.view_mode.c_str());
         app->set_sort_mode(config.sort_mode.c_str());
+        app->set_colored_sidebar_icons(config.colored_sidebar_icons);
+        app->set_colored_project_icons(config.colored_project_icons);
         app->window().on_close_requested([this] {
             // Always handle Slint's close request, even if native integration
             // could not be attached. RunUntilQuit otherwise leaves a hidden
@@ -431,6 +434,7 @@ private:
     bool hotkey_registered = false;
     bool tray_registered = false;
     bool frameless_active = false;
+    bool was_minimized = false;
     std::vector<DetectedIDE> editor_options;
     std::string selected_custom;
     std::vector<ActivityEventData> activity_events;
@@ -1356,8 +1360,6 @@ private:
         app->on_window_minimize_clicked([this] {
             if (hwnd) {
                 SendMessageW(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
-            } else if (config.minimize_to_tray && tray_registered) {
-                hide_to_tray();
             } else {
                 app->window().set_minimized(true);
             }
@@ -1565,6 +1567,18 @@ private:
                 else { Win32Utils::remove_tray_icon(hwnd); tray_registered = false; }
             }
             app->set_tray_enabled(config.minimize_to_tray);
+        });
+        app->on_colored_sidebar_icons_toggled([this](bool enabled) {
+            auto candidate = config;
+            candidate.colored_sidebar_icons = enabled;
+            save_config(std::move(candidate));
+            app->set_colored_sidebar_icons(config.colored_sidebar_icons);
+        });
+        app->on_colored_project_icons_toggled([this](bool enabled) {
+            auto candidate = config;
+            candidate.colored_project_icons = enabled;
+            save_config(std::move(candidate));
+            app->set_colored_project_icons(config.colored_project_icons);
         });
         app->on_animations_toggled([this](bool enabled) {
             auto candidate = config; candidate.animations_enabled = enabled;
@@ -1819,12 +1833,21 @@ private:
                 }
             });
         }
-        if (message == WM_SIZE && wparam != SIZE_MINIMIZED) {
+        if (message == WM_SIZE && wparam == SIZE_MINIMIZED) {
+            self->was_minimized = true;
+        } else if (message == WM_SIZE && (wparam == SIZE_RESTORED || wparam == SIZE_MAXIMIZED)) {
+            const bool restoring = std::exchange(self->was_minimized, false);
             const bool zoomed = IsZoomed(window) != FALSE;
-            slint::invoke_from_event_loop([self, guard = self->alive, zoomed] {
-                if (guard->load() && self->hwnd && IsWindowVisible(self->hwnd)
-                    && self->app->get_window_maximized() != zoomed) {
+            slint::invoke_from_event_loop([self, guard = self->alive, zoomed, restoring] {
+                if (!guard->load() || !self->hwnd || !IsWindowVisible(self->hwnd) || IsIconic(self->hwnd)) return;
+                if (self->app->get_window_maximized() != zoomed) {
                     self->app->set_window_maximized(zoomed);
+                }
+                if (restoring) {
+                    // Windows can discard the client surface while minimized. Slint's
+                    // software renderer otherwise only presents changed items.
+                    self->app->invoke_invalidate_surface();
+                    self->app->window().request_redraw();
                 }
             });
         }
@@ -1889,11 +1912,6 @@ private:
             if (LOWORD(wparam) == 1002) { self->exit_app(); return 0; }
         }
         if (message == WM_ENDSESSION && wparam) { self->exit_app(); return 0; }
-        if (message == WM_SYSCOMMAND && (wparam & 0xfff0) == SC_MINIMIZE
-            && self->config.minimize_to_tray && self->tray_registered) {
-            self->hide_to_tray();
-            return 0;
-        }
         return DefSubclassProc(window, message, wparam, lparam);
     }
 };

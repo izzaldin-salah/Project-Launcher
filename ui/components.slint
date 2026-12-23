@@ -288,27 +288,29 @@ export component StackOutlineIcon inherits Rectangle {
 export component StackBrandIcon inherits Rectangle {
     in property <string> stack;
     in property <length> icon_size: 15px;
+    in property <bool> dark_surface: false;
+    in property <brush> icon_color: root.brand_color;
     width: root.icon_size;
     height: root.icon_size;
     background: transparent;
 
-    property <color> brand_color:
+    out property <color> brand_color:
         root.stack == "React" || root.stack == "React Native" ? #38BDF8
         : root.stack == "TypeScript" ? #3178C6
-        : root.stack == "Next.js" ? #111111
+        : root.stack == "Next.js" ? (root.dark_surface ? #E6ECE9 : #111111)
         : root.stack == "Nuxt" ? #00DC82
-        : root.stack == "Remix" ? #121212
-        : root.stack == "Expo" ? #1B1F23
+        : root.stack == "Remix" ? (root.dark_surface ? #E6ECE9 : #121212)
+        : root.stack == "Expo" ? (root.dark_surface ? #E6ECE9 : #1B1F23)
         : root.stack == "JavaScript" ? #CA8A04
         : root.stack == "Node.js" ? #339933
-        : root.stack == "Express" ? #1A1D1F
+        : root.stack == "Express" ? (root.dark_surface ? #E6ECE9 : #1A1D1F)
         : root.stack == "NestJS" ? #E0234E
-        : root.stack == "Fastify" ? #1A1D1F
+        : root.stack == "Fastify" ? (root.dark_surface ? #E6ECE9 : #1A1D1F)
         : root.stack == "Hono" ? #E36002
         : root.stack == "Tailwind CSS" ? #06B6D4
         : root.stack == "Tauri" ? #24C8DB
-        : root.stack == "Bun" ? #14151A
-        : root.stack == "Deno" ? #121212
+        : root.stack == "Bun" ? (root.dark_surface ? #FBF0DF : #14151A)
+        : root.stack == "Deno" ? (root.dark_surface ? #E6ECE9 : #121212)
         : root.stack == "Vue" ? #41B883
         : root.stack == "Angular" ? #DD0031
         : root.stack == "Astro" ? #FF5D01
@@ -318,18 +320,18 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Rust" ? #CE412B
         : root.stack == "Go" ? #00ADD8
         : root.stack == "Python" ? #3776AB
-        : root.stack == "Django" ? #092E20
+        : root.stack == "Django" ? (root.dark_surface ? #44B78B : #092E20)
         : root.stack == "FastAPI" ? #009688
-        : root.stack == "Flask" ? #1A1D1F
+        : root.stack == "Flask" ? (root.dark_surface ? #E6ECE9 : #1A1D1F)
         : root.stack == "PyTorch" ? #EE4C2C
-        : root.stack == "C++" ? #00599C
+        : root.stack == "C++" ? (root.dark_surface ? #5C9FD8 : #00599C)
         : root.stack == "Slint" ? #2379F4
         : root.stack == "Qt" ? #41CD52
-        : root.stack == "C" ? #555555
-        : root.stack == "Flutter" ? #02569B
+        : root.stack == "C" ? (root.dark_surface ? #B8C2BE : #555555)
+        : root.stack == "Flutter" ? (root.dark_surface ? #54C5F8 : #02569B)
         : root.stack == "Dart" ? #0175C2
         : root.stack == "Android" ? #3DDC84
-        : root.stack == ".NET" || root.stack == "C#" ? #512BD4
+        : root.stack == ".NET" || root.stack == "C#" ? (root.dark_surface ? #8B6BFF : #512BD4)
         : root.stack == "Java" ? #EA580C
         : root.stack == "Spring Boot" ? #6DB33F
         : root.stack == "Kotlin" ? #7F52FF
@@ -338,13 +340,13 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Laravel" ? #FF2D20
         : root.stack == "Ruby" ? #CC342D
         : root.stack == "Rails" ? #D30001
-        : root.stack == "Unity" ? #1A1D1F
-        : root.stack == "Unreal Engine" ? #0E1128
+        : root.stack == "Unity" ? (root.dark_surface ? #E6ECE9 : #1A1D1F)
+        : root.stack == "Unreal Engine" ? (root.dark_surface ? #E6ECE9 : #0E1128)
         : root.stack == "Godot" ? #478CBF
-        : root.stack == "Prisma" ? #2D3748
+        : root.stack == "Prisma" ? (root.dark_surface ? #CBD5E1 : #2D3748)
         : root.stack == "Supabase" ? #3ECF8E
         : root.stack == "Firebase" ? #DD2C00
-        : root.stack == "Vercel" ? #111111
+        : root.stack == "Vercel" ? (root.dark_surface ? #E6ECE9 : #111111)
         : root.stack == "Netlify" ? #00C7B7
         : root.stack == "Cloudflare" ? #F38020
         : root.stack == "Fly.io" ? #7B3FE4
@@ -352,19 +354,19 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Docker" ? #2496ED
         : root.stack == "Terraform" ? #7B42BC
         : root.stack == "Zig" ? #EA8C15
-        : root.stack == "Elixir" ? #6E4A7E
-        : root.stack == "Erlang" ? #A90533
+        : root.stack == "Elixir" ? (root.dark_surface ? #A97EC4 : #6E4A7E)
+        : root.stack == "Erlang" ? (root.dark_surface ? #E04F6D : #A90533)
         : root.stack == "Scala" ? #DC322F
-        : root.stack == "Haskell" ? #5D4F85
-        : root.stack == "Lua" ? #2C2D72
-        : root.stack == "Solidity" ? #363636
+        : root.stack == "Haskell" ? (root.dark_surface ? #9D8EC7 : #5D4F85)
+        : root.stack == "Lua" ? (root.dark_surface ? #7C83E8 : #2C2D72)
+        : root.stack == "Solidity" ? (root.dark_surface ? #CBD5E1 : #363636)
         : root.stack == "GraphQL" ? #E10098
         : root.stack == "HTML" ? #E34F26
         : root.stack == "CSS" ? #1572B6
         : root.stack == "Shell" || root.stack == "Bash" ? #4EAA25
         : root.stack == "R" ? #276DC3
         : root.stack == "Julia" ? #9558B2
-        : root.stack == "Perl" ? #39457E
+        : root.stack == "Perl" ? (root.dark_surface ? #8896D6 : #39457E)
         : root.stack == "Nim" ? #CA8A04
         : root.stack == "Clojure" ? #5881D8
         : root.stack == "OCaml" ? #EC6813
@@ -372,15 +374,15 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Fortran" ? #734F96
         : root.stack == "Groovy" ? #4298B8
         : root.stack == "WebAssembly" ? #654FF0
-        : root.stack == "Markdown" ? Theme.ink
-        : Theme.ink-muted;
+        : root.stack == "Markdown" ? (root.dark_surface ? #E6ECE9 : Theme.ink)
+        : (root.dark_surface ? #848E8A : Theme.ink-muted);
 
     if root.stack != "" && root.stack != "Folder" : StackOutlineIcon {
         x: 0px;
         y: 0px;
         stack: root.stack;
         icon_size: root.icon_size;
-        icon_color: root.brand_color;
+        icon_color: root.icon_color;
     }
 
     if root.stack == "" || root.stack == "Folder" : FolderCodeIcon {
@@ -388,7 +390,7 @@ export component StackBrandIcon inherits Rectangle {
         y: 0px;
         icon_size: root.icon_size;
         stroke_w: 1.7px;
-        icon_color: Theme.ink-muted;
+        icon_color: root.icon_color;
     }
 }
 

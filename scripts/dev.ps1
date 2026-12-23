@@ -115,7 +115,7 @@ $watchDirs = @(
     (Join-Path $repoRoot 'src'),
     (Join-Path $repoRoot 'assets')
 )
-$extensions = @('.slint', '.cpp', '.hpp', '.h', '.svg', '.ttf')
+$extensions = @('.slint', '.cpp', '.hpp', '.h', '.svg', '.ico', '.ttf')
 
 function Get-SourceStamp {
     $latest = [datetime]::MinValue
