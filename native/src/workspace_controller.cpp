@@ -355,6 +355,10 @@ void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
         app->set_workspace_name(project.name.c_str()); app->set_workspace_folder(project.folder.c_str());
         app->set_workspace_type(project.type.c_str()); app->set_workspace_color(data.color);
         app->set_workspace_initial(project.initial.c_str()); app->set_workspace_preset_icon(data.preset_icon);
+        std::vector<ToolChipData> tool_chips;
+        tool_chips.reserve(project.tools.size());
+        for (const auto& t : project.tools) tool_chips.push_back(ToolChipData{t.name.c_str(), t.url.c_str()});
+        app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(std::move(tool_chips)));
     }
     const auto status = git_status(project.wpath);
     data.git_label = status.label().c_str();
@@ -397,6 +401,10 @@ void WorkspaceController::open_workspace(const std::wstring& path, bool open_dra
     app->set_workspace_color(parse_hex_color(preset != config.project_presets.end() && !preset->second.color.empty() ? preset->second.color : found->color));
     app->set_workspace_initial(found->initial.c_str());
     app->set_workspace_preset_icon(preset != config.project_presets.end() ? preset->second.icon.c_str() : "");
+    std::vector<ToolChipData> tool_chips;
+    tool_chips.reserve(found->tools.size());
+    for (const auto& t : found->tools) tool_chips.push_back(ToolChipData{t.name.c_str(), t.url.c_str()});
+    app->set_workspace_tools(std::make_shared<slint::VectorModel<ToolChipData>>(std::move(tool_chips)));
     app->set_selected_action_id(""); app->set_action_editor_open(false);
     app->set_selected_action_url("");
     interact(found->wpath);

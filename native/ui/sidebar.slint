@@ -2,10 +2,7 @@ import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 import { StackNavItem, StackOutlineIcon } from "components.slint";
-import {
-    BellIcon, AppGridIcon, PinIcon, TerminalIcon,
-    FolderSearchIcon, SlidersIcon, ChevronDownIcon, ChevronRightIcon
-} from "icons.slint";
+import { BellIcon, ChevronDownIcon, ChevronRightIcon } from "icons.slint";
 
 component PrimaryNavRow inherits Rectangle {
     in property <string> label;
@@ -17,7 +14,7 @@ component PrimaryNavRow inherits Rectangle {
 
     height: 40px;
     border-radius: Theme.radius-subcard;
-    background: root.active ? #FFFFFF2E : (touch.has-hover ? #FFFFFF12 : transparent);
+    background: root.active ? #252B29 : (touch.has-hover ? #FFFFFF0A : transparent);
     animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
 
     HorizontalLayout {
@@ -25,55 +22,46 @@ component PrimaryNavRow inherits Rectangle {
         padding-right: 12px;
         spacing: 10px;
 
-        HorizontalLayout {
+        Text {
             horizontal-stretch: 1;
             min-width: 0px;
-            spacing: 12px;
+            text: root.label;
+            color: root.active ? #FFFFFF : (touch.has-hover ? #D5DDD9 : #9BA4A0);
+            font-family: Theme.font-sans;
+            font-size: 14px;
+            font-weight: root.active ? 500 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
 
+        if root.count > 0 : VerticalLayout {
+            alignment: center;
             Rectangle {
-                width: 17px;
-                height: 17px;
-                y: (parent.height - self.height) / 2;
-                @children
-            }
+                width: max(22px, badge-txt.preferred-width + 12px);
+                height: 22px;
+                border-radius: 11px;
+                background: root.lime_badge ? Theme.spark : #FFFFFF12;
 
-            Text {
-                horizontal-stretch: 1;
-                min-width: 0px;
-                text: root.label;
-                color: root.active || touch.has-hover ? #FFFFFF : #E6EAE9;
-                font-family: Theme.font-sans;
-                font-size: 14px;
-                font-weight: root.active ? 500 : 400;
-                vertical-alignment: center;
-                overflow: elide;
+                badge-txt := Text {
+                    text: root.count;
+                    color: root.lime_badge ? Theme.spark-ink : #98A29E;
+                    font-family: Theme.font-sans;
+                    font-size: 11px;
+                    font-weight: root.lime_badge ? 600 : 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
             }
         }
 
-        if root.count > 0 : Rectangle {
-            width: max(22px, badge-txt.preferred-width + 12px);
-            height: 22px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 11px;
-            background: root.lime_badge ? Theme.spark : #FFFFFF1A;
-
-            badge-txt := Text {
-                text: root.count;
-                color: root.lime_badge ? Theme.spark-ink : #FFFFFFBF;
-                font-family: Theme.font-sans;
-                font-size: 11px;
-                font-weight: root.lime_badge ? 600 : 500;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+        if root.count == 0 && root.show_dot : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: Theme.spark;
             }
-        }
-
-        if root.count == 0 && root.show_dot : Rectangle {
-            width: 8px;
-            height: 8px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 4px;
-            background: Theme.spark;
         }
     }
 
@@ -103,67 +91,62 @@ export component Sidebar inherits Rectangle {
     property <int> bell_count: root.unread_count;
 
     width: 268px;
-    background: @linear-gradient(180deg, Theme.sidebar-top 0%, Theme.sidebar-mid 50%, Theme.sidebar-bottom 100%);
+    background: #151918;
 
     VerticalLayout {
-        // Brand Header + Notification Bell
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 18px;
+        padding-bottom: 16px;
+        spacing: 0px;
+
+        // Brand Header Row (acts as window drag region; bell button is interactive/no-drag)
         HorizontalLayout {
-            padding-left: 20px;
-            padding-right: 16px;
-            padding-top: 22px;
-            padding-bottom: 16px;
+            height: 34px;
+            padding-left: 8px;
+            padding-right: 4px;
             alignment: space-between;
 
-            Rectangle {
+            Text {
                 horizontal-stretch: 1;
-                height: 32px;
-                background: transparent;
-
-                Text {
-                    width: parent.width;
-                    height: parent.height;
-                    text: "Launchdeck";
-                    font-family: Theme.font-sans;
-                    font-size: 24px;
-                    font-weight: 600;
-                    letter-spacing: -0.4px;
-                    color: brand-touch.has-hover ? #FFFFFF : #F4F5F4;
-                    vertical-alignment: center;
-                }
-
-                brand-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.select_section("all"); }
-                }
+                min-width: 0px;
+                text: "Launchdeck";
+                font-family: Theme.font-sans;
+                font-size: 23px;
+                font-weight: 700;
+                letter-spacing: -0.4px;
+                color: #FFFFFF;
+                vertical-alignment: center;
+                overflow: elide;
             }
 
             Rectangle {
-                width: 36px;
-                height: 36px;
+                width: 34px;
+                height: 34px;
                 border-radius: Theme.radius-control;
-                background: bell-touch.has-hover ? #FFFFFF14 : transparent;
+                background: bell-touch.has-hover ? #FFFFFF10 : transparent;
+                animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
 
                 BellIcon {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
-                    icon_size: 19px;
-                    stroke_w: 1.7px;
-                    icon_color: bell-touch.has-hover ? #FFFFFF : #FFFFFFCC;
+                    icon_size: 18px;
+                    icon_color: bell-touch.has-hover ? #FFFFFF : #9AA4A0;
                 }
 
                 if root.bell_count > 0 : Rectangle {
                     x: parent.width - self.width + 2px;
                     y: -2px;
-                    width: max(20px, bell-cnt.preferred-width + 8px);
-                    height: 20px;
-                    border-radius: 10px;
+                    width: max(19px, bell-cnt.preferred-width + 8px);
+                    height: 19px;
+                    border-radius: 9.5px;
                     background: Theme.spark;
 
                     bell-cnt := Text {
                         text: root.bell_count > 99 ? "99+" : root.bell_count;
                         color: Theme.spark-ink;
                         font-family: Theme.font-sans;
-                        font-size: 11px;
+                        font-size: 10.5px;
                         font-weight: 700;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -177,201 +160,180 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        // Scrollable Nav + Stacks
-        ScrollView {
+        // Gap below brand header
+        Rectangle { height: 18px; background: transparent; }
+
+        // Primary Navigation List
+        VerticalLayout {
+            spacing: 4px;
+
+            PrimaryNavRow {
+                label: "All Projects";
+                count: root.all_count;
+                active: root.active_section == "all" && root.active_stack == "All";
+                clicked => { root.select_section("all"); }
+            }
+
+            PrimaryNavRow {
+                label: "Working Now";
+                count: root.pinned_count;
+                active: root.active_section == "working";
+                clicked => { root.select_section("working"); }
+            }
+
+            PrimaryNavRow {
+                label: "Dev Servers";
+                count: root.running_count;
+                lime_badge: root.running_count > 0;
+                active: root.active_section == "servers";
+                clicked => { root.select_section("servers"); }
+            }
+
+            PrimaryNavRow {
+                label: "Watch Folders";
+                count: root.watched_folder_count;
+                active: root.active_section == "folders";
+                clicked => { root.select_section("folders"); }
+            }
+
+            PrimaryNavRow {
+                label: "Settings";
+                count: 0;
+                show_dot: root.update_available;
+                active: root.active_section == "settings";
+                clicked => { root.select_section("settings"); }
+            }
+        }
+
+        // Stacks Section Divider
+        Rectangle { height: 22px; background: transparent; }
+        Rectangle { height: 1px; background: #FFFFFF0F; }
+        Rectangle { height: 14px; background: transparent; }
+
+        // Collapsible STACKS Header
+        Rectangle {
+            height: 26px;
+            background: transparent;
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                alignment: space-between;
+
+                Text {
+                    text: "STACKS";
+                    color: stack-hdr-touch.has-hover ? #9BA4A0 : #66706C;
+                    font-family: Theme.font-sans;
+                    font-size: 11px;
+                    font-weight: 600;
+                    letter-spacing: 1px;
+                    vertical-alignment: center;
+                }
+
+                if root.stacks_open : ChevronDownIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon_size: 14px;
+                    icon_color: stack-hdr-touch.has-hover ? #9BA4A0 : #66706C;
+                }
+                if !root.stacks_open : ChevronRightIcon {
+                    y: (parent.height - self.height) / 2;
+                    icon_size: 14px;
+                    icon_color: stack-hdr-touch.has-hover ? #9BA4A0 : #66706C;
+                }
+            }
+
+            stack-hdr-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.stacks_open = !root.stacks_open; }
+            }
+        }
+
+        // Scrollable Monochrome Stack List
+        if root.stacks_open : Rectangle { height: 6px; background: transparent; }
+
+        if root.stacks_open : stacks-scroll := ScrollView {
             vertical-stretch: 1;
             min-height: 0px;
             horizontal-scrollbar-policy: always-off;
+            content-height: stacks-col.preferred-height;
 
-            VerticalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                spacing: 4px;
+            stacks-col := VerticalLayout {
+                width: stacks-scroll.visible-width;
+                padding-right: 2px;
+                spacing: 2px;
+                alignment: start;
 
-                PrimaryNavRow {
-                    label: "All Projects";
-                    count: root.all_count;
-                    active: root.active_section == "all" && root.active_stack == "All";
-                    clicked => { root.select_section("all"); }
-                    AppGridIcon {
-                        icon_size: 17px;
-                        stroke_w: 1.75px;
-                        icon_color: (root.active_section == "all" && root.active_stack == "All") ? #FFFFFF : #FFFFFFB3;
-                    }
-                }
-
-                PrimaryNavRow {
-                    label: "Working Now";
-                    count: root.pinned_count;
-                    active: root.active_section == "working";
-                    clicked => { root.select_section("working"); }
-                    PinIcon {
-                        icon_size: 17px;
-                        stroke_w: 1.75px;
-                        icon_color: root.active_section == "working" ? #FFFFFF : #FFFFFFB3;
-                    }
-                }
-
-                PrimaryNavRow {
-                    label: "Dev Servers";
-                    count: root.running_count;
-                    lime_badge: root.running_count > 0;
-                    active: root.active_section == "servers";
-                    clicked => { root.select_section("servers"); }
-                    TerminalIcon {
-                        icon_size: 17px;
-                        stroke_w: 1.75px;
-                        icon_color: root.active_section == "servers" ? #FFFFFF : #FFFFFFB3;
-                    }
-                }
-
-                PrimaryNavRow {
-                    label: "Watch Folders";
-                    count: root.watched_folder_count;
-                    active: root.active_section == "folders";
-                    clicked => { root.select_section("folders"); }
-                    FolderSearchIcon {
-                        icon_size: 17px;
-                        stroke_w: 1.75px;
-                        icon_color: root.active_section == "folders" ? #FFFFFF : #FFFFFFB3;
-                    }
-                }
-
-                PrimaryNavRow {
-                    label: "Settings";
-                    count: 0;
-                    show_dot: root.update_available;
-                    active: root.active_section == "settings";
-                    clicked => { root.select_section("settings"); }
-                    SlidersIcon {
-                        icon_size: 17px;
-                        stroke_w: 1.75px;
-                        icon_color: root.active_section == "settings" ? #FFFFFF : #FFFFFFB3;
-                    }
-                }
-
-                // Divider
-                Rectangle {
-                    height: 37px;
-                    background: transparent;
-                    Rectangle {
-                        x: 0px;
-                        y: 18px;
-                        width: parent.width;
-                        height: 1px;
-                        background: #FFFFFF14;
-                    }
-                }
-
-                // Collapsible STACKS Section
-                Rectangle {
-                    height: 28px;
-                    background: transparent;
+                for item in root.stack_counts : Rectangle {
+                    height: 36px;
+                    border-radius: Theme.radius-subcard;
+                    property <bool> is_sel: root.active_section == "all" && root.active_stack == item.name;
+                    background: is_sel ? #252B29 : (st-touch.has-hover ? #FFFFFF0A : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
 
                     HorizontalLayout {
                         padding-left: 12px;
                         padding-right: 12px;
-                        alignment: space-between;
-
-                        Text {
-                            text: "STACKS";
-                            color: stack-hdr-touch.has-hover ? #FFFFFFD9 : #98A3A1;
-                            font-family: Theme.font-sans;
-                            font-size: 11px;
-                            font-weight: 600;
-                            letter-spacing: 1px;
-                            vertical-alignment: center;
-                        }
-
-                        if root.stacks_open : ChevronDownIcon {
-                            y: (parent.height - self.height) / 2;
-                            icon_size: 14px;
-                            icon_color: #FFFFFF99;
-                        }
-                        if !root.stacks_open : ChevronRightIcon {
-                            y: (parent.height - self.height) / 2;
-                            icon_size: 14px;
-                            icon_color: #FFFFFF99;
-                        }
-                    }
-
-                    stack-hdr-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.stacks_open = !root.stacks_open; }
-                    }
-                }
-
-                if root.stacks_open : VerticalLayout {
-                    spacing: 2px;
-                    padding-top: 4px;
-                    padding-bottom: 16px;
-
-                    for item in root.stack_counts : Rectangle {
-                        height: 36px;
-                        border-radius: Theme.radius-subcard;
-                        property <bool> is_sel: root.active_section == "all" && root.active_stack == item.name;
-                        background: is_sel ? #FFFFFF29 : (st-touch.has-hover ? #FFFFFF12 : transparent);
-                        animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+                        spacing: 10px;
 
                         HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            spacing: 10px;
-
-                            HorizontalLayout {
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-                                spacing: 12px;
-
-                                VerticalLayout {
-                                    alignment: center;
-                                    StackOutlineIcon {
-                                        stack: item.name;
-                                        icon_color: is_sel || st-touch.has-hover ? #FFFFFF : #FFFFFFB3;
-                                    }
-                                }
-
-                                Text {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    text: item.name;
-                                    color: is_sel || st-touch.has-hover ? #FFFFFF : #E6EAE9;
-                                    font-family: Theme.font-sans;
-                                    font-size: 13.5px;
-                                    font-weight: 500;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-                            }
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            spacing: 12px;
 
                             VerticalLayout {
                                 alignment: center;
-                                Rectangle {
-                                    width: max(22px, sc-txt.preferred-width + 12px);
-                                    height: 22px;
-                                    border-radius: 11px;
-                                    background: #FFFFFF17;
-
-                                    sc-txt := Text {
-                                        text: item.count;
-                                        color: #FFFFFFB3;
-                                        font-family: Theme.font-sans;
-                                        font-size: 11px;
-                                        font-weight: 500;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                    }
+                                StackOutlineIcon {
+                                    stack: item.name;
+                                    icon_size: 16px;
+                                    icon_color: #848E8A;
                                 }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                text: item.name;
+                                color: is_sel ? #FFFFFF : (st-touch.has-hover ? #D5DDD9 : #9BA4A0);
+                                font-family: Theme.font-sans;
+                                font-size: 13.5px;
+                                font-weight: is_sel ? 500 : 400;
+                                vertical-alignment: center;
+                                overflow: elide;
                             }
                         }
 
-                        st-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.select_stack(item.name); }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: max(22px, sc-txt.preferred-width + 12px);
+                                height: 22px;
+                                border-radius: 11px;
+                                background: #FFFFFF0D;
+
+                                sc-txt := Text {
+                                    text: item.count;
+                                    color: #7E8884;
+                                    font-family: Theme.font-sans;
+                                    font-size: 11px;
+                                    font-weight: 500;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
                         }
+                    }
+
+                    st-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select_stack(item.name); }
                     }
                 }
             }
+        }
+
+        if !root.stacks_open : Rectangle {
+            vertical-stretch: 1;
+            background: transparent;
         }
     }
 }

@@ -6,6 +6,11 @@
 #include <memory>
 #include <chrono>
 
+struct ProjectTool {
+    std::string name; // e.g. "Supabase", "Firebase", "Vercel", "Tailwind CSS", "Live Site"
+    std::string url;  // Validated https:// project dashboard/live URL, or empty for plain non-clickable chip
+};
+
 struct ProjectItem {
     int id = 0;
     std::string name;         // Display name (nickname if available, else folder name)
@@ -16,6 +21,7 @@ struct ProjectItem {
     std::string type;         // Primary stack type (e.g. "React", "C++", etc.)
     std::string stacks_label; // Multi-stack summary ("Next.js / React")
     std::vector<std::string> stacks;
+    std::vector<ProjectTool> tools; // Companion tools & project dashboard links (Actions drawer)
     std::string description;  // Extracted manifest/package description
     std::string color;        // Hex color code
     std::string initial;      // Monogram initials ("AU", "CO")

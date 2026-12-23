@@ -4,12 +4,12 @@ import { Theme } from "theme.slint";
 
 import {
     ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
-    ActivityEventData, StackNavItem, EditorCardItem,
+    ActivityEventData, StackNavItem, ToolChipData, EditorCardItem,
     OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption, ToastData
 } from "components.slint";
 import {
-    AppGridIcon, ListRowsIcon, RefreshIcon, FolderPlusIcon, SearchIcon,
-    CloseIcon
+    SearchIcon,
+    CloseIcon, WinMinimizeIcon, WinMaximizeIcon, WinRestoreIcon, WinCloseIcon
 } from "icons.slint";
 import { Sidebar } from "sidebar.slint";
 import { WorkingNowCard } from "working_now_card.slint";
@@ -56,11 +56,7 @@ component HeaderToolbar inherits HorizontalLayout {
                 animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 g-row := HorizontalLayout {
-                    padding-left: 12px; padding-right: 12px; spacing: 6px;
-                    AppGridIcon {
-                        y: (parent.height - self.height) / 2; icon_size: 14px;
-                        icon_color: root.view_mode == "grid" ? Theme.ink : Theme.ink-muted;
-                    }
+                    padding-left: 14px; padding-right: 14px;
                     Text {
                         text: "Grid"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500;
                         color: root.view_mode == "grid" ? Theme.ink : Theme.ink-muted;
@@ -83,11 +79,7 @@ component HeaderToolbar inherits HorizontalLayout {
                 animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
                 l-row := HorizontalLayout {
-                    padding-left: 12px; padding-right: 12px; spacing: 6px;
-                    ListRowsIcon {
-                        y: (parent.height - self.height) / 2; icon_size: 14px;
-                        icon_color: root.view_mode == "list" ? Theme.ink : Theme.ink-muted;
-                    }
+                    padding-left: 14px; padding-right: 14px;
                     Text {
                         text: "List"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500;
                         color: root.view_mode == "list" ? Theme.ink : Theme.ink-muted;
@@ -113,28 +105,7 @@ component HeaderToolbar inherits HorizontalLayout {
         animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
         rsc-row := HorizontalLayout {
-            padding-left: 14px; padding-right: 14px; spacing: 6px;
-            Rectangle {
-                width: 14px;
-                height: 14px;
-                y: (parent.height - self.height) / 2;
-                background: transparent;
-
-                RefreshIcon {
-                    x: 0px; y: 0px;
-                    icon_size: 14px;
-                    icon_color: root.is_refreshing ? Theme.accent-amber : Theme.ink;
-                }
-                if root.is_refreshing && Motion.enabled : Rectangle {
-                    property <angle> spin_a: mod(animation-tick() / 1ms, 900) / 900 * 360deg;
-                    x: 5px + 5.5px * Math.cos(spin_a);
-                    y: 5px + 5.5px * Math.sin(spin_a);
-                    width: 4px;
-                    height: 4px;
-                    border-radius: 2px;
-                    background: Theme.primary;
-                }
-            }
+            padding-left: 15px; padding-right: 15px;
             Text {
                 text: root.is_refreshing ? "Scanning…" : "Rescan";
                 font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; vertical-alignment: center;
@@ -157,8 +128,7 @@ component HeaderToolbar inherits HorizontalLayout {
         animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
 
         addf-row := HorizontalLayout {
-            padding-left: 14px; padding-right: 14px; spacing: 6px;
-            FolderPlusIcon { y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: #FFFFFF; }
+            padding-left: 16px; padding-right: 16px;
             Text { text: "Add Folder"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
         }
         addf-t := TouchArea {
@@ -441,16 +411,143 @@ component ProjectSearchBar inherits HorizontalLayout {
     }
 }
 
+component FramelessTopBar inherits Rectangle {
+    in property <bool> window_focused: true;
+    in property <bool> window_maximized: false;
+    callback minimize_clicked();
+    callback maximize_clicked();
+    callback close_clicked();
+
+    height: 36px;
+    background: Theme.canvas;
+
+    TouchArea {
+        double-clicked => { root.maximize_clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        alignment: end;
+        spacing: 2px;
+
+        // Minimize (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: min-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: min-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: min-t.pressed ? #DFE2E0 : (min-t.has-hover ? #EAECEB : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    WinMinimizeIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (min-t.has-hover || min-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                min-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.minimize_clicked(); }
+                }
+            }
+        }
+
+        // Maximize / Restore (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: max-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: max-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: max-t.pressed ? #DFE2E0 : (max-t.has-hover ? #EAECEB : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    if !root.window_maximized : WinMaximizeIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (max-t.has-hover || max-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                    if root.window_maximized : WinRestoreIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (max-t.has-hover || max-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                max-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.maximize_clicked(); }
+                }
+            }
+        }
+
+        // Close (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: cls-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: cls-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: cls-t.pressed ? #BD3030 : (cls-t.has-hover ? #D63B3B : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    WinCloseIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (cls-t.has-hover || cls-t.pressed) ? #FFFFFF : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                cls-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close_clicked(); }
+                }
+            }
+        }
+    }
+}
+
 export component AppWindow inherits Window {
-    title: "Launchdeck";
+    in-out property <string> window_title: "Launchdeck";
+    title: root.window_title;
     icon: @image-url("../../public/favicon.svg");
     preferred-width: 1280px;
     preferred-height: 820px;
     min-width: 820px;
     min-height: 580px;
-    background: Theme.sidebar-mid;
+    background: #151918;
     default-font-family: Theme.font-sans;
     in-out property <bool> motion_enabled <=> Motion.enabled;
+    in-out property <bool> window_focused: true;
+    in-out property <bool> window_maximized: false;
 
     // Navigation & Filtering State
     in-out property <string> active_section: "all"; // "all", "working", "servers", "folders", "settings"
@@ -504,7 +601,7 @@ export component AppWindow inherits Window {
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
     in-out property <bool> auto_check_updates: true;
-    in property <string> app_version: "1.5.2";
+    in property <string> app_version: "1.5.3";
     out property <length> main_scroll_y: main-scroll.content-y;
     in-out property <bool> fps_overlay_visible: false;
     in property <string> fps_label: "-- FPS";
@@ -531,6 +628,7 @@ export component AppWindow inherits Window {
     in-out property <string> workspace_git_error: "";
     in-out property <string> workspace_git_remote_url: "";
     in-out property <string> workspace_git_remote_label: "";
+    in-out property <[ToolChipData]> workspace_tools: [];
     in-out property <image> workspace_icon;
     in-out property <bool> workspace_has_icon: false;
     in-out property <bool> workspace_icon_assigned: false;
@@ -674,6 +772,9 @@ export component AppWindow inherits Window {
     callback download_and_install_update();
     callback cancel_update_download();
     callback open_update_release_notes();
+    callback window_minimize_clicked();
+    callback window_maximize_clicked();
+    callback window_close_clicked();
 
     // Dynamic responsive grid columns sized for max 404px x 224px cards
     property <length> canvas_width: root.width - 268px;
@@ -806,7 +907,7 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             spacing: 0px;
 
-            // Left Dark Spruce Sidebar (268px)
+            // Left Full-Height Dark Sidebar (268px)
             sidebar := Sidebar {
                 active_section: root.active_section;
                 active_stack: root.stack_filter;
@@ -864,19 +965,30 @@ export component AppWindow inherits Window {
                 }
             }
 
-            // Right Main Alabaster Canvas with 26px Rounded Top-Left Curve
+            // Right Full-Height Seamless Light Workspace (34px Frameless Top Bar + Scrollable Content)
             main-host := Rectangle {
                 horizontal-stretch: 1;
                 min-width: 0px;
                 background: Theme.canvas;
 
-                main-scroll := ScrollView {
-                    x: 0px;
-                    y: 0px;
+                VerticalLayout {
                     width: parent.width;
                     height: parent.height;
-                    content-height: main-content-col.preferred-height;
-                    horizontal-scrollbar-policy: always-off;
+                    spacing: 0px;
+
+                    FramelessTopBar {
+                        window_focused: root.window_focused;
+                        window_maximized: root.window_maximized;
+                        minimize_clicked => { root.window_minimize_clicked(); }
+                        maximize_clicked => { root.window_maximize_clicked(); }
+                        close_clicked => { root.window_close_clicked(); }
+                    }
+
+                    main-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        content-height: main-content-col.preferred-height;
+                        horizontal-scrollbar-policy: always-off;
 
                     property <length> min_scroll_y: min(0px, self.visible-height - self.content-height);
 
@@ -962,7 +1074,7 @@ export component AppWindow inherits Window {
                             alignment: start;
                             padding-left: root.page_pad_x;
                             padding-right: root.page_pad_x;
-                            padding-top: 34px;
+                            padding-top: 4px;
                             padding-bottom: 56px;
                             spacing: 26px;
 
@@ -1297,20 +1409,7 @@ export component AppWindow inherits Window {
                         Rectangle { vertical-stretch: 1; min-height: 0px; background: transparent; }
                     }
                     }
-                }
-
-                // Crisp 26px top-left concave corner over ScrollView matching Sidebar top Theme.primary
-                Path {
-                    x: 0px;
-                    y: 0px;
-                    width: 26px;
-                    height: 26px;
-                    viewbox-x: 0;
-                    viewbox-y: 0;
-                    viewbox-width: 26;
-                    viewbox-height: 26;
-                    fill: Theme.primary;
-                    commands: "M 0 0 L 26 0 A 26 26 0 0 0 0 26 Z";
+                    }
                 }
             }
         }
@@ -1368,6 +1467,7 @@ export component AppWindow inherits Window {
                     git_label: root.workspace_git;
                     git_remote_url: root.workspace_git_remote_url;
                     git_remote_label: root.workspace_git_remote_label;
+                    project_tools: root.workspace_tools;
                     actions: root.workspace_actions;
                     editor_open <=> root.action_editor_open;
                     draft_id <=> root.draft_id;
@@ -1427,7 +1527,7 @@ export component AppWindow inherits Window {
 
             if root.activity_open || activity-scrim.progress > 0.0 : ActivityPopover {
                 x: 284px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 10px : 0px);
-                y: 64px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 8px : 0px);
+                y: 58px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 8px : 0px);
                 opacity: Motion.enabled ? activity-scrim.progress : 1.0;
                 running_processes: root.running_processes;
                 activity_events: root.activity_events;

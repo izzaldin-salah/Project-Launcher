@@ -10,6 +10,8 @@
 #include "workspace_controller.hpp"
 #include <slint.h>
 #include <windows.h>
+#include <windowsx.h>
+#include <dwmapi.h>
 #include <mmsystem.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -428,6 +430,7 @@ private:
     UINT taskbar_created = 0;
     bool hotkey_registered = false;
     bool tray_registered = false;
+    bool frameless_active = false;
     std::vector<DetectedIDE> editor_options;
     std::string selected_custom;
     std::vector<ActivityEventData> activity_events;
@@ -794,6 +797,24 @@ private:
             toast("Windows integration unavailable. Closing the launcher will exit it.", true);
             return;
         }
+        // Seamless frameless top chrome while preserving WS_OVERLAPPEDWINDOW (Aero Snap, DWM shadow, Win11 rounded corners).
+        constexpr DWORD kDwmwaWindowCornerPreference = 33;
+        constexpr DWORD kDwmwcpRound = 2;
+        DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &kDwmwcpRound, sizeof(kDwmwcpRound));
+        frameless_active = true;
+        RECT wr{};
+        POINT client_origin{ 0, 0 };
+        if (GetWindowRect(hwnd, &wr) && ClientToScreen(hwnd, &client_origin) && !IsZoomed(hwnd)) {
+            const int top_nonclient = client_origin.y - wr.top;
+            const int new_h = (top_nonclient > 0) ? ((wr.bottom - wr.top) - top_nonclient) : (wr.bottom - wr.top);
+            SetWindowPos(hwnd, nullptr, 0, 0, wr.right - wr.left, new_h,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        } else {
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+        app->set_window_maximized(IsZoomed(hwnd) != FALSE);
+        app->set_window_focused(GetForegroundWindow() == hwnd || GetActiveWindow() == hwnd);
         taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
         if (config.minimize_to_tray) {
             tray_registered = Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck");
@@ -1048,12 +1069,16 @@ private:
             });
         }
 
-        // Sidebar STACKS (supports every detected language/framework)
+        // Sidebar STACKS (supports every detected language, framework, engine & tool)
         static const char* SIDEBAR_STACK_ORDER[] = {
-            "React", "Next.js", "TypeScript", "JavaScript", "Vue", "Svelte", "Angular", "Astro",
-            "Node.js", "Vite", "Electron", "React Native", "Rust", "Go", "Python", "C++", "C",
-            "Flutter", "Dart", ".NET", "Java", "Kotlin", "Swift", "PHP", "Ruby", "Zig",
-            "Elixir", "Erlang", "Scala", "Haskell", "Lua", "Solidity", "GraphQL",
+            "React", "Next.js", "Nuxt", "Remix", "TypeScript", "JavaScript", "Vue", "Svelte",
+            "Angular", "Astro", "Tailwind CSS", "Vite", "Node.js", "Express", "NestJS", "Fastify",
+            "Hono", "Bun", "Deno", "Electron", "Tauri", "Expo", "React Native", "Rust", "Go",
+            "Python", "Django", "FastAPI", "Flask", "PyTorch", "C++", "Slint", "Qt", "C",
+            "Flutter", "Dart", "Android", ".NET", "Java", "Spring Boot", "Kotlin", "Swift",
+            "PHP", "Laravel", "Ruby", "Rails", "Unity", "Unreal Engine", "Godot",
+            "Prisma", "Supabase", "Firebase", "Docker", "Terraform",
+            "Zig", "Elixir", "Erlang", "Scala", "Haskell", "Lua", "Solidity", "GraphQL",
             "HTML", "CSS", "Shell", "R", "Julia", "Perl", "Nim", "Clojure", "OCaml",
             "F#", "Fortran", "Groovy", "WebAssembly", "Markdown"
         };
@@ -1328,6 +1353,32 @@ private:
         app->on_dismiss_toast([this](int id) { dismiss_toast(id); });
         app->on_dismiss_front_toast([this] { dismiss_front_toast(); });
         app->on_toast_action_clicked([this](int id) { trigger_toast_action(id); });
+        app->on_window_minimize_clicked([this] {
+            if (hwnd) {
+                SendMessageW(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+            } else if (config.minimize_to_tray && tray_registered) {
+                hide_to_tray();
+            } else {
+                app->window().set_minimized(true);
+            }
+        });
+        app->on_window_maximize_clicked([this] {
+            if (hwnd) {
+                ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+                app->set_window_maximized(IsZoomed(hwnd) != FALSE);
+            } else {
+                const bool next = !app->window().is_maximized();
+                app->window().set_maximized(next);
+                app->set_window_maximized(next);
+            }
+        });
+        app->on_window_close_clicked([this] {
+            if (hwnd) {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            } else {
+                app->window().dispatch_close_requested_event();
+            }
+        });
         app->on_notification_center_opened([this] {
             unread_activity_count = 0;
             app->set_unread_notification_count(0);
@@ -1739,6 +1790,88 @@ private:
     void exit_app() { app->hide(); slint::quit_event_loop(); }
     static LRESULT CALLBACK SubclassProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR, DWORD_PTR data) {
         auto* self = reinterpret_cast<AppController*>(data);
+        if (self->frameless_active && message == WM_NCCALCSIZE && wparam == TRUE) {
+            auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+            const LONG orig_top = params->rgrc[0].top;
+            const LRESULT def = DefSubclassProc(window, message, wparam, lparam);
+            if (def != 0) return def;
+            if (IsZoomed(window)) {
+                HMONITOR mon = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoW(mon, &mi)) {
+                    params->rgrc[0].top = mi.rcWork.top;
+                }
+            } else {
+                params->rgrc[0].top = orig_top;
+            }
+            return 0;
+        }
+        if (self->frameless_active && message == WM_NCACTIVATE && !IsIconic(window)) {
+            return DefSubclassProc(window, message, wparam, static_cast<LPARAM>(-1));
+        }
+        if (message == WM_ACTIVATE) {
+            const bool focused = LOWORD(wparam) != WA_INACTIVE;
+            slint::invoke_from_event_loop([self, guard = self->alive, focused] {
+                if (guard->load() && self->hwnd && IsWindowVisible(self->hwnd)
+                    && self->app->get_window_focused() != focused) {
+                    self->app->set_window_focused(focused);
+                }
+            });
+        }
+        if (message == WM_SIZE && wparam != SIZE_MINIMIZED) {
+            const bool zoomed = IsZoomed(window) != FALSE;
+            slint::invoke_from_event_loop([self, guard = self->alive, zoomed] {
+                if (guard->load() && self->hwnd && IsWindowVisible(self->hwnd)
+                    && self->app->get_window_maximized() != zoomed) {
+                    self->app->set_window_maximized(zoomed);
+                }
+            });
+        }
+        if (self->frameless_active && message == WM_NCHITTEST) {
+            const LRESULT def = DefSubclassProc(window, message, wparam, lparam);
+            if (def != HTCLIENT) return def;
+            POINT pt{ GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam) };
+            ScreenToClient(window, &pt);
+            RECT rc{};
+            GetClientRect(window, &rc);
+            const float scale = std::max(0.5f, self->app->window().scale_factor());
+            const float lx = static_cast<float>(pt.x) / scale;
+            const float ly = static_cast<float>(pt.y) / scale;
+            const float lw = static_cast<float>(rc.right - rc.left) / scale;
+            const bool zoomed = IsZoomed(window) != FALSE;
+
+            if (!zoomed && ly >= 0.0f && ly < 5.0f) {
+                if (lx < 12.0f) return HTTOPLEFT;
+                if (lx >= lw - 12.0f) return HTTOPRIGHT;
+                return HTTOP;
+            }
+
+            const bool overlay_open = self->app->get_onboarding_open()
+                || self->app->get_customize_modal_open()
+                || self->app->get_tray_overlay_open()
+                || self->app->get_activity_open()
+                || self->app->get_workspace_open();
+            if (!overlay_open) {
+                // Seamless 36px right-pane titlebar (window controls occupy right 130px)
+                if (lx >= 268.0f && ly >= 0.0f && ly < 36.0f) {
+                    if (lx >= lw - 130.0f) return HTCLIENT;
+                    if (self->app->get_toast_visible()) {
+                        const float half_toast = std::min(372.0f, std::max(240.0f, lw - 32.0f)) * 0.5f + 12.0f;
+                        if (lx >= lw * 0.5f - half_toast && lx <= lw * 0.5f + half_toast && ly >= 6.0f) {
+                            return HTCLIENT;
+                        }
+                    }
+                    return HTCAPTION;
+                }
+                // Left sidebar brand header row (bell button on right marked no-drag)
+                if (lx >= 0.0f && lx < 268.0f && ly >= 0.0f && ly < 56.0f) {
+                    if (lx >= 210.0f && lx <= 258.0f && ly >= 10.0f && ly <= 56.0f) return HTCLIENT;
+                    return HTCAPTION;
+                }
+            }
+            return HTCLIENT;
+        }
         if (message == Win32Utils::WM_SHOW_LAUNCHER) { self->show_and_focus(); return 0; }
         if (message == WM_SETTINGCHANGE) self->update_motion_preference();
         if (self->taskbar_created && message == self->taskbar_created && self->config.minimize_to_tray) {

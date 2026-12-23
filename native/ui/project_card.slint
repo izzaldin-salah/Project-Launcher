@@ -2,7 +2,7 @@ import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ProjectData, StackBrandIcon } from "components.slint";
 import {
-    PinIcon, PencilIcon, GitBranchIcon, ExternalLinkIcon, TerminalIcon,
+    PinOutlineIcon, PinFilledIcon, PencilIcon, GitBranchIcon, ExternalLinkIcon, TerminalIcon,
     CopyIcon, CheckIcon, CheckCircleIcon, GlobeIcon, GitHubIcon
 } from "icons.slint";
 
@@ -120,7 +120,7 @@ export component GridProjectCard inherits Rectangle {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                             icon_size: 16px;
-                            icon_color: rem-touch.has-hover ? Theme.ink : Theme.ink-muted;
+                            icon_color: Theme.ink;
                         }
 
                         if root.project.git_remote_label != "GitHub" : GlobeIcon {
@@ -145,11 +145,18 @@ export component GridProjectCard inherits Rectangle {
                         border-color: Theme.accent-amber-border;
                         animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
-                        PinIcon {
+                        if root.project.pinned : PinFilledIcon {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
-                            icon_size: 14px;
-                            icon_color: root.project.pinned ? Theme.accent-amber-ink : (pin-touch.has-hover ? Theme.ink : Theme.ink-muted);
+                            icon_size: 15px;
+                            icon_color: Theme.accent-amber-ink;
+                        }
+
+                        if !root.project.pinned : PinOutlineIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon_size: 15px;
+                            icon_color: pin-touch.has-hover ? Theme.ink : Theme.ink-muted;
                         }
 
                         pin-touch := TouchArea {
@@ -824,7 +831,7 @@ export component ListProjectRow inherits Rectangle {
                     width: 28px; height: 28px; y: 2px; border-radius: Theme.radius-icon;
                     background: lrem-touch.has-hover ? Theme.subtle : transparent;
                     animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
-                    if root.project.git_remote_label == "GitHub" : GitHubIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 16px; icon_color: lrem-touch.has-hover ? Theme.ink : Theme.ink-muted; }
+                    if root.project.git_remote_label == "GitHub" : GitHubIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 16px; icon_color: Theme.ink; }
                     if root.project.git_remote_label != "GitHub" : GlobeIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: lrem-touch.has-hover ? Theme.ink : Theme.ink-muted; }
                     lrem-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open_remote(); } }
                 }
@@ -835,7 +842,8 @@ export component ListProjectRow inherits Rectangle {
                     border-width: root.project.pinned ? 1px : 0px;
                     border-color: Theme.accent-amber-border;
                     animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
-                    PinIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 14px; icon_color: root.project.pinned ? Theme.accent-amber-ink : (lp-touch.has-hover ? Theme.ink : Theme.ink-muted); }
+                    if root.project.pinned : PinFilledIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: Theme.accent-amber-ink; }
+                    if !root.project.pinned : PinOutlineIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: lp-touch.has-hover ? Theme.ink : Theme.ink-muted; }
                     lp-touch := TouchArea { mouse-cursor: pointer; clicked => { root.toggle_pin(); } }
                 }
 

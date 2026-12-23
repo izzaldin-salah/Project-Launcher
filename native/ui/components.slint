@@ -78,6 +78,11 @@ export struct StackNavItem {
     count: int,
 }
 
+export struct ToolChipData {
+    name: string,
+    url: string,
+}
+
 export struct EditorCardItem {
     index: int,
     label: string,
@@ -158,15 +163,26 @@ export component StackOutlineIcon inherits Rectangle {
 
     property <bool> has_svg:
         root.stack == "React" || root.stack == "React Native" || root.stack == "Next.js"
+        || root.stack == "Nuxt" || root.stack == "Remix" || root.stack == "Expo"
         || root.stack == "TypeScript" || root.stack == "JavaScript" || root.stack == "Node.js"
+        || root.stack == "Express" || root.stack == "NestJS" || root.stack == "Fastify"
+        || root.stack == "Hono" || root.stack == "Tailwind CSS" || root.stack == "Tauri"
+        || root.stack == "Bun" || root.stack == "Deno"
         || root.stack == "Vue" || root.stack == "Angular" || root.stack == "Astro"
         || root.stack == "Svelte" || root.stack == "Vite" || root.stack == "Electron"
         || root.stack == "Rust" || root.stack == "Go" || root.stack == "Python"
-        || root.stack == "C++" || root.stack == "C" || root.stack == "Flutter"
-        || root.stack == "Dart" || root.stack == ".NET" || root.stack == "C#"
-        || root.stack == "Java" || root.stack == "Kotlin" || root.stack == "Swift"
-        || root.stack == "PHP" || root.stack == "Ruby" || root.stack == "Zig"
-        || root.stack == "Elixir" || root.stack == "Erlang" || root.stack == "Scala"
+        || root.stack == "Django" || root.stack == "FastAPI" || root.stack == "Flask"
+        || root.stack == "PyTorch" || root.stack == "C++" || root.stack == "Slint"
+        || root.stack == "Qt" || root.stack == "C" || root.stack == "Flutter"
+        || root.stack == "Dart" || root.stack == "Android" || root.stack == ".NET" || root.stack == "C#"
+        || root.stack == "Java" || root.stack == "Spring Boot" || root.stack == "Kotlin" || root.stack == "Swift"
+        || root.stack == "PHP" || root.stack == "Laravel" || root.stack == "Ruby" || root.stack == "Rails"
+        || root.stack == "Unity" || root.stack == "Unreal Engine" || root.stack == "Godot"
+        || root.stack == "Prisma" || root.stack == "Supabase" || root.stack == "Firebase"
+        || root.stack == "Vercel" || root.stack == "Netlify" || root.stack == "Cloudflare"
+        || root.stack == "Fly.io" || root.stack == "Convex"
+        || root.stack == "Docker" || root.stack == "Terraform"
+        || root.stack == "Zig" || root.stack == "Elixir" || root.stack == "Erlang" || root.stack == "Scala"
         || root.stack == "Haskell" || root.stack == "Lua" || root.stack == "Solidity"
         || root.stack == "GraphQL" || root.stack == "HTML" || root.stack == "CSS"
         || root.stack == "Shell" || root.stack == "Bash" || root.stack == "R"
@@ -184,9 +200,20 @@ export component StackOutlineIcon inherits Rectangle {
         colorize: root.icon_color;
         source: root.stack == "React" || root.stack == "React Native" ? @image-url("../assets/icons/react.svg")
             : root.stack == "Next.js" ? @image-url("../assets/icons/nextdotjs.svg")
+            : root.stack == "Nuxt" ? @image-url("../assets/icons/nuxt.svg")
+            : root.stack == "Remix" ? @image-url("../assets/icons/remix.svg")
+            : root.stack == "Expo" ? @image-url("../assets/icons/expo.svg")
             : root.stack == "TypeScript" ? @image-url("../assets/icons/typescript.svg")
             : root.stack == "JavaScript" ? @image-url("../assets/icons/javascript.svg")
             : root.stack == "Node.js" ? @image-url("../assets/icons/nodedotjs.svg")
+            : root.stack == "Express" ? @image-url("../assets/icons/express.svg")
+            : root.stack == "NestJS" ? @image-url("../assets/icons/nestjs.svg")
+            : root.stack == "Fastify" ? @image-url("../assets/icons/fastify.svg")
+            : root.stack == "Hono" ? @image-url("../assets/icons/hono.svg")
+            : root.stack == "Tailwind CSS" ? @image-url("../assets/icons/tailwindcss.svg")
+            : root.stack == "Tauri" ? @image-url("../assets/icons/tauri.svg")
+            : root.stack == "Bun" ? @image-url("../assets/icons/bun.svg")
+            : root.stack == "Deno" ? @image-url("../assets/icons/deno.svg")
             : root.stack == "Vue" ? @image-url("../assets/icons/vuedotjs.svg")
             : root.stack == "Angular" ? @image-url("../assets/icons/angular.svg")
             : root.stack == "Astro" ? @image-url("../assets/icons/astro.svg")
@@ -196,16 +223,39 @@ export component StackOutlineIcon inherits Rectangle {
             : root.stack == "Rust" ? @image-url("../assets/icons/rust.svg")
             : root.stack == "Go" ? @image-url("../assets/icons/go.svg")
             : root.stack == "Python" ? @image-url("../assets/icons/python.svg")
+            : root.stack == "Django" ? @image-url("../assets/icons/django.svg")
+            : root.stack == "FastAPI" ? @image-url("../assets/icons/fastapi.svg")
+            : root.stack == "Flask" ? @image-url("../assets/icons/flask.svg")
+            : root.stack == "PyTorch" ? @image-url("../assets/icons/pytorch.svg")
             : root.stack == "C++" ? @image-url("../assets/icons/cplusplus.svg")
+            : root.stack == "Slint" ? @image-url("../assets/icons/slint.svg")
+            : root.stack == "Qt" ? @image-url("../assets/icons/qt.svg")
             : root.stack == "C" ? @image-url("../assets/icons/c.svg")
             : root.stack == "Flutter" ? @image-url("../assets/icons/flutter.svg")
             : root.stack == "Dart" ? @image-url("../assets/icons/dart.svg")
+            : root.stack == "Android" ? @image-url("../assets/icons/android.svg")
             : root.stack == ".NET" || root.stack == "C#" ? @image-url("../assets/icons/dotnet.svg")
             : root.stack == "Java" ? @image-url("../assets/icons/openjdk.svg")
+            : root.stack == "Spring Boot" ? @image-url("../assets/icons/springboot.svg")
             : root.stack == "Kotlin" ? @image-url("../assets/icons/kotlin.svg")
             : root.stack == "Swift" ? @image-url("../assets/icons/swift.svg")
             : root.stack == "PHP" ? @image-url("../assets/icons/php.svg")
+            : root.stack == "Laravel" ? @image-url("../assets/icons/laravel.svg")
             : root.stack == "Ruby" ? @image-url("../assets/icons/ruby.svg")
+            : root.stack == "Rails" ? @image-url("../assets/icons/rubyonrails.svg")
+            : root.stack == "Unity" ? @image-url("../assets/icons/unity.svg")
+            : root.stack == "Unreal Engine" ? @image-url("../assets/icons/unrealengine.svg")
+            : root.stack == "Godot" ? @image-url("../assets/icons/godotengine.svg")
+            : root.stack == "Prisma" ? @image-url("../assets/icons/prisma.svg")
+            : root.stack == "Supabase" ? @image-url("../assets/icons/supabase.svg")
+            : root.stack == "Firebase" ? @image-url("../assets/icons/firebase.svg")
+            : root.stack == "Vercel" ? @image-url("../assets/icons/vercel.svg")
+            : root.stack == "Netlify" ? @image-url("../assets/icons/netlify.svg")
+            : root.stack == "Cloudflare" ? @image-url("../assets/icons/cloudflare.svg")
+            : root.stack == "Fly.io" ? @image-url("../assets/icons/flydotio.svg")
+            : root.stack == "Convex" ? @image-url("../assets/icons/convex.svg")
+            : root.stack == "Docker" ? @image-url("../assets/icons/docker.svg")
+            : root.stack == "Terraform" ? @image-url("../assets/icons/terraform.svg")
             : root.stack == "Zig" ? @image-url("../assets/icons/zig.svg")
             : root.stack == "Elixir" ? @image-url("../assets/icons/elixir.svg")
             : root.stack == "Erlang" ? @image-url("../assets/icons/erlang.svg")
@@ -246,8 +296,19 @@ export component StackBrandIcon inherits Rectangle {
         root.stack == "React" || root.stack == "React Native" ? #38BDF8
         : root.stack == "TypeScript" ? #3178C6
         : root.stack == "Next.js" ? #111111
+        : root.stack == "Nuxt" ? #00DC82
+        : root.stack == "Remix" ? #121212
+        : root.stack == "Expo" ? #1B1F23
         : root.stack == "JavaScript" ? #CA8A04
         : root.stack == "Node.js" ? #339933
+        : root.stack == "Express" ? #1A1D1F
+        : root.stack == "NestJS" ? #E0234E
+        : root.stack == "Fastify" ? #1A1D1F
+        : root.stack == "Hono" ? #E36002
+        : root.stack == "Tailwind CSS" ? #06B6D4
+        : root.stack == "Tauri" ? #24C8DB
+        : root.stack == "Bun" ? #14151A
+        : root.stack == "Deno" ? #121212
         : root.stack == "Vue" ? #41B883
         : root.stack == "Angular" ? #DD0031
         : root.stack == "Astro" ? #FF5D01
@@ -257,16 +318,39 @@ export component StackBrandIcon inherits Rectangle {
         : root.stack == "Rust" ? #CE412B
         : root.stack == "Go" ? #00ADD8
         : root.stack == "Python" ? #3776AB
+        : root.stack == "Django" ? #092E20
+        : root.stack == "FastAPI" ? #009688
+        : root.stack == "Flask" ? #1A1D1F
+        : root.stack == "PyTorch" ? #EE4C2C
         : root.stack == "C++" ? #00599C
+        : root.stack == "Slint" ? #2379F4
+        : root.stack == "Qt" ? #41CD52
         : root.stack == "C" ? #555555
         : root.stack == "Flutter" ? #02569B
         : root.stack == "Dart" ? #0175C2
+        : root.stack == "Android" ? #3DDC84
         : root.stack == ".NET" || root.stack == "C#" ? #512BD4
         : root.stack == "Java" ? #EA580C
+        : root.stack == "Spring Boot" ? #6DB33F
         : root.stack == "Kotlin" ? #7F52FF
         : root.stack == "Swift" ? #F05138
         : root.stack == "PHP" ? #777BB4
+        : root.stack == "Laravel" ? #FF2D20
         : root.stack == "Ruby" ? #CC342D
+        : root.stack == "Rails" ? #D30001
+        : root.stack == "Unity" ? #1A1D1F
+        : root.stack == "Unreal Engine" ? #0E1128
+        : root.stack == "Godot" ? #478CBF
+        : root.stack == "Prisma" ? #2D3748
+        : root.stack == "Supabase" ? #3ECF8E
+        : root.stack == "Firebase" ? #DD2C00
+        : root.stack == "Vercel" ? #111111
+        : root.stack == "Netlify" ? #00C7B7
+        : root.stack == "Cloudflare" ? #F38020
+        : root.stack == "Fly.io" ? #7B3FE4
+        : root.stack == "Convex" ? #EE342F
+        : root.stack == "Docker" ? #2496ED
+        : root.stack == "Terraform" ? #7B42BC
         : root.stack == "Zig" ? #EA8C15
         : root.stack == "Elixir" ? #6E4A7E
         : root.stack == "Erlang" ? #A90533

@@ -150,7 +150,13 @@ int main() {
         std::filesystem::create_directories(root / "projects" / name);
         std::ofstream marker(root / "projects" / name / "package.json");
         if (std::string(name) == "aperture-web") {
-            marker << R"({"description":"Local developer workspace organizer with instant stack detection and live Git status.","dependencies":{"react":"19","typescript":"5"}})";
+            marker << R"({"description":"Local developer workspace organizer with instant stack detection and live Git status.","dependencies":{"react":"19","typescript":"5","@supabase/supabase-js":"2"},"devDependencies":{"tailwindcss":"4","vite":"6"}})";
+            std::ofstream docker(root / "projects" / name / "Dockerfile");
+            docker << "FROM node:22-alpine\n";
+            std::ofstream envf(root / "projects" / name / ".env.local");
+            envf << "VITE_SUPABASE_URL=https://abcdefghijklmnop.supabase.co\n";
+            std::ofstream fbrc(root / "projects" / name / ".firebaserc");
+            fbrc << R"({"projects":{"default":"aperture-prod"}})";
         } else {
             marker << R"({"dependencies":{"react":"19"}})";
         }
@@ -202,6 +208,13 @@ int main() {
             CHECK(!row->running && !row->has_icon && text(row->default_action_name).empty());
         }
         CHECK(snapshot(*backend->surface, images / "native-grid.bmp"));
+        // Verify seamless full-height 2-column split (268px #151918 sidebar + #F8F8F7 right pane, zero top-left cutout)
+        {
+            const auto sb_top = corner_pixel(*backend->surface, 134, 2);
+            const auto pane_top_left = corner_pixel(*backend->surface, 270, 2);
+            CHECK(sb_top.r == 0x15 && sb_top.g == 0x19 && sb_top.b == 0x18);
+            CHECK(pane_top_left.r == 0xF8 && pane_top_left.g == 0xF8 && pane_top_left.b == 0xF7);
+        }
         // Tray hiding must go through Slint: its Windows backend invalidates
         // the entire software-rendered surface when it becomes visible again.
         CHECK(backend->surface->visible);
@@ -323,6 +336,19 @@ int main() {
         click(564.f, footer_y); // Open terminal button on Card 0
         CHECK(terminals_opened == 1 && opened == 1 && explorer_opened == 1);
 
+        // Frameless top-bar Maximize/Restore button toggle + unfocused icon dim check
+        CHECK(!app->get_window_maximized());
+        click(1212.f, 18.f);
+        CHECK(app->get_window_maximized() && app->window().is_maximized());
+        click(1212.f, 18.f);
+        CHECK(!app->get_window_maximized() && !app->window().is_maximized());
+        const auto focused_frame = frame_hash(*backend->surface);
+        app->set_window_focused(false);
+        settle(40);
+        CHECK(frame_hash(*backend->surface) != focused_frame);
+        app->set_window_focused(true);
+        settle(40);
+
         // Customize Modal open via Pencil icon on Card 0 top-right (680, card_top_y + 34) + backdrop fade animation
         const auto undimmed = corner_pixel(*backend->surface, 1275, 5).r;
         click(680.f, static_cast<float>(card_top_y + 34));
@@ -366,6 +392,15 @@ int main() {
         click(659.f, footer_y);
         CHECK(app->get_workspace_open() && opened == 1);
         settle();
+        // Companion utilities stay out of sidebar STACKS (only React + TypeScript) and appear inside the Actions drawer
+        // Linked cloud tools (Supabase, Firebase) carry real dashboard URLs; plain tools (Vite, Tailwind CSS, Docker) have empty URLs
+        CHECK(app->get_stack_counts()->row_count() == 2);
+        CHECK(app->get_workspace_tools()->row_count() == 5);
+        CHECK(text(app->get_workspace_tools()->row_data(0)->name) == "Supabase"
+            && text(app->get_workspace_tools()->row_data(0)->url) == "https://supabase.com/dashboard/project/abcdefghijklmnop");
+        CHECK(text(app->get_workspace_tools()->row_data(1)->name) == "Firebase"
+            && text(app->get_workspace_tools()->row_data(1)->url) == "https://console.firebase.google.com/project/aperture-prod/overview");
+        CHECK(text(app->get_workspace_tools()->row_data(2)->url).empty());
         CHECK(app->get_workspace_actions()->row_count() == 0);
         CHECK(snapshot(*backend->surface, images / "native-drawer-empty.bmp"));
         auto await_state = [&](auto predicate) {
@@ -459,13 +494,13 @@ int main() {
 
         // Test Dev Servers full page while server is actively streaming
         app->set_workspace_open(false);
-        click(134, 182); // Sidebar -> Dev Servers
+        click(134, 178); // Sidebar -> Dev Servers
         CHECK(app->get_active_section() == "servers");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
         // Test Bell Activity Popover + unread badge clears on click
         CHECK(app->get_unread_notification_count() > 0);
-        click(234, 40);
+        click(233, 35);
         CHECK(app->get_activity_open() && app->get_unread_notification_count() == 0);
         settle();
         CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
@@ -501,7 +536,7 @@ int main() {
             && config.project_actions.begin()->second.front().id == action_id);
 
         // Custom SVG image icon upload/reset + missing managed icon recovery via CustomizeModal
-        click(134, 94); // Back to All Projects
+        click(134, 90); // Back to All Projects
         settle();
         const auto icon_source = root / "custom icon.svg";
         { std::ofstream svg(icon_source); svg << R"(<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="10" fill="#b35a83"/></svg>)"; }
@@ -547,7 +582,7 @@ int main() {
         CHECK(!app->get_workspace_open());
 
         // List View switch & List Row interactions
-        click(974.f, 60.f); // Segmented switcher "List"
+        click(1024.f, 62.f); // Segmented switcher "List"
         CHECK(app->get_view_mode() == "list");
         CHECK(LauncherConfig::load(root / "settings.json").view_mode == "list");
         settle();
@@ -564,7 +599,7 @@ int main() {
         CHECK(app->get_pinned_count() == 0);
 
         // Watch Folders page + adding extra folder
-        click(134, 226); // Sidebar -> Watch Folders
+        click(134, 222); // Sidebar -> Watch Folders
         CHECK(app->get_active_section() == "folders");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-folders.bmp"));
@@ -589,7 +624,7 @@ int main() {
 
         // Settings / Preferences page + Custom Editor CRUD + Terminal + Windows Integrations
         controller.clear_toasts();
-        click(134, 270); // Sidebar -> Settings
+        click(134, 266); // Sidebar -> Settings
         CHECK(app->get_active_section() == "settings");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-settings.bmp"));
@@ -704,7 +739,7 @@ int main() {
         CHECK(!UiTestWindows::startup && !UiTestWindows::hotkey);
 
         // Return to All Projects via Sidebar nav
-        click(134, 94);
+        click(134, 90);
         CHECK(app->get_active_section() == "all");
 
         // Top-center Sonner 3-card toast stack: verify REAL enter animation, 3-card depth stacking, deduplication,
@@ -791,7 +826,7 @@ int main() {
         CHECK(app->get_unread_notification_count() > 0);
         controller.push_toast("Copied path", path, AppController::ToastKind::Success);
         CHECK(app->get_toasts()->row_count() == 1);
-        click(234, 40);
+        click(233, 35);
         CHECK(app->get_activity_open() && app->get_toasts()->row_count() == 0 && app->get_unread_notification_count() == 0);
         settle();
         CHECK(corner_pixel(*backend->surface, 1275, 5).r == undimmed);
@@ -896,10 +931,10 @@ int main() {
         for (const auto size : {slint::PhysicalSize({820, 580}), slint::PhysicalSize({960, 640}), slint::PhysicalSize({1440, 900})}) {
             backend->surface->set_size(size); settle();
             CHECK(snapshot(*backend->surface, images / ("native-resize-" + std::to_string(size.width) + ".bmp")));
-            click(134, 270);
+            click(134, 266);
             settle();
             CHECK(snapshot(*backend->surface, images / ("native-settings-" + std::to_string(size.width) + ".bmp")));
-            click(134, 94);
+            click(134, 90);
         }
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
         settle();
@@ -983,7 +1018,7 @@ int main() {
             CHECK(text(app->get_update_version()) == "9.9.0");
             CHECK(app->get_unread_notification_count() == unread_before + 1);
             CHECK(app->get_toasts()->row_count() == 1 && text(app->get_toasts()->row_data(0)->action_label) == "Update");
-            click(134, 270); // Navigate to Settings
+            click(134, 266); // Navigate to Settings
             CHECK(app->get_active_section() == "settings");
             settle();
             CHECK(snapshot(*backend->surface, images / "native-settings-update-available.bmp"));

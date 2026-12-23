@@ -414,11 +414,198 @@ int main() {
             "Reloaded auto_check_updates and last_update_check accurately");
     }
 
+    // ----------------------------------------------------
+    // Test 10: Extended Stack Detection (29 new stacks + false-positive guards)
+    // ----------------------------------------------------
+    std::cout << "\n[Test 10] Extended Stack Detection" << std::endl;
+    {
+        const auto stacks_root = test_root / "extended-stacks";
+        auto mk = [&](const std::string& name) {
+            const auto d = stacks_root / name;
+            std::filesystem::create_directories(d, ec);
+            return d;
+        };
+        auto write_f = [](const std::filesystem::path& p, const std::string& body) {
+            std::error_code f_ec;
+            std::filesystem::create_directories(p.parent_path(), f_ec);
+            std::ofstream out(p);
+            out << body;
+        };
+
+        // 1. Nuxt + Tailwind + Prisma + Supabase (unlinked -> plain!) + Bun + Docker
+        {
+            const auto d = mk("nuxt-saas");
+            write_f(d / "package.json", R"({"dependencies":{"nuxt":"^3.15.0","@prisma/client":"^6.0.0","@supabase/supabase-js":"^2.0.0"},"devDependencies":{"tailwindcss":"^4.0.0","typescript":"^5.7.0"}})");
+            write_f(d / "bun.lock", "");
+            write_f(d / "Dockerfile", "FROM oven/bun:1\n");
+            // Placeholder URL must be rejected so Supabase stays plain non-clickable!
+            write_f(d / ".env", "NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co\n");
+        }
+        // 1b. Linked Cloud Project (Supabase + Firebase + Vercel + Netlify + Cloudflare + Expo + Fly.io + Convex + Live Site)
+        {
+            const auto d = mk("cloud-linked");
+            write_f(d / "package.json", R"({"homepage":"https://launchdeck.app","dependencies":{"next":"15","react":"19","expo":"^52"}})");
+            write_f(d / ".env.local", "NEXT_PUBLIC_SUPABASE_URL=\"https://abcdefghijklmnop.supabase.co\"\nCONVEX_DEPLOYMENT=dev:happy-otter-123\n");
+            write_f(d / ".firebaserc", R"({"projects":{"default":"launchdeck-prod"}})");
+            write_f(d / ".vercel" / "project.json", R"({"projectId":"prj_12345","projectName":"launchdeck-web"})");
+            write_f(d / ".netlify" / "state.json", R"({"siteId":"site-abcdef-9876"})");
+            write_f(d / "wrangler.toml", "name = \"edge-worker\"\naccount_id = \"0123456789abcdef0123456789abcdef\"\n");
+            write_f(d / "app.json", R"({"expo":{"slug":"launchdeck","extra":{"eas":{"projectId":"12345678-aaaa-bbbb-cccc-1234567890ab"}}}})");
+            write_f(d / "fly.toml", "app = \"launchdeck-api\"\n");
+        }
+        // 2. Python FastAPI + PyTorch (and false-positive guard: "flashlight" must NOT trigger Flask)
+        {
+            const auto d = mk("ai-api");
+            write_f(d / "requirements.txt", "fastapi>=0.115.0\ntorch>=2.5.0\nflashlight-utils==1.0\n");
+        }
+        // 3. Python Django + Flask
+        {
+            const auto d = mk("py-web");
+            write_f(d / "pyproject.toml", "[project]\ndependencies = [\"django>=5.1\", \"flask>=3.0\"]\n");
+        }
+        // 4. Tauri + Rust + Slint
+        {
+            const auto d = mk("native-desktop");
+            write_f(d / "Cargo.toml", "[dependencies]\nslint = \"1.18\"\n");
+            write_f(d / "src-tauri" / "tauri.conf.json", "{}");
+        }
+        // 5. C++ Qt + Slint
+        {
+            const auto d = mk("cpp-gui");
+            write_f(d / "CMakeLists.txt", "find_package(Slint REQUIRED)\nfind_package(Qt6 REQUIRED)\n");
+        }
+        // 6. Laravel + Rails + Spring Boot + Android
+        {
+            const auto d = mk("laravel-shop");
+            write_f(d / "composer.json", R"({"require":{"laravel/framework":"^11.0"}})");
+        }
+        {
+            const auto d = mk("rails-blog");
+            write_f(d / "Gemfile", "gem 'rails', '~> 8.0'\n");
+        }
+        {
+            const auto d = mk("spring-svc");
+            write_f(d / "pom.xml", "<dependency><artifactId>spring-boot-starter-web</artifactId></dependency>");
+        }
+        {
+            const auto d = mk("android-app");
+            write_f(d / "build.gradle.kts", "plugins { id(\"com.android.application\") }\n");
+        }
+        // 7. Express + NestJS + Hono + Fastify + Expo + Remix + Deno + Firebase
+        {
+            const auto d = mk("js-backends");
+            write_f(d / "package.json", R"({"dependencies":{"express":"^4","@nestjs/core":"^10","hono":"^4","fastify":"^5","expo":"^52","@remix-run/react":"^2","firebase":"^11"}})");
+            write_f(d / "deno.json", "{}");
+        }
+        // 8. Game Engines & Infra (Unity, Unreal, Godot, Terraform)
+        {
+            const auto d = mk("unity-game");
+            std::filesystem::create_directories(d / "Assets", ec);
+            write_f(d / "ProjectSettings" / "ProjectVersion.txt", "m_EditorVersion: 6000.0\n");
+        }
+        {
+            const auto d = mk("unreal-game");
+            write_f(d / "MyGame.uproject", "{}");
+        }
+        {
+            const auto d = mk("godot-game");
+            write_f(d / "project.godot", "[application]\n");
+        }
+        {
+            const auto d = mk("infra-tf");
+            write_f(d / "main.tf", "terraform {}\n");
+        }
+        {
+            const auto d = mk("docker-only");
+            write_f(d / "Dockerfile", "FROM alpine:3.20\n");
+        }
+
+        LauncherConfig s_cfg = LauncherConfig::load(test_root / "stacks-settings.json");
+        s_cfg.projects_root = stacks_root.wstring();
+        ProjectManager spm(s_cfg);
+        auto find_proj = [&](const std::string& folder) -> const ProjectItem* {
+            for (const auto& p : spm.get_all_projects()) if (p.folder == folder) return &p;
+            return nullptr;
+        };
+        auto has_stack = [](const ProjectItem* p, const std::string& s) {
+            return p && std::find(p->stacks.begin(), p->stacks.end(), s) != p->stacks.end();
+        };
+        auto has_tool = [](const ProjectItem* p, const std::string& t) {
+            return p && std::any_of(p->tools.begin(), p->tools.end(), [&](const auto& x) { return x.name == t; });
+        };
+        auto tool_url = [](const ProjectItem* p, const std::string& t) -> std::string {
+            if (!p) return {};
+            for (const auto& x : p->tools) if (x.name == t) return x.url;
+            return {};
+        };
+
+        const auto* nuxt = find_proj("nuxt-saas");
+        TEST_ASSERT(nuxt && nuxt->type == "Nuxt" && has_stack(nuxt, "Nuxt") && has_stack(nuxt, "TypeScript")
+            && !has_stack(nuxt, "Tailwind CSS") && !has_stack(nuxt, "Prisma") && !has_stack(nuxt, "Supabase")
+            && !has_stack(nuxt, "Bun") && !has_stack(nuxt, "Docker"),
+            "Companion utilities stay out of core stacks (sidebar stays clean)");
+        TEST_ASSERT(has_tool(nuxt, "Tailwind CSS") && has_tool(nuxt, "Prisma") && has_tool(nuxt, "Supabase")
+            && has_tool(nuxt, "Bun") && has_tool(nuxt, "Docker"),
+            "Tailwind CSS, Prisma, Supabase, Bun, and Docker are recorded in item.tools for the Actions drawer");
+        TEST_ASSERT(tool_url(nuxt, "Supabase").empty() && tool_url(nuxt, "Tailwind CSS").empty()
+            && tool_url(nuxt, "Prisma").empty() && tool_url(nuxt, "Docker").empty(),
+            "Placeholder Supabase URL and non-cloud tools stay plain non-clickable (empty url)");
+        TEST_ASSERT(nuxt->stacks[0] == "Nuxt" && nuxt->stacks[1] == "TypeScript",
+            "Primary framework + language stay in slots 0 and 1");
+        TEST_ASSERT(spm.filter("supabase", "all").size() == 2,
+            "Search still finds projects by companion tools");
+
+        const auto* cl = find_proj("cloud-linked");
+        TEST_ASSERT(tool_url(cl, "Supabase") == "https://supabase.com/dashboard/project/abcdefghijklmnop", "Supabase project dashboard URL extracted");
+        TEST_ASSERT(tool_url(cl, "Firebase") == "https://console.firebase.google.com/project/launchdeck-prod/overview", "Firebase console URL extracted");
+        TEST_ASSERT(tool_url(cl, "Vercel") == "https://vercel.com/dashboard?search=launchdeck-web", "Vercel project search URL extracted");
+        TEST_ASSERT(tool_url(cl, "Netlify") == "https://app.netlify.com/sites/site-abcdef-9876", "Netlify site URL extracted");
+        TEST_ASSERT(tool_url(cl, "Cloudflare") == "https://dash.cloudflare.com/0123456789abcdef0123456789abcdef/workers/services/view/edge-worker", "Cloudflare worker dashboard URL extracted");
+        TEST_ASSERT(tool_url(cl, "Expo") == "https://expo.dev/projects/12345678-aaaa-bbbb-cccc-1234567890ab", "Expo EAS project URL extracted");
+        TEST_ASSERT(tool_url(cl, "Fly.io") == "https://fly.io/apps/launchdeck-api", "Fly.io app URL extracted");
+        TEST_ASSERT(tool_url(cl, "Convex") == "https://dashboard.convex.dev/d/happy-otter-123", "Convex deployment URL extracted");
+        TEST_ASSERT(tool_url(cl, "Live Site") == "https://launchdeck.app", "Live Site homepage URL extracted");
+
+        const auto* ai = find_proj("ai-api");
+        TEST_ASSERT(has_stack(ai, "Python") && has_stack(ai, "FastAPI") && has_stack(ai, "PyTorch") && !has_stack(ai, "Flask"),
+            "FastAPI + PyTorch detected without flashlight->Flask false positive");
+
+        const auto* pyw = find_proj("py-web");
+        TEST_ASSERT(has_stack(pyw, "Python") && has_stack(pyw, "Django") && has_stack(pyw, "Flask"),
+            "Django + Flask detected from pyproject.toml");
+
+        const auto* nd = find_proj("native-desktop");
+        TEST_ASSERT(has_stack(nd, "Rust") && has_stack(nd, "Slint") && has_stack(nd, "Tauri"),
+            "Rust + Slint + Tauri detected");
+
+        const auto* cg = find_proj("cpp-gui");
+        TEST_ASSERT(has_stack(cg, "C++") && has_stack(cg, "Slint") && has_stack(cg, "Qt"),
+            "C++ + Slint + Qt detected from CMakeLists.txt");
+
+        TEST_ASSERT(has_stack(find_proj("laravel-shop"), "Laravel") && has_stack(find_proj("laravel-shop"), "PHP"), "Laravel detected");
+        TEST_ASSERT(has_stack(find_proj("rails-blog"), "Rails") && has_stack(find_proj("rails-blog"), "Ruby"), "Rails detected");
+        TEST_ASSERT(has_stack(find_proj("spring-svc"), "Spring Boot") && has_stack(find_proj("spring-svc"), "Java"), "Spring Boot detected");
+        TEST_ASSERT(has_stack(find_proj("android-app"), "Android") && has_stack(find_proj("android-app"), "Kotlin"), "Android detected");
+
+        const auto* jb = find_proj("js-backends");
+        TEST_ASSERT(has_stack(jb, "Express") && has_stack(jb, "NestJS") && has_stack(jb, "Hono")
+            && has_stack(jb, "Fastify") && has_stack(jb, "Expo") && has_stack(jb, "Remix")
+            && has_stack(jb, "Deno") && has_tool(jb, "Firebase") && !has_stack(jb, "Firebase"),
+            "Express, NestJS, Hono, Fastify, Expo, Remix, Deno in stacks and Firebase in tools");
+
+        TEST_ASSERT(find_proj("unity-game") && find_proj("unity-game")->type == "Unity", "Unity detected");
+        TEST_ASSERT(find_proj("unreal-game") && find_proj("unreal-game")->type == "Unreal Engine", "Unreal Engine detected");
+        TEST_ASSERT(find_proj("godot-game") && find_proj("godot-game")->type == "Godot", "Godot detected");
+        TEST_ASSERT(find_proj("infra-tf") && find_proj("infra-tf")->type == "Terraform", "Terraform detected");
+        TEST_ASSERT(find_proj("docker-only") && find_proj("docker-only")->type == "Docker" && has_stack(find_proj("docker-only"), "Docker"),
+            "Standalone Docker-only repo still promotes Docker to primary stack");
+    }
+
     // Clean up temporary test files
     std::filesystem::remove_all(test_root, ec);
 
     std::cout << "\n========================================" << std::endl;
-    std::cout << "All 9 Test Suites Passed Successfully!" << std::endl;
+    std::cout << "All 10 Test Suites Passed Successfully!" << std::endl;
     std::cout << "========================================" << std::endl;
 
     return 0;

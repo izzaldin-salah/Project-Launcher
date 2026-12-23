@@ -59,13 +59,13 @@ function Resolve-Version {
         } elseif ($cmakeText -match 'project\s*\(\s*ProjectLauncher\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)') {
             $raw = $Matches[1]
         } else {
-            $raw = '1.5.2'
+            $raw = '1.5.3'
         }
     }
     if ($raw.StartsWith('v') -or $raw.StartsWith('V')) {
         $raw = $raw.Substring(1)
     }
-    $numeric = '1.5.2.0'
+    $numeric = '1.5.3.0'
     if ($raw -match '^([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?') {
         $rev = if ($Matches[4]) { $Matches[4] } else { '0' }
         $numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$rev"

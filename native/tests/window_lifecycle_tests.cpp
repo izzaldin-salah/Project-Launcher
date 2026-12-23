@@ -72,7 +72,15 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
             result = 1; slint::quit_event_loop();
         };
         driver.start(slint::TimerMode::Repeated, std::chrono::milliseconds(10), [&] {
-            if (std::chrono::steady_clock::now() > deadline) { fail("window lifecycle timed out"); return; }
+            if (std::chrono::steady_clock::now() > deadline) {
+                wchar_t cur_title[256] = {};
+                const auto cur_hwnd = app->window().win32_hwnd();
+                if (cur_hwnd) GetWindowTextW(cur_hwnd, cur_title, 256);
+                std::cerr << "  diag: IsWindowVisible=" << (cur_hwnd ? IsWindowVisible(cur_hwnd) : -1)
+                          << " slint_visible=" << app->window().is_visible()
+                          << " title=" << Win32Utils::to_utf8(cur_title) << '\n';
+                fail("window lifecycle timed out"); return;
+            }
             const auto hwnd = app->window().win32_hwnd();
             if (!hwnd) { fail("native HWND missing"); return; }
             if (phase == 0) {
@@ -94,6 +102,7 @@ int run_scenario(Scenario scenario, const std::filesystem::path& root) {
                     PostMessageW(hwnd, WM_CLOSE, 0, 0);
                     phase = 6; // Only the production close handler may exit now.
                 } else {
+                    app->set_window_title(Win32Utils::to_utf8(title).c_str());
                     SetWindowTextW(hwnd, title.c_str());
                     if (startup) {
                         if (IsWindowVisible(hwnd)) { fail("startup did not hide to a usable tray"); return; }

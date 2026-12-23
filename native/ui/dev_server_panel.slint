@@ -1,9 +1,9 @@
 import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ScrollView, ComboBox } from "std-widgets.slint";
-import { ProjectData, ActionData, RunningProcessItem, ProjectIconView } from "components.slint";
+import { ProjectData, ActionData, RunningProcessItem, ProjectIconView, StackBrandIcon, ToolChipData } from "components.slint";
 import {
-    CloseIcon, GlobeIcon, GitHubIcon, PlusIcon, PlayIcon, TerminalIcon,
+    CloseIcon, GlobeIcon, GitHubIcon, ExternalLinkIcon, PlusIcon, PlayIcon, TerminalIcon,
     CopyIcon, CheckIcon, RotateCcwIcon, PencilIcon, TrashIcon
 } from "icons.slint";
 
@@ -22,6 +22,7 @@ export component DevServerBody inherits VerticalLayout {
     in property <string> git_label: "";
     in property <string> git_remote_url: "";
     in property <string> git_remote_label: "";
+    in property <[ToolChipData]> project_tools: [];
     in property <[ActionData]> actions: [];
 
     in-out property <bool> editor_open: false;
@@ -833,6 +834,7 @@ export component DevServerDrawer inherits Rectangle {
     in property <string> git_label: "";
     in property <string> git_remote_url: "";
     in property <string> git_remote_label: "";
+    in property <[ToolChipData]> project_tools: [];
     in property <[ActionData]> actions: [];
 
     in-out property <bool> editor_open: false;
@@ -988,6 +990,103 @@ export component DevServerDrawer inherits Rectangle {
                         close-touch := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { root.close_drawer(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Subtle companion tools & project dashboard links bar (clickable ↗ only when a project URL is found on disk)
+        if root.project_tools.length > 0 : Rectangle {
+            height: 40px;
+            background: Theme.tint-soft;
+
+            Rectangle {
+                x: 0px;
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border-subtle;
+            }
+
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 20px;
+                spacing: 8px;
+                alignment: start;
+
+                Text {
+                    text: "Tools";
+                    font-family: Theme.font-sans;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: Theme.ink-faint;
+                    vertical-alignment: center;
+                }
+
+                Flickable {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    height: 24px;
+                    y: (parent.height - self.height) / 2;
+                    content-width: max(self.width, tools-row.preferred-width);
+                    content-height: 24px;
+
+                    tools-row := HorizontalLayout {
+                        height: 24px;
+                        spacing: 6px;
+                        alignment: start;
+
+                        for tool in root.project_tools : Rectangle {
+                            property <bool> is_linked: tool.url != "";
+                            width: t-chip.preferred-width;
+                            height: 24px;
+                            border-radius: 6px;
+                            background: is_linked && t-touch.has-hover ? Theme.subtle : #FFFFFF;
+                            border-width: 1px;
+                            border-color: is_linked && t-touch.has-hover ? Theme.border-hover : Theme.border;
+                            animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                            t-chip := HorizontalLayout {
+                                padding-left: 7px;
+                                padding-right: is_linked ? 7px : 8px;
+                                spacing: 5px;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    if tool.name == "Live Site" : GlobeIcon {
+                                        icon_size: 12px;
+                                        icon_color: is_linked && t-touch.has-hover ? Theme.link : Theme.ink-secondary;
+                                    }
+                                    if tool.name != "Live Site" : StackBrandIcon {
+                                        stack: tool.name;
+                                        icon_size: 12px;
+                                    }
+                                }
+
+                                Text {
+                                    text: tool.name;
+                                    font-family: Theme.font-sans;
+                                    font-size: 11.5px;
+                                    font-weight: 500;
+                                    color: is_linked && t-touch.has-hover ? Theme.link : Theme.ink-secondary;
+                                    vertical-alignment: center;
+                                }
+
+                                if is_linked : VerticalLayout {
+                                    alignment: center;
+                                    ExternalLinkIcon {
+                                        icon_size: 10px;
+                                        icon_color: t-touch.has-hover ? Theme.link : Theme.ink-faint;
+                                    }
+                                }
+                            }
+
+                            t-touch := TouchArea {
+                                enabled: is_linked;
+                                mouse-cursor: pointer;
+                                clicked => { root.open_browser(tool.url); }
+                            }
                         }
                     }
                 }
