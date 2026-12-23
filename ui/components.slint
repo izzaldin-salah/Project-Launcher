@@ -1,0 +1,496 @@
+import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
+import {
+    FolderCodeIcon, GlobeIcon, CpuIcon, LayersIcon, RocketIcon, TerminalIcon,
+    DatabaseIcon, BoxIcon, ShieldIcon, FlameIcon, CompassIcon, Code2Icon, SmartphoneIcon
+} from "icons.slint";
+
+export struct ProjectData {
+    id: int,
+    name: string,
+    folder: string,
+    short_path: string,
+    path: string,
+    description: string,
+    project_type: string,
+    stacks_label: string,
+    primary_stack: string,
+    secondary_stack: string,
+    color: color,
+    initial: string,
+    preset_icon: string,
+    pinned: bool,
+    updated: string,
+    tag: string,
+    custom_icon: image,
+    has_icon: bool,
+    git_label: string,
+    git_branch: string,
+    git_dirty_text: string,
+    git_changed_count: int,
+    git_changed: bool,
+    git_is_repo: bool,
+    git_remote_url: string,
+    git_remote_label: string,
+    running: bool,
+    run_label: string,
+    running_action_id: string,
+    default_action_name: string,
+}
+
+export struct ActionData {
+    id: string,
+    name: string,
+    command: string,
+    status: string,
+    active: bool,
+    managed: bool,
+    stopping: bool,
+    detected: bool,
+    url: string,
+}
+
+export struct RunningProcessItem {
+    project_path: string,
+    project_name: string,
+    action_id: string,
+    script_name: string,
+    pid_label: string,
+    url: string,
+    command: string,
+}
+
+export struct WatchedFolderData {
+    path: string,
+    is_primary: bool,
+    exists: bool,
+    project_count: int,
+}
+
+export struct ActivityEventData {
+    label: string,
+    detail: string,
+    timestamp: string,
+}
+
+export struct StackNavItem {
+    name: string,
+    count: int,
+}
+
+export struct ToolChipData {
+    name: string,
+    url: string,
+}
+
+export struct EditorCardItem {
+    index: int,
+    label: string,
+    hint: string,
+    available: bool,
+    is_custom: bool,
+    icon_id: string,
+}
+
+export struct OnboardingFolderItem {
+    path: string,
+    repo_count: int,
+}
+
+export struct FolderBrowserEntry {
+    name: string,
+    path: string,
+    subtitle: string,
+}
+
+export struct OnboardingEditorOption {
+    id: string,
+    label: string,
+    icon_id: string,
+    available: bool,
+}
+
+export struct ToastData {
+    id: int,
+    title: string,
+    detail: string,
+    detail_mono: bool,
+    variant: string,       // "default", "success", "warning", "error", "info"
+    action_label: string,
+    cancel_label: string,
+    duration_ms: int,      // 2400 default, 3600 error, 4500 actionable
+    entered: bool,
+    exiting: bool,
+    generation: int,
+    stack_depth: int,      // 0 = front/newest, 1 = behind, 2 = deepest visible
+}
+
+export component EditorLogoBadge inherits Rectangle {
+    in property <string> icon_id: "custom";
+    in property <bool> available: true;
+    in property <bool> selected: false;
+
+    width: 44px;
+    height: 44px;
+    border-radius: Theme.radius-subcard;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent-amber-border : Theme.border;
+
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 26px;
+        height: 26px;
+        image-fit: contain;
+        opacity: root.available ? 1.0 : 0.42;
+        source: root.icon_id == "vscode" ? @image-url("../assets/icons/editors/ide-vscode.svg")
+            : (root.icon_id == "antigravity" ? @image-url("../assets/icons/editors/ide-antigravity.svg")
+            : (root.icon_id == "cursor" ? @image-url("../assets/icons/editors/ide-cursor.svg")
+            : (root.icon_id == "zed" ? @image-url("../assets/icons/editors/ide-zed.svg")
+            : (root.icon_id == "system" ? @image-url("../assets/icons/editors/ide-system.svg")
+            : @image-url("../assets/icons/editors/ide-custom.svg")))));
+    }
+}
+
+export component StackOutlineIcon inherits Rectangle {
+    in property <string> stack;
+    in property <brush> icon_color: #FFFFFFA6;
+    in property <length> icon_size: 16px;
+    width: root.icon_size;
+    height: root.icon_size;
+    background: transparent;
+
+    property <bool> has_svg:
+        root.stack == "React" || root.stack == "React Native" || root.stack == "Next.js"
+        || root.stack == "Nuxt" || root.stack == "Remix" || root.stack == "Expo"
+        || root.stack == "TypeScript" || root.stack == "JavaScript" || root.stack == "Node.js"
+        || root.stack == "Express" || root.stack == "NestJS" || root.stack == "Fastify"
+        || root.stack == "Hono" || root.stack == "Tailwind CSS" || root.stack == "Tauri"
+        || root.stack == "Bun" || root.stack == "Deno"
+        || root.stack == "Vue" || root.stack == "Angular" || root.stack == "Astro"
+        || root.stack == "Svelte" || root.stack == "Vite" || root.stack == "Electron"
+        || root.stack == "Rust" || root.stack == "Go" || root.stack == "Python"
+        || root.stack == "Django" || root.stack == "FastAPI" || root.stack == "Flask"
+        || root.stack == "PyTorch" || root.stack == "C++" || root.stack == "Slint"
+        || root.stack == "Qt" || root.stack == "C" || root.stack == "Flutter"
+        || root.stack == "Dart" || root.stack == "Android" || root.stack == ".NET" || root.stack == "C#"
+        || root.stack == "Java" || root.stack == "Spring Boot" || root.stack == "Kotlin" || root.stack == "Swift"
+        || root.stack == "PHP" || root.stack == "Laravel" || root.stack == "Ruby" || root.stack == "Rails"
+        || root.stack == "Unity" || root.stack == "Unreal Engine" || root.stack == "Godot"
+        || root.stack == "Prisma" || root.stack == "Supabase" || root.stack == "Firebase"
+        || root.stack == "Vercel" || root.stack == "Netlify" || root.stack == "Cloudflare"
+        || root.stack == "Fly.io" || root.stack == "Convex"
+        || root.stack == "Docker" || root.stack == "Terraform"
+        || root.stack == "Zig" || root.stack == "Elixir" || root.stack == "Erlang" || root.stack == "Scala"
+        || root.stack == "Haskell" || root.stack == "Lua" || root.stack == "Solidity"
+        || root.stack == "GraphQL" || root.stack == "HTML" || root.stack == "CSS"
+        || root.stack == "Shell" || root.stack == "Bash" || root.stack == "R"
+        || root.stack == "Julia" || root.stack == "Perl" || root.stack == "Nim"
+        || root.stack == "Clojure" || root.stack == "OCaml" || root.stack == "F#"
+        || root.stack == "Fortran" || root.stack == "Groovy" || root.stack == "WebAssembly"
+        || root.stack == "Markdown";
+
+    if root.has_svg : Image {
+        x: 0px;
+        y: 0px;
+        width: root.icon_size;
+        height: root.icon_size;
+        image-fit: contain;
+        colorize: root.icon_color;
+        source: root.stack == "React" || root.stack == "React Native" ? @image-url("../assets/icons/stacks/react.svg")
+            : root.stack == "Next.js" ? @image-url("../assets/icons/stacks/nextdotjs.svg")
+            : root.stack == "Nuxt" ? @image-url("../assets/icons/stacks/nuxt.svg")
+            : root.stack == "Remix" ? @image-url("../assets/icons/stacks/remix.svg")
+            : root.stack == "Expo" ? @image-url("../assets/icons/stacks/expo.svg")
+            : root.stack == "TypeScript" ? @image-url("../assets/icons/stacks/typescript.svg")
+            : root.stack == "JavaScript" ? @image-url("../assets/icons/stacks/javascript.svg")
+            : root.stack == "Node.js" ? @image-url("../assets/icons/stacks/nodedotjs.svg")
+            : root.stack == "Express" ? @image-url("../assets/icons/stacks/express.svg")
+            : root.stack == "NestJS" ? @image-url("../assets/icons/stacks/nestjs.svg")
+            : root.stack == "Fastify" ? @image-url("../assets/icons/stacks/fastify.svg")
+            : root.stack == "Hono" ? @image-url("../assets/icons/stacks/hono.svg")
+            : root.stack == "Tailwind CSS" ? @image-url("../assets/icons/stacks/tailwindcss.svg")
+            : root.stack == "Tauri" ? @image-url("../assets/icons/stacks/tauri.svg")
+            : root.stack == "Bun" ? @image-url("../assets/icons/stacks/bun.svg")
+            : root.stack == "Deno" ? @image-url("../assets/icons/stacks/deno.svg")
+            : root.stack == "Vue" ? @image-url("../assets/icons/stacks/vuedotjs.svg")
+            : root.stack == "Angular" ? @image-url("../assets/icons/stacks/angular.svg")
+            : root.stack == "Astro" ? @image-url("../assets/icons/stacks/astro.svg")
+            : root.stack == "Svelte" ? @image-url("../assets/icons/stacks/svelte.svg")
+            : root.stack == "Vite" ? @image-url("../assets/icons/stacks/vite.svg")
+            : root.stack == "Electron" ? @image-url("../assets/icons/stacks/electron.svg")
+            : root.stack == "Rust" ? @image-url("../assets/icons/stacks/rust.svg")
+            : root.stack == "Go" ? @image-url("../assets/icons/stacks/go.svg")
+            : root.stack == "Python" ? @image-url("../assets/icons/stacks/python.svg")
+            : root.stack == "Django" ? @image-url("../assets/icons/stacks/django.svg")
+            : root.stack == "FastAPI" ? @image-url("../assets/icons/stacks/fastapi.svg")
+            : root.stack == "Flask" ? @image-url("../assets/icons/stacks/flask.svg")
+            : root.stack == "PyTorch" ? @image-url("../assets/icons/stacks/pytorch.svg")
+            : root.stack == "C++" ? @image-url("../assets/icons/stacks/cplusplus.svg")
+            : root.stack == "Slint" ? @image-url("../assets/icons/stacks/slint.svg")
+            : root.stack == "Qt" ? @image-url("../assets/icons/stacks/qt.svg")
+            : root.stack == "C" ? @image-url("../assets/icons/stacks/c.svg")
+            : root.stack == "Flutter" ? @image-url("../assets/icons/stacks/flutter.svg")
+            : root.stack == "Dart" ? @image-url("../assets/icons/stacks/dart.svg")
+            : root.stack == "Android" ? @image-url("../assets/icons/stacks/android.svg")
+            : root.stack == ".NET" || root.stack == "C#" ? @image-url("../assets/icons/stacks/dotnet.svg")
+            : root.stack == "Java" ? @image-url("../assets/icons/stacks/openjdk.svg")
+            : root.stack == "Spring Boot" ? @image-url("../assets/icons/stacks/springboot.svg")
+            : root.stack == "Kotlin" ? @image-url("../assets/icons/stacks/kotlin.svg")
+            : root.stack == "Swift" ? @image-url("../assets/icons/stacks/swift.svg")
+            : root.stack == "PHP" ? @image-url("../assets/icons/stacks/php.svg")
+            : root.stack == "Laravel" ? @image-url("../assets/icons/stacks/laravel.svg")
+            : root.stack == "Ruby" ? @image-url("../assets/icons/stacks/ruby.svg")
+            : root.stack == "Rails" ? @image-url("../assets/icons/stacks/rubyonrails.svg")
+            : root.stack == "Unity" ? @image-url("../assets/icons/stacks/unity.svg")
+            : root.stack == "Unreal Engine" ? @image-url("../assets/icons/stacks/unrealengine.svg")
+            : root.stack == "Godot" ? @image-url("../assets/icons/stacks/godotengine.svg")
+            : root.stack == "Prisma" ? @image-url("../assets/icons/stacks/prisma.svg")
+            : root.stack == "Supabase" ? @image-url("../assets/icons/stacks/supabase.svg")
+            : root.stack == "Firebase" ? @image-url("../assets/icons/stacks/firebase.svg")
+            : root.stack == "Vercel" ? @image-url("../assets/icons/stacks/vercel.svg")
+            : root.stack == "Netlify" ? @image-url("../assets/icons/stacks/netlify.svg")
+            : root.stack == "Cloudflare" ? @image-url("../assets/icons/stacks/cloudflare.svg")
+            : root.stack == "Fly.io" ? @image-url("../assets/icons/stacks/flydotio.svg")
+            : root.stack == "Convex" ? @image-url("../assets/icons/stacks/convex.svg")
+            : root.stack == "Docker" ? @image-url("../assets/icons/stacks/docker.svg")
+            : root.stack == "Terraform" ? @image-url("../assets/icons/stacks/terraform.svg")
+            : root.stack == "Zig" ? @image-url("../assets/icons/stacks/zig.svg")
+            : root.stack == "Elixir" ? @image-url("../assets/icons/stacks/elixir.svg")
+            : root.stack == "Erlang" ? @image-url("../assets/icons/stacks/erlang.svg")
+            : root.stack == "Scala" ? @image-url("../assets/icons/stacks/scala.svg")
+            : root.stack == "Haskell" ? @image-url("../assets/icons/stacks/haskell.svg")
+            : root.stack == "Lua" ? @image-url("../assets/icons/stacks/lua.svg")
+            : root.stack == "Solidity" ? @image-url("../assets/icons/stacks/solidity.svg")
+            : root.stack == "GraphQL" ? @image-url("../assets/icons/stacks/graphql.svg")
+            : root.stack == "HTML" ? @image-url("../assets/icons/stacks/html5.svg")
+            : root.stack == "CSS" ? @image-url("../assets/icons/stacks/css.svg")
+            : root.stack == "Shell" || root.stack == "Bash" ? @image-url("../assets/icons/stacks/gnubash.svg")
+            : root.stack == "R" ? @image-url("../assets/icons/stacks/r.svg")
+            : root.stack == "Julia" ? @image-url("../assets/icons/stacks/julia.svg")
+            : root.stack == "Perl" ? @image-url("../assets/icons/stacks/perl.svg")
+            : root.stack == "Nim" ? @image-url("../assets/icons/stacks/nim.svg")
+            : root.stack == "Clojure" ? @image-url("../assets/icons/stacks/clojure.svg")
+            : root.stack == "OCaml" ? @image-url("../assets/icons/stacks/ocaml.svg")
+            : root.stack == "F#" ? @image-url("../assets/icons/stacks/fsharp.svg")
+            : root.stack == "Fortran" ? @image-url("../assets/icons/stacks/fortran.svg")
+            : root.stack == "Groovy" ? @image-url("../assets/icons/stacks/apachegroovy.svg")
+            : root.stack == "WebAssembly" ? @image-url("../assets/icons/stacks/webassembly.svg")
+            : @image-url("../assets/icons/stacks/markdown.svg");
+    }
+
+    if !root.has_svg : Code2Icon {
+        x: 0px; y: 0px; icon_size: root.icon_size; stroke_w: 1.7px; icon_color: root.icon_color;
+    }
+}
+
+export component StackBrandIcon inherits Rectangle {
+    in property <string> stack;
+    in property <length> icon_size: 15px;
+    width: root.icon_size;
+    height: root.icon_size;
+    background: transparent;
+
+    property <color> brand_color:
+        root.stack == "React" || root.stack == "React Native" ? #38BDF8
+        : root.stack == "TypeScript" ? #3178C6
+        : root.stack == "Next.js" ? #111111
+        : root.stack == "Nuxt" ? #00DC82
+        : root.stack == "Remix" ? #121212
+        : root.stack == "Expo" ? #1B1F23
+        : root.stack == "JavaScript" ? #CA8A04
+        : root.stack == "Node.js" ? #339933
+        : root.stack == "Express" ? #1A1D1F
+        : root.stack == "NestJS" ? #E0234E
+        : root.stack == "Fastify" ? #1A1D1F
+        : root.stack == "Hono" ? #E36002
+        : root.stack == "Tailwind CSS" ? #06B6D4
+        : root.stack == "Tauri" ? #24C8DB
+        : root.stack == "Bun" ? #14151A
+        : root.stack == "Deno" ? #121212
+        : root.stack == "Vue" ? #41B883
+        : root.stack == "Angular" ? #DD0031
+        : root.stack == "Astro" ? #FF5D01
+        : root.stack == "Svelte" ? #FF3E00
+        : root.stack == "Vite" ? #646CFF
+        : root.stack == "Electron" ? #47848F
+        : root.stack == "Rust" ? #CE412B
+        : root.stack == "Go" ? #00ADD8
+        : root.stack == "Python" ? #3776AB
+        : root.stack == "Django" ? #092E20
+        : root.stack == "FastAPI" ? #009688
+        : root.stack == "Flask" ? #1A1D1F
+        : root.stack == "PyTorch" ? #EE4C2C
+        : root.stack == "C++" ? #00599C
+        : root.stack == "Slint" ? #2379F4
+        : root.stack == "Qt" ? #41CD52
+        : root.stack == "C" ? #555555
+        : root.stack == "Flutter" ? #02569B
+        : root.stack == "Dart" ? #0175C2
+        : root.stack == "Android" ? #3DDC84
+        : root.stack == ".NET" || root.stack == "C#" ? #512BD4
+        : root.stack == "Java" ? #EA580C
+        : root.stack == "Spring Boot" ? #6DB33F
+        : root.stack == "Kotlin" ? #7F52FF
+        : root.stack == "Swift" ? #F05138
+        : root.stack == "PHP" ? #777BB4
+        : root.stack == "Laravel" ? #FF2D20
+        : root.stack == "Ruby" ? #CC342D
+        : root.stack == "Rails" ? #D30001
+        : root.stack == "Unity" ? #1A1D1F
+        : root.stack == "Unreal Engine" ? #0E1128
+        : root.stack == "Godot" ? #478CBF
+        : root.stack == "Prisma" ? #2D3748
+        : root.stack == "Supabase" ? #3ECF8E
+        : root.stack == "Firebase" ? #DD2C00
+        : root.stack == "Vercel" ? #111111
+        : root.stack == "Netlify" ? #00C7B7
+        : root.stack == "Cloudflare" ? #F38020
+        : root.stack == "Fly.io" ? #7B3FE4
+        : root.stack == "Convex" ? #EE342F
+        : root.stack == "Docker" ? #2496ED
+        : root.stack == "Terraform" ? #7B42BC
+        : root.stack == "Zig" ? #EA8C15
+        : root.stack == "Elixir" ? #6E4A7E
+        : root.stack == "Erlang" ? #A90533
+        : root.stack == "Scala" ? #DC322F
+        : root.stack == "Haskell" ? #5D4F85
+        : root.stack == "Lua" ? #2C2D72
+        : root.stack == "Solidity" ? #363636
+        : root.stack == "GraphQL" ? #E10098
+        : root.stack == "HTML" ? #E34F26
+        : root.stack == "CSS" ? #1572B6
+        : root.stack == "Shell" || root.stack == "Bash" ? #4EAA25
+        : root.stack == "R" ? #276DC3
+        : root.stack == "Julia" ? #9558B2
+        : root.stack == "Perl" ? #39457E
+        : root.stack == "Nim" ? #CA8A04
+        : root.stack == "Clojure" ? #5881D8
+        : root.stack == "OCaml" ? #EC6813
+        : root.stack == "F#" ? #378BBA
+        : root.stack == "Fortran" ? #734F96
+        : root.stack == "Groovy" ? #4298B8
+        : root.stack == "WebAssembly" ? #654FF0
+        : root.stack == "Markdown" ? Theme.ink
+        : Theme.ink-muted;
+
+    if root.stack != "" && root.stack != "Folder" : StackOutlineIcon {
+        x: 0px;
+        y: 0px;
+        stack: root.stack;
+        icon_size: root.icon_size;
+        icon_color: root.brand_color;
+    }
+
+    if root.stack == "" || root.stack == "Folder" : FolderCodeIcon {
+        x: 0px;
+        y: 0px;
+        icon_size: root.icon_size;
+        stroke_w: 1.7px;
+        icon_color: Theme.ink-muted;
+    }
+}
+
+export component PresetGlyph inherits Rectangle {
+    in property <string> icon_id;
+    in property <brush> glyph_color;
+    in property <length> glyph_size: 18px;
+    width: root.glyph_size;
+    height: root.glyph_size;
+    background: transparent;
+
+    if root.icon_id == "folder" : FolderCodeIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "globe" : GlobeIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "cpu" : CpuIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "layers" : LayersIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "rocket" : RocketIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "terminal" : TerminalIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "database" : DatabaseIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "box" : BoxIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "shield" : ShieldIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "flame" : FlameIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "compass" : CompassIcon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+    if root.icon_id == "code" : Code2Icon { icon_size: root.glyph_size; stroke_w: 1.9px; icon_color: root.glyph_color; }
+}
+
+export component ProjectIconView inherits Rectangle {
+    in property <color> accent: #1A2423;
+    in property <string> initial: "PR";
+    in property <string> preset_icon: "";
+    in property <image> custom_image;
+    in property <bool> has_icon: false;
+    in property <string> size_mode: "md"; // "sm" (32), "md" (40), "lg" (48)
+
+    width: root.size_mode == "sm" ? 32px : (root.size_mode == "lg" ? 48px : 40px);
+    height: root.width;
+    border-radius: root.size_mode == "sm" ? Theme.radius-control : Theme.radius-subcard;
+    border-width: 1px;
+    border-color: #0000000F;
+    background: root.has_icon ? #FFFFFF : root.accent.with-alpha(0.08);
+    clip: true;
+
+    property <bool> is_builtin_preset:
+        root.preset_icon == "folder" || root.preset_icon == "globe" || root.preset_icon == "cpu" ||
+        root.preset_icon == "layers" || root.preset_icon == "rocket" || root.preset_icon == "terminal" ||
+        root.preset_icon == "database" || root.preset_icon == "box" || root.preset_icon == "shield" ||
+        root.preset_icon == "flame" || root.preset_icon == "compass" || root.preset_icon == "code";
+
+    if root.has_icon : Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.custom_image;
+        image-fit: cover;
+    }
+
+    if !root.has_icon && root.is_builtin_preset : PresetGlyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon_id: root.preset_icon;
+        glyph_color: root.accent;
+        glyph_size: root.size_mode == "sm" ? 15px : (root.size_mode == "lg" ? 22px : 18px);
+    }
+
+    if !root.has_icon && !root.is_builtin_preset : Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.preset_icon != "" ? root.preset_icon : root.initial;
+        color: root.accent;
+        font-family: root.preset_icon != "" ? Theme.font-sans : Theme.font-mono;
+        font-size: root.size_mode == "sm" ? 11.5px : (root.size_mode == "lg" ? 15px : 13px);
+        font-weight: root.preset_icon != "" ? 700 : 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component DarkToggleSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Theme.primary : Theme.border-control;
+    animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
+
+    Rectangle {
+        x: root.checked ? 22px : 2px;
+        y: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: #0000001A;
+        animate x { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: Motion.ease-in-out; }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}

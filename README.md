@@ -1,0 +1,77 @@
+# Launchdeck
+
+Fast, lightweight native Windows 10/11 (x64) desktop project launcher built with **C++20** and **Slint** — zero Electron, WebView2, or Node.js runtime overhead (~20 MB RAM, 0% idle CPU).
+
+## Download
+
+Grab the latest Windows x64 installer (`Launchdeck-Setup-Windows-x64.exe`) and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/izzaldin-salah/Project-Launcher/releases/latest).
+
+- Per-user install (no admin privileges required)
+- Automatically installs the Visual C++ runtime if missing
+- Built-in in-app updater with SHA-256 verification
+
+## Features
+
+- **Instant project discovery & live watching:** Watches your primary `PROJECTS` root plus any additional folders with real-time filesystem updates.
+- **80+ tech stacks & companion tool links:** Detects languages, frameworks, and game engines for cards and sidebar filtering, plus companion cloud tools (Supabase, Firebase, Vercel, Netlify, Cloudflare, Expo, Fly.io, Convex) with automatic dashboard links extracted from local project config files.
+- **Git awareness:** Live branch, dirty working tree status, Dirty-first sorting, and one-click GitHub/GitLab remote open.
+- **Dev servers & Quick Actions drawer:** Run, stop, and stream logs from local scripts with automatic localhost URL detection.
+- **Working Now pinning & sorting:** Pin active repos, sort by **Recent**, **A–Z**, or **Dirty**, and search instantaneously (`Ctrl+K`).
+- **Native Windows integration:** Frameless rounded window chrome, system tray minimize, configurable global hotkey, launch at startup, and custom IDE/terminal presets (VS Code, Cursor, Zed, Antigravity IDE, or custom `.exe`).
+
+## Project Structure
+
+```text
+├── .github/                  # Windows CI and automated release workflows
+├── assets/
+│   ├── fonts/                # Embedded IBM Plex Sans & Mono fonts + OFL license
+│   ├── icons/
+│   │   ├── editors/          # IDE & terminal icons
+│   │   ├── stacks/           # 80 Simple Icons tech-stack SVGs
+│   │   └── ui/               # Interface & window-control SVGs
+│   ├── app.ico
+│   └── favicon.svg
+├── installer/                # Inno Setup 6 installer script (launchdeck.iss)
+├── scripts/                  # Dev watcher, staging, and installer build scripts
+├── src/                      # C++20 application, scanner, Git, process & updater modules
+├── tests/                    # 15 CTest suites (unit, Git, process, terminal, UI & lifecycle)
+├── third_party/              # Vendored nlohmann/json header
+├── ui/                       # Slint desktop UI views & components
+├── app.rc                    # Windows executable icon & version metadata
+└── CMakeLists.txt
+```
+
+## Building from Source (Windows x64)
+
+### Prerequisites
+- Windows 10/11 x64
+- [Slint C++ SDK 1.18+](https://github.com/slint-ui/slint/releases)
+- MSYS2 UCRT64 (`mingw-w64-ucrt-x86_64-gcc`, `cmake`, `ninja`) or MSVC 2022
+- Optional: [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build `Launchdeck-Setup-Windows-x64.exe`
+
+### Configure, Build, and Test
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER=g++.exe `
+  -DSlint_DIR="C:/path/to/slint/lib/cmake/Slint"
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+### Fast Local Dev Loop
+
+```powershell
+./scripts/dev.ps1 -Watch
+```
+
+### Build Windows Installer
+
+```powershell
+./scripts/build-installer.ps1 -BuildDirectory build -DownloadVCRedist
+```
+
+## Licenses
+
+- Embedded IBM Plex fonts are licensed under the SIL Open Font License (`assets/fonts/OFL-IBMPlex.txt`).
+- Slint licensing applies: https://slint.dev/license/.

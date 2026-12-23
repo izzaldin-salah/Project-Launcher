@@ -1,0 +1,78 @@
+import "../assets/fonts/IBMPlexSans-Regular.ttf";
+import "../assets/fonts/IBMPlexSans-Medium.ttf";
+import "../assets/fonts/IBMPlexSans-SemiBold.ttf";
+import "../assets/fonts/IBMPlexSans-Bold.ttf";
+import "../assets/fonts/IBMPlexMono-Regular.ttf";
+import "../assets/fonts/IBMPlexMono-Medium.ttf";
+import "../assets/fonts/IBMPlexMono-SemiBold.ttf";
+
+export global Theme {
+    out property <string> font-sans: "IBM Plex Sans";
+    out property <string> font-mono: "IBM Plex Mono";
+
+    // Apple-style concentric corner-radius scale
+    out property <length> radius-card: 14px;
+    out property <length> radius-toast: 12px;
+    out property <length> radius-subcard: 10px;
+    out property <length> radius-control: 8px;
+    out property <length> radius-icon: 6px;
+
+    // Option 3: Spruce + One Refined Amber — unified color system
+    // Dark Spruce chrome & primary actions
+    out property <color> sidebar-top: #1A2423;
+    out property <color> sidebar-mid: #151F1E;
+    out property <color> sidebar-bottom: #111919;
+    out property <color> dark-inset: #141D1D;
+    out property <color> primary: #1A2423;
+    out property <color> primary-hover: #263433;
+    out property <color> scrim-base: #0B1211;
+    out property <color> shadow-base: #0F1817;
+
+    // Electric Lime spark (reserved for dark Spruce surfaces)
+    out property <color> spark: #B8F230;
+    out property <color> spark-hover: #C8F752;
+    out property <color> spark-ink: #111919;
+
+    // Unified warm-spruce neutral light surfaces
+    out property <color> canvas: #F8F8F7;
+    out property <color> surface: #FFFFFF;
+    out property <color> subtle: #F2F3F2;
+    out property <color> subtle-hover: #E8EAE9;
+    out property <color> tint-soft: #F5F6F5;
+
+    // Unified neutral borders & hairlines
+    out property <color> border: #E3E5E4;
+    out property <color> border-subtle: #ECEEED;
+    out property <color> border-control: #D5D9D7;
+    out property <color> border-hover: #C4C9C7;
+    out property <color> border-dashed: #CFD4D2;
+
+    // Unified text inks
+    out property <color> ink: #161E1D;
+    out property <color> ink-secondary: #505A58;
+    out property <color> ink-muted: #697371;
+    out property <color> ink-faint: #7D8785;
+    out property <color> ink-placeholder: #96A09E;
+
+    // One refined Amber accent (pinned cards, selected editor, dirty Git, warnings)
+    out property <color> accent-amber: #D97706;
+    out property <color> accent-amber-ink: #B45309;
+    out property <color> accent-amber-bg: #FEF7E7;
+    out property <color> accent-amber-tint: #FFFCF4;
+    out property <color> accent-amber-border: #F5DEB3;
+
+    // Semantic status colors
+    out property <color> success: #15803D;
+    out property <color> success-dot: #16A34A;
+    out property <color> success-bg: #ECFDF3;
+    out property <color> success-bg-hover: #DCFCE7;
+    out property <color> success-border: #BBF7D0;
+
+    out property <color> danger: #DC2626;
+    out property <color> danger-ink: #B91C1C;
+    out property <color> danger-bg: #FEF2F2;
+    out property <color> danger-bg-hover: #FEE2E2;
+    out property <color> danger-border: #FECACA;
+
+    out property <color> link: #2563EB;
+}

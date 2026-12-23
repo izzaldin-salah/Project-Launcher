@@ -1,0 +1,1769 @@
+import { ScrollView } from "std-widgets.slint";
+import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
+
+import {
+    ProjectData, ActionData, RunningProcessItem, WatchedFolderData,
+    ActivityEventData, StackNavItem, ToolChipData, EditorCardItem,
+    OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption, ToastData
+} from "components.slint";
+import {
+    SearchIcon,
+    CloseIcon, WinMinimizeIcon, WinMaximizeIcon, WinRestoreIcon, WinCloseIcon
+} from "icons.slint";
+import { Sidebar } from "sidebar.slint";
+import { WorkingNowCard } from "working_now_card.slint";
+import { GridProjectCard, ListProjectRow } from "project_card.slint";
+import { DevServerBody, DevServerDrawer } from "dev_server_panel.slint";
+import { WatchFoldersView } from "watch_folders_view.slint";
+import { SettingsView } from "settings_view.slint";
+import { CustomizeModal } from "customize_modal.slint";
+import { OnboardingModal } from "onboarding_modal.slint";
+import { ActivityPopover } from "activity_popover.slint";
+import { TrayOverlay } from "tray_overlay.slint";
+import { ToastStack } from "toast_stack.slint";
+
+component HeaderToolbar inherits HorizontalLayout {
+    in-out property <string> view_mode: "grid";
+    in property <bool> is_refreshing: false;
+    callback view_mode_changed(string);
+    callback refresh_clicked();
+    callback add_folder_clicked();
+
+    height: 38px;
+    spacing: 8px;
+
+    // Grid | List Segmented Switcher
+    Rectangle {
+        width: seg-row.preferred-width;
+        height: 38px;
+        border-radius: Theme.radius-subcard;
+        background: Theme.subtle;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        seg-row := HorizontalLayout {
+            padding: 4px;
+            spacing: 2px;
+
+            Rectangle {
+                width: g-row.preferred-width;
+                height: 30px;
+                border-radius: Theme.radius-icon;
+                background: root.view_mode == "grid" ? #FFFFFF : transparent;
+                border-width: root.view_mode == "grid" ? 1px : 0px;
+                border-color: Theme.border-control;
+                animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
+
+                g-row := HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px;
+                    Text {
+                        text: "Grid"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500;
+                        color: root.view_mode == "grid" ? Theme.ink : Theme.ink-muted;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.view_mode = "grid"; root.view_mode_changed("grid"); }
+                }
+            }
+
+            Rectangle {
+                width: l-row.preferred-width;
+                height: 30px;
+                border-radius: Theme.radius-icon;
+                background: root.view_mode == "list" ? #FFFFFF : transparent;
+                border-width: root.view_mode == "list" ? 1px : 0px;
+                border-color: Theme.border-control;
+                animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
+
+                l-row := HorizontalLayout {
+                    padding-left: 14px; padding-right: 14px;
+                    Text {
+                        text: "List"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500;
+                        color: root.view_mode == "list" ? Theme.ink : Theme.ink-muted;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.view_mode = "list"; root.view_mode_changed("list"); }
+                }
+            }
+        }
+    }
+
+    // Rescan Button
+    Rectangle {
+        width: rsc-row.preferred-width;
+        height: 38px;
+        border-radius: Theme.radius-subcard;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: root.is_refreshing ? Theme.accent-amber : (rsc-t.has-hover ? Theme.border-hover : Theme.border);
+        animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+        rsc-row := HorizontalLayout {
+            padding-left: 15px; padding-right: 15px;
+            Text {
+                text: root.is_refreshing ? "Scanning…" : "Rescan";
+                font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.ink; vertical-alignment: center;
+            }
+        }
+        rsc-t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.refresh_clicked(); }
+        }
+    }
+
+    // Add Folder Button
+    Rectangle {
+        width: addf-row.preferred-width;
+        height: 38px;
+        y: addf-t.pressed && Motion.enabled ? 1px : 0px;
+        border-radius: Theme.radius-subcard;
+        background: addf-t.has-hover ? Theme.primary-hover : Theme.primary;
+        animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+        animate y { duration: Motion.press-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+        addf-row := HorizontalLayout {
+            padding-left: 16px; padding-right: 16px;
+            Text { text: "Add Folder"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
+        }
+        addf-t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.add_folder_clicked(); }
+        }
+    }
+}
+
+component ProjectSearchBar inherits HorizontalLayout {
+    in-out property <string> query: "";
+    in property <string> active_stack: "All";
+    in-out property <string> sort_mode: "name";
+    in property <int> visible_count: 0;
+    in property <int> total_count: 0;
+    in property <int> focus_nonce: 0;
+    in-out property <bool> pending_focus: false;
+
+    callback query_changed(string);
+    callback sort_mode_changed(string);
+    callback clear_stack_filter();
+
+    changed focus_nonce => {
+        search-in.focus();
+        root.pending_focus = false;
+    }
+
+    init => {
+        if (root.pending_focus) {
+            search-in.focus();
+            root.pending_focus = false;
+        }
+    }
+
+    height: 42px;
+    spacing: 10px;
+
+    // Full-width Search Input (matches Working now width edge-to-edge)
+    Rectangle {
+        horizontal-stretch: 1;
+        min-width: 180px;
+        height: 42px;
+        border-radius: Theme.radius-subcard;
+        background: #FFFFFF;
+        border-width: 1px;
+        border-color: search-in.has-focus ? Theme.primary : (search-hover.has-hover ? Theme.border-hover : Theme.border);
+        animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+        search-hover := TouchArea {
+            mouse-cursor: text;
+            clicked => { search-in.focus(); }
+        }
+
+        SearchIcon {
+            x: 15px;
+            y: (parent.height - self.height) / 2;
+            icon_size: 15px;
+            stroke_w: 1.8px;
+            icon_color: search-in.has-focus ? Theme.ink : Theme.ink-faint;
+        }
+
+        if root.query == "" : Text {
+            x: 40px;
+            y: 0px;
+            width: parent.width - 102px;
+            height: parent.height;
+            text: "Search projects…";
+            color: Theme.ink-placeholder;
+            font-family: Theme.font-sans;
+            font-size: 13.5px;
+            font-weight: 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        search-in := TextInput {
+            x: 40px;
+            y: 0px;
+            width: parent.width - (root.query != "" ? 76px : 102px);
+            height: parent.height;
+            text <=> root.query;
+            color: Theme.ink;
+            font-family: Theme.font-sans;
+            font-size: 13.5px;
+            font-weight: 400;
+            vertical-alignment: center;
+            single-line: true;
+            edited => { root.query_changed(self.text); }
+        }
+
+        if root.query != "" : Rectangle {
+            x: parent.width - 30px;
+            y: (parent.height - self.height) / 2;
+            width: 22px;
+            height: 22px;
+            border-radius: Theme.radius-icon;
+            background: clr-t.has-hover ? Theme.subtle : transparent;
+            animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+            CloseIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                icon_size: 13px;
+                icon_color: clr-t.has-hover ? Theme.ink : Theme.ink-muted;
+            }
+
+            clr-t := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.query = "";
+                    root.query_changed("");
+                    search-in.focus();
+                }
+            }
+        }
+
+        if root.query == "" : Rectangle {
+            x: parent.width - self.width - 12px;
+            y: (parent.height - self.height) / 2;
+            width: kbd-t.preferred-width + 12px;
+            height: 22px;
+            border-radius: Theme.radius-icon;
+            background: Theme.subtle;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            kbd-t := Text {
+                text: "Ctrl K";
+                color: Theme.ink-muted;
+                font-family: Theme.font-sans;
+                font-size: 11px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Compact Sort Segmented Control (Recent | A–Z | Dirty) right beside Search
+    Rectangle {
+        width: sort-row.preferred-width;
+        height: 42px;
+        border-radius: Theme.radius-subcard;
+        background: Theme.subtle;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        sort-row := HorizontalLayout {
+            padding: 3px;
+            spacing: 2px;
+
+            Rectangle {
+                width: s-rec-txt.preferred-width + 18px;
+                height: 34px;
+                border-radius: 7px;
+                background: root.sort_mode == "recent" ? #FFFFFF : (s-rec-t.has-hover ? Theme.subtle-hover : transparent);
+                border-width: root.sort_mode == "recent" ? 1px : 0px;
+                border-color: Theme.border-control;
+                animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                s-rec-txt := Text {
+                    text: "Recent";
+                    font-family: Theme.font-sans;
+                    font-size: 12.5px;
+                    font-weight: root.sort_mode == "recent" ? 600 : 500;
+                    color: root.sort_mode == "recent" ? Theme.ink : Theme.ink-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                s-rec-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.sort_mode = "recent";
+                        root.sort_mode_changed("recent");
+                    }
+                }
+            }
+
+            Rectangle {
+                width: s-az-txt.preferred-width + 18px;
+                height: 34px;
+                border-radius: 7px;
+                background: root.sort_mode == "name" ? #FFFFFF : (s-az-t.has-hover ? Theme.subtle-hover : transparent);
+                border-width: root.sort_mode == "name" ? 1px : 0px;
+                border-color: Theme.border-control;
+                animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                s-az-txt := Text {
+                    text: "A–Z";
+                    font-family: Theme.font-sans;
+                    font-size: 12.5px;
+                    font-weight: root.sort_mode == "name" ? 600 : 500;
+                    color: root.sort_mode == "name" ? Theme.ink : Theme.ink-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                s-az-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.sort_mode = "name";
+                        root.sort_mode_changed("name");
+                    }
+                }
+            }
+
+            Rectangle {
+                width: s-dir-txt.preferred-width + 18px;
+                height: 34px;
+                border-radius: 7px;
+                background: root.sort_mode == "dirty" ? #FFFFFF : (s-dir-t.has-hover ? Theme.subtle-hover : transparent);
+                border-width: root.sort_mode == "dirty" ? 1px : 0px;
+                border-color: Theme.border-control;
+                animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                s-dir-txt := Text {
+                    text: "Dirty";
+                    font-family: Theme.font-sans;
+                    font-size: 12.5px;
+                    font-weight: root.sort_mode == "dirty" ? 600 : 500;
+                    color: root.sort_mode == "dirty" ? Theme.accent-amber-ink : Theme.ink-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                s-dir-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.sort_mode = "dirty";
+                        root.sort_mode_changed("dirty");
+                    }
+                }
+            }
+        }
+    }
+
+    // Active sidebar stack filter indicator with one-click reset
+    if root.active_stack != "All" : VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: st-chip.preferred-width;
+            height: 32px;
+            border-radius: Theme.radius-control;
+            background: st-clr.has-hover ? Theme.primary-hover : Theme.primary;
+            animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+            st-chip := HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 9px;
+                spacing: 6px;
+                Text {
+                    text: root.active_stack == "Dirty" ? "Dirty Git" : root.active_stack;
+                    font-family: Theme.font-sans;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    color: #FFFFFF;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    CloseIcon {
+                        icon_size: 12px;
+                        icon_color: #FFFFFFCC;
+                    }
+                }
+            }
+
+            st-clr := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clear_stack_filter(); }
+            }
+        }
+    }
+
+    if root.query != "" || root.active_stack != "All" : Text {
+        text: "Showing " + root.visible_count + " of " + root.total_count;
+        font-family: Theme.font-sans;
+        font-size: 12.5px;
+        font-weight: 400;
+        color: Theme.ink-faint;
+        vertical-alignment: center;
+    }
+}
+
+component FramelessTopBar inherits Rectangle {
+    in property <bool> window_focused: true;
+    in property <bool> window_maximized: false;
+    callback minimize_clicked();
+    callback maximize_clicked();
+    callback close_clicked();
+
+    height: 36px;
+    background: Theme.canvas;
+
+    TouchArea {
+        double-clicked => { root.maximize_clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        alignment: end;
+        spacing: 2px;
+
+        // Minimize (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: min-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: min-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: min-t.pressed ? #DFE2E0 : (min-t.has-hover ? #EAECEB : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    WinMinimizeIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (min-t.has-hover || min-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                min-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.minimize_clicked(); }
+                }
+            }
+        }
+
+        // Maximize / Restore (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: max-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: max-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: max-t.pressed ? #DFE2E0 : (max-t.has-hover ? #EAECEB : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    if !root.window_maximized : WinMaximizeIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (max-t.has-hover || max-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                    if root.window_maximized : WinRestoreIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (max-t.has-hover || max-t.pressed) ? #151918 : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                max-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.maximize_clicked(); }
+                }
+            }
+        }
+
+        // Close (40x26, rounded 7px)
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 26px;
+                background: transparent;
+
+                Rectangle {
+                    width: cls-t.pressed && Motion.enabled ? 38px : 40px;
+                    height: cls-t.pressed && Motion.enabled ? 24px : 26px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 7px;
+                    background: cls-t.pressed ? #BD3030 : (cls-t.has-hover ? #D63B3B : transparent);
+                    animate background { duration: 150ms; enabled: Motion.enabled; easing: ease; }
+
+                    WinCloseIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon_size: 12px;
+                        icon_color: (cls-t.has-hover || cls-t.pressed) ? #FFFFFF : (root.window_focused ? #6A726F : #A8B0AD);
+                    }
+                }
+
+                cls-t := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close_clicked(); }
+                }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in-out property <string> window_title: "Launchdeck";
+    title: root.window_title;
+    icon: @image-url("../assets/favicon.svg");
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 820px;
+    min-height: 580px;
+    background: #151918;
+    default-font-family: Theme.font-sans;
+    in-out property <bool> motion_enabled <=> Motion.enabled;
+    in-out property <bool> window_focused: true;
+    in-out property <bool> window_maximized: false;
+
+    // Navigation & Filtering State
+    in-out property <string> active_section: "all"; // "all", "working", "servers", "folders", "settings"
+    in-out property <string> stack_filter: "All";   // "All", "Dirty", or stack name
+    in-out property <string> view_mode: "grid";     // "grid", "list"
+    in-out property <string> sort_mode: "name";     // "recent", "name", "dirty"
+    in-out property <string> search_query: "";
+
+    // Workspace & Project Models
+    in property <[ProjectData]> visible_projects: [];
+    in property <[ProjectData]> working_projects: [];
+    in property <[StackNavItem]> stack_counts: [];
+    in property <[RunningProcessItem]> running_processes: [];
+    in property <[WatchedFolderData]> watched_folders: [];
+    in property <[ActivityEventData]> activity_events: [];
+    in property <int> all_count: 0;
+    in property <int> pinned_count: 0;
+    in property <int> dirty_count: 0;
+    in property <int> watched_folder_count: 1;
+
+    // Metadata / Profile Status
+    in property <string> user_name: "Alex Doe";
+    in property <string> user_initials: "AD";
+    in property <string> watching_dir_display: "Documents\\PROJECTS";
+    in property <string> watching_dir_name: "PROJECTS";
+    in property <string> watching_dir_parent: "Documents";
+    in property <string> watching_dir_full: "";
+    in property <bool> monitoring_active: false;
+    in property <string> monitor_status: "Starting directory monitor…";
+    in property <string> last_checked: "Not scanned yet";
+    in property <bool> is_refreshing: false;
+
+    // Editor & Windows Integration State
+    in property <string> default_ide: "Visual Studio Code";
+    in property <string> short_editor_label: "VS Code";
+    in property <[EditorCardItem]> editor_cards: [];
+    in property <[string]> editor_labels: [];
+    in property <int> editor_index: 0;
+    in property <bool> custom_selected: false;
+    in-out property <string> custom_name: "";
+    in-out property <string> custom_executable: "";
+    in-out property <string> custom_arguments: "";
+    in-out property <string> terminal_shell: "powershell";
+    in-out property <string> terminal_executable: "";
+    in-out property <string> terminal_arguments: "";
+    in-out property <bool> startup_enabled: false;
+    in-out property <bool> global_shortcut_enabled: true;
+    in-out property <string> global_shortcut_keys: "Ctrl+Shift+P";
+    in-out property <bool> recording_shortcut: false;
+    in-out property <string> shortcut_error: "";
+    in-out property <bool> tray_enabled: true;
+    in-out property <bool> animations_enabled: true;
+    in-out property <bool> auto_check_updates: true;
+    in property <string> app_version: "1.5.3";
+    out property <length> main_scroll_y: main-scroll.content-y;
+    in-out property <bool> fps_overlay_visible: false;
+    in property <string> fps_label: "-- FPS";
+    in property <int> fps_value: 60;
+    in-out property <bool> smooth_scroll_enabled: true;
+    callback frame_rendered();
+    in property <string> update_state: "idle";
+    in property <string> update_version: "";
+    in property <string> update_size_label: "";
+    in property <string> update_status_text: "";
+    in property <int> update_progress: 0;
+    in property <bool> update_is_installed: true;
+
+    // Drawer / Active Dev Server Panel State
+    in-out property <bool> workspace_open: false;
+    in-out property <string> workspace_path: "";
+    in-out property <string> workspace_name: "";
+    in-out property <string> workspace_folder: "";
+    in-out property <string> workspace_type: "";
+    in-out property <color> workspace_color: Theme.primary;
+    in-out property <string> workspace_initial: "PR";
+    in-out property <string> workspace_preset_icon: "";
+    in-out property <string> workspace_git: "";
+    in-out property <string> workspace_git_error: "";
+    in-out property <string> workspace_git_remote_url: "";
+    in-out property <string> workspace_git_remote_label: "";
+    in-out property <[ToolChipData]> workspace_tools: [];
+    in-out property <image> workspace_icon;
+    in-out property <bool> workspace_has_icon: false;
+    in-out property <bool> workspace_icon_assigned: false;
+    in-out property <string> workspace_icon_note: "";
+    in-out property <[ActionData]> workspace_actions: [];
+    in-out property <bool> action_editor_open: false;
+    in-out property <string> draft_id: "";
+    in-out property <string> draft_name: "";
+    in-out property <string> draft_command: "";
+    in-out property <string> draft_directory: "";
+    in-out property <string> draft_url: "";
+    in-out property <bool> draft_managed: true;
+    in-out property <bool> draft_server: true;
+    in-out property <string> selected_action_id: "";
+    in-out property <string> selected_action_name: "";
+    in-out property <string> selected_action_command: "";
+    in-out property <string> selected_action_status: "";
+    in-out property <bool> selected_action_active: false;
+    in-out property <string> selected_action_output: "";
+    in-out property <string> selected_action_note: "";
+    in-out property <[string]> action_urls: [];
+    in-out property <int> action_url_index: -1;
+    in-out property <string> selected_action_url: "";
+
+    // Popovers, Modals, Overlays & Toast
+    in-out property <bool> activity_open: false;
+    in-out property <int> unread_notification_count: 0;
+    in-out property <bool> customize_modal_open: false;
+    in-out property <string> customize_project_path: "";
+    in-out property <string> customize_project_folder: "";
+    in-out property <string> customize_nickname_val: "";
+    in-out property <string> customize_preset_icon: "folder";
+    in-out property <string> customize_custom_symbol: "";
+    in-out property <color> customize_color: Theme.primary;
+    in-out property <string> customize_color_hex: "#1A2423";
+    in property <image> customize_custom_image;
+    in property <bool> customize_has_image: false;
+    in-out property <bool> tray_overlay_open: false;
+
+    // First-Run Onboarding Modal State
+    in-out property <bool> onboarding_open: false;
+    in-out property <int> onboarding_step: 1;
+    in-out property <int> onboarding_max_step: 1;
+    in property <[OnboardingFolderItem]> onboarding_folders: [];
+    in-out property <bool> onboarding_picker_open: false;
+    in property <string> onboarding_picker_path: "";
+    in property <bool> onboarding_picker_can_up: true;
+    in property <[FolderBrowserEntry]> onboarding_picker_entries: [];
+    in-out property <string> onboarding_picker_selected: "";
+    in property <[OnboardingEditorOption]> onboarding_editors: [];
+    in-out property <string> onboarding_editor_id: "vscode";
+    in-out property <string> onboarding_custom_editor: "";
+    in-out property <string> onboarding_terminal_id: "powershell";
+    in-out property <string> onboarding_custom_terminal: "";
+
+    in-out property <string> copied_project_path: "";
+    in-out property <string> launched_project_path: "";
+    in property <[ToastData]> toasts: [];
+    in-out property <string> toast_message: "";
+    in-out property <string> toast_detail: "";
+    in-out property <string> toast_type: "";
+    in-out property <bool> toast_visible: false;
+
+    // C++ Callbacks
+    callback search_changed(string);
+    callback section_changed(string);
+    callback stack_filter_changed(string);
+    callback view_mode_changed(string);
+    callback sort_mode_changed(string);
+    callback toggle_pin(string);
+    callback copy_path(string);
+    callback open_in_explorer(string);
+    callback open_project(string);
+    callback open_terminal(string);
+    callback open_git_remote(string);
+    callback refresh_clicked();
+    callback change_projects_directory();
+    callback add_project_clicked();
+    callback add_folder_path(string);
+    callback remove_folder_path(string);
+    callback editor_selection_changed(int);
+    callback browse_editor();
+    callback save_editor();
+    callback remove_editor();
+    callback detect_editors();
+    callback startup_toggled(bool);
+    callback global_shortcut_toggled(bool);
+    callback global_shortcut_recording_changed(bool);
+    callback global_shortcut_recorded(bool, bool, bool, string);
+    callback global_shortcut_reset();
+    callback tray_toggled(bool);
+    callback animations_toggled(bool);
+    callback minimize_to_tray_requested();
+    callback terminal_shell_changed(string);
+    callback browse_terminal();
+    callback save_terminal();
+    callback reset_terminal();
+    callback open_onboarding();
+    callback onboarding_open_picker();
+    callback onboarding_picker_navigate(string);
+    callback onboarding_picker_go_up();
+    callback onboarding_picker_confirm(string);
+    callback onboarding_browse_folder();
+    callback onboarding_remove_folder(int);
+    callback onboarding_detect_editors();
+    callback onboarding_editor_unavailable(string);
+    callback onboarding_browse_custom_editor();
+    callback onboarding_browse_custom_terminal();
+    callback onboarding_skip();
+    callback onboarding_finish();
+    callback open_customize_modal(string);
+    callback save_customization(string, string, string, string);
+    callback reset_customization(string);
+    callback choose_project_icon_for(string);
+    callback reset_project_icon_for(string);
+    callback open_workspace(string);
+    callback close_workspace();
+    callback select_server_project(string);
+    callback start_primary_script(string);
+    callback stop_project_action(string, string);
+    callback new_action();
+    callback edit_action(string);
+    callback delete_action(string);
+    callback select_action(string);
+    callback save_action();
+    callback browse_action_directory();
+    callback run_action(string);
+    callback stop_action(string);
+    callback clear_action_logs();
+    callback select_action_url(int);
+    callback open_external_url(string);
+    callback copy_external_url(string);
+    callback refresh_project_git();
+    callback dismiss_toast(int);
+    callback dismiss_front_toast();
+    callback toast_action_clicked(int);
+    callback notification_center_opened();
+    callback clear_activity_events();
+    callback auto_check_updates_toggled(bool);
+    callback check_for_updates();
+    callback download_and_install_update();
+    callback cancel_update_download();
+    callback open_update_release_notes();
+    callback window_minimize_clicked();
+    callback window_maximize_clicked();
+    callback window_close_clicked();
+
+    // Dynamic responsive grid columns sized for max 404px x 224px cards
+    property <length> canvas_width: root.width - 268px;
+    property <length> page_pad_x: root.canvas_width < 720px ? 24px : 44px;
+    property <int> grid_cols: root.canvas_width >= 1140px ? 3 : (root.canvas_width >= 720px ? 2 : 1);
+    property <bool> wide_cards: true;
+    property <int> search_focus_nonce: 0;
+    property <bool> pending_search_focus: false;
+
+    // Header copy per section
+    property <string> header_title:
+        root.active_section == "working" ? "Working Now" :
+        root.active_section == "servers" ? "Dev Servers" :
+        root.active_section == "folders" ? "Watch Folders" :
+        root.active_section == "settings" ? "Preferences" :
+        "All Projects";
+
+    // Hybrid smooth scroll state (touchpad -> 1:1 native, notched mouse wheel -> velocity-continuous exponential glide)
+    property <bool> scroll_wheel_active: false;
+    property <bool> scroll_has_prev_tick: false;
+    property <float> scroll_prev_tick_ms: 0.0;
+    property <float> scroll_pos_y: 0.0;
+    property <float> scroll_target_y: 0.0;
+    property <length> scroll_last_driven_y: 0px;
+    property <bool> scroll_touchpad_gesture: false;
+
+    function reset_main_scroll() {
+        root.scroll_wheel_active = false;
+        root.scroll_has_prev_tick = false;
+        root.scroll_touchpad_gesture = false;
+        touchpad-cooldown-timer.running = false;
+        main-scroll.content-y = 0px;
+        root.scroll_pos_y = 0.0;
+        root.scroll_target_y = 0.0;
+        root.scroll_last_driven_y = 0px;
+    }
+
+    function step_hybrid_scroll(now_ms: float) {
+        if (!root.scroll_wheel_active || !Motion.enabled || !root.smooth_scroll_enabled) {
+            root.scroll_wheel_active = false;
+            root.scroll_has_prev_tick = false;
+            return;
+        }
+        if (!root.scroll_has_prev_tick) {
+            root.scroll_prev_tick_ms = now_ms;
+            root.scroll_has_prev_tick = true;
+            return;
+        }
+        root.scroll_target_y = clamp(root.scroll_target_y, main-scroll.min_scroll_y / 1px, 0.0);
+        if (Math.abs(root.scroll_target_y - root.scroll_pos_y) < 0.5) {
+            root.scroll_pos_y = root.scroll_target_y;
+            root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+            main-scroll.content-y = root.scroll_last_driven_y;
+            root.scroll_wheel_active = false;
+            root.scroll_has_prev_tick = false;
+            return;
+        }
+        root.scroll_pos_y = root.scroll_pos_y + (root.scroll_target_y - root.scroll_pos_y)
+            * (1.0 - Math.exp(-18.0 * clamp((now_ms - root.scroll_prev_tick_ms) / 1000.0, 0.001, 0.05)));
+        root.scroll_prev_tick_ms = now_ms;
+        root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+        main-scroll.content-y = root.scroll_last_driven_y;
+    }
+
+    forward-focus: key-handler;
+
+    key-handler := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if (root.recording_shortcut) {
+                return reject;
+            }
+            if (event.text == Key.F12 || (event.modifiers.control && event.modifiers.shift && (event.text == "f" || event.text == "F"))) {
+                root.fps_overlay_visible = !root.fps_overlay_visible;
+                return accept;
+            }
+            if (event.modifiers.control && !event.modifiers.shift && (event.text == "k" || event.text == "K")) {
+                root.tray_overlay_open = false;
+                if (root.active_section != "all" && root.active_section != "working") {
+                    root.pending_search_focus = true;
+                    root.active_section = "all";
+                    root.section_changed("all");
+                } else {
+                    root.search_focus_nonce += 1;
+                }
+                return accept;
+            }
+            if (event.modifiers.control && event.text == ",") {
+                root.workspace_open = false;
+                root.active_section = "settings";
+                root.section_changed("settings");
+                return accept;
+            }
+            if (root.global_shortcut_keys == "Ctrl+Shift+P" && event.modifiers.control && event.modifiers.shift && (event.text == "p" || event.text == "P")) {
+                if (root.tray_overlay_open) {
+                    root.tray_overlay_open = false;
+                } else {
+                    root.minimize_to_tray_requested();
+                }
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                if (root.onboarding_open) {
+                    if (root.onboarding_picker_open) {
+                        root.onboarding_picker_open = false;
+                    } else {
+                        root.onboarding_skip();
+                    }
+                    return accept;
+                }
+                if (root.tray_overlay_open) { root.tray_overlay_open = false; return accept; }
+                if (root.customize_modal_open) { root.customize_modal_open = false; return accept; }
+                if (root.activity_open) { root.activity_open = false; return accept; }
+                if (root.workspace_open) {
+                    root.workspace_open = false;
+                    root.close_workspace();
+                    return accept;
+                }
+                if (root.toast_visible) {
+                    root.dismiss_front_toast();
+                    return accept;
+                }
+                return reject;
+            }
+            return reject;
+        }
+
+        HorizontalLayout {
+            spacing: 0px;
+
+            // Left Full-Height Dark Sidebar (268px)
+            sidebar := Sidebar {
+                active_section: root.active_section;
+                active_stack: root.stack_filter;
+                all_count: root.all_count;
+                pinned_count: root.pinned_count;
+                running_count: root.running_processes.length;
+                watched_folder_count: root.watched_folder_count;
+                unread_count: root.unread_notification_count;
+                update_available: root.update_state == "available" || root.update_state == "downloading" || root.update_state == "installing";
+                stack_counts: root.stack_counts;
+
+                select_section(sec) => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
+                    root.activity_open = false;
+                    root.workspace_open = false;
+                    root.active_section = sec;
+                    root.reset_main_scroll();
+                    if (sec == "all") {
+                        root.stack_filter = "All";
+                        root.stack_filter_changed("All");
+                    }
+                    root.section_changed(sec);
+                    if (sec == "servers" && root.workspace_path == "" && root.visible_projects.length > 0) {
+                        root.select_server_project(root.visible_projects[0].path);
+                    }
+                }
+
+                select_stack(st) => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
+                    root.activity_open = false;
+                    root.workspace_open = false;
+                    root.active_section = "all";
+                    root.stack_filter = root.stack_filter == st ? "All" : st;
+                    root.reset_main_scroll();
+                    root.section_changed("all");
+                    root.stack_filter_changed(root.stack_filter);
+                }
+
+                toggle_activity_popover => {
+                    if (root.recording_shortcut) {
+                        root.recording_shortcut = false;
+                        root.global_shortcut_recording_changed(false);
+                    }
+                    root.activity_open = !root.activity_open;
+                    if (root.activity_open) {
+                        root.unread_notification_count = 0;
+                        root.notification_center_opened();
+                    }
+                }
+            }
+
+            // Right Full-Height Seamless Light Workspace (34px Frameless Top Bar + Scrollable Content)
+            main-host := Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                background: Theme.canvas;
+
+                VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    spacing: 0px;
+
+                    FramelessTopBar {
+                        window_focused: root.window_focused;
+                        window_maximized: root.window_maximized;
+                        minimize_clicked => { root.window_minimize_clicked(); }
+                        maximize_clicked => { root.window_maximize_clicked(); }
+                        close_clicked => { root.window_close_clicked(); }
+                    }
+
+                    main-scroll := ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        content-height: main-content-col.preferred-height;
+                        horizontal-scrollbar-policy: always-off;
+
+                    property <length> min_scroll_y: min(0px, self.visible-height - self.content-height);
+
+                    scrolled => {
+                        if (!root.scroll_wheel_active) {
+                            root.scroll_pos_y = self.content-y / 1px;
+                            root.scroll_target_y = root.scroll_pos_y;
+                            root.scroll_last_driven_y = self.content-y;
+                        } else if (Math.abs((self.content-y - root.scroll_last_driven_y) / 1px) > 2.0) {
+                            root.scroll_wheel_active = false;
+                            root.scroll_has_prev_tick = false;
+                            root.scroll_pos_y = self.content-y / 1px;
+                            root.scroll_target_y = root.scroll_pos_y;
+                            root.scroll_last_driven_y = self.content-y;
+                        }
+                    }
+
+                    // Single-shot touchpad gesture cooldown (0% idle CPU)
+                    touchpad-cooldown-timer := Timer {
+                        interval: 160ms;
+                        running: false;
+                        triggered => {
+                            self.running = false;
+                            root.scroll_touchpad_gesture = false;
+                        }
+                    }
+
+                    TouchArea {
+                        x: 0px;
+                        y: 0px;
+                        width: main-scroll.visible-width;
+                        height: max(main-scroll.visible-height, main-content-col.preferred-height);
+
+                        scroll-event(ev) => {
+                            if (!Motion.enabled || !root.smooth_scroll_enabled || ev.delta-y == 0px) {
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                                return reject;
+                            }
+                            if (main-scroll.min_scroll_y >= 0px) {
+                                return reject;
+                            }
+                            // Precision touchpad / high-res free-spin (< 18px): apply 1:1 immediately (zero animation lag)
+                            if (Math.abs(ev.delta-y / 1px) < 18.0 || root.scroll_touchpad_gesture) {
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                                root.scroll_touchpad_gesture = true;
+                                touchpad-cooldown-timer.running = true;
+                                touchpad-cooldown-timer.restart();
+                                root.scroll_pos_y = clamp(
+                                    (main-scroll.content-y + ev.delta-y) / 1px,
+                                    main-scroll.min_scroll_y / 1px,
+                                    0.0
+                                );
+                                root.scroll_target_y = root.scroll_pos_y;
+                                root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+                                main-scroll.content-y = root.scroll_last_driven_y;
+                                return accept;
+                            }
+                            // Notched mouse wheel (>= 18px): velocity-continuous VSync exponential glide
+                            if (!root.scroll_wheel_active) {
+                                root.scroll_pos_y = main-scroll.content-y / 1px;
+                                root.scroll_target_y = root.scroll_pos_y;
+                                root.scroll_last_driven_y = main-scroll.content-y;
+                                root.scroll_has_prev_tick = false;
+                            }
+                            root.scroll_target_y = clamp(
+                                root.scroll_target_y + (ev.delta-y / 1px),
+                                main-scroll.min_scroll_y / 1px,
+                                0.0
+                            );
+                            if (Math.abs(root.scroll_target_y - root.scroll_pos_y) >= 0.5) {
+                                root.scroll_wheel_active = true;
+                            }
+                            return accept;
+                        }
+
+                        main-content-col := VerticalLayout {
+                            x: 0px;
+                            y: 0px;
+                            width: main-scroll.visible-width;
+                            height: self.preferred-height;
+                            alignment: start;
+                            padding-left: root.page_pad_x;
+                            padding-right: root.page_pad_x;
+                            padding-top: 4px;
+                            padding-bottom: 56px;
+                            spacing: 26px;
+
+                        // Constrained max 1244px center column (3 x 404px cards + 2 x 16px gaps)
+                        HorizontalLayout {
+                            alignment: center;
+
+                            VerticalLayout {
+                                width: min(1244px, max(200px, main-scroll.visible-width - root.page_pad_x * 2));
+                                alignment: start;
+                                spacing: 26px;
+
+                                // Page Header (wraps toolbar below title when canvas < 680px)
+                                VerticalLayout {
+                                    vertical-stretch: 0;
+                                    spacing: 12px;
+
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        spacing: 16px;
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            text: root.header_title;
+                                            font-family: Theme.font-sans;
+                                            font-size: 36px;
+                                            font-weight: 600;
+                                            letter-spacing: -0.4px;
+                                            color: Theme.ink;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        if root.canvas_width >= 680px && (root.active_section == "all" || root.active_section == "working") : VerticalLayout {
+                                            alignment: center;
+                                            vertical-stretch: 0;
+                                            HeaderToolbar {
+                                                view_mode <=> root.view_mode;
+                                                is_refreshing: root.is_refreshing;
+                                                view_mode_changed(m) => { root.view_mode_changed(m); }
+                                                refresh_clicked => { root.refresh_clicked(); }
+                                                add_folder_clicked => {
+                                                    root.active_section = "folders";
+                                                    root.section_changed("folders");
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if root.canvas_width < 680px && (root.active_section == "all" || root.active_section == "working") : HorizontalLayout {
+                                        alignment: start;
+                                        HeaderToolbar {
+                                            view_mode <=> root.view_mode;
+                                            is_refreshing: root.is_refreshing;
+                                            view_mode_changed(m) => { root.view_mode_changed(m); }
+                                            refresh_clicked => { root.refresh_clicked(); }
+                                            add_folder_clicked => {
+                                                root.active_section = "folders";
+                                                root.section_changed("folders");
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // ALL & WORKING NOW SECTIONS
+                                if root.active_section == "all" || root.active_section == "working" : VerticalLayout {
+                                    spacing: 24px;
+
+                                    // Working Now Spotlight Card (stays mounted during search so the search bar never jumps)
+                                    if root.active_section == "all" && root.stack_filter == "All" : WorkingNowCard {
+                                        pinned_projects: root.working_projects;
+                                        editor_label: root.short_editor_label;
+                                        open_editor(p) => { root.open_project(p); }
+                                        start_primary_script(p) => { root.start_primary_script(p); }
+                                        stop_project_server(p, id) => { root.stop_project_action(p, id); }
+                                        open_console(p) => { root.open_workspace(p); }
+                                        toggle_pin(p) => { root.toggle_pin(p); }
+                                    }
+
+                                    // Main Search Bar (replaces duplicate horizontal stack chips; stacks live in the left sidebar)
+                                    ProjectSearchBar {
+                                        query <=> root.search_query;
+                                        active_stack: root.stack_filter;
+                                        sort_mode <=> root.sort_mode;
+                                        visible_count: root.visible_projects.length;
+                                        total_count: root.all_count;
+                                        focus_nonce: root.search_focus_nonce;
+                                        pending_focus <=> root.pending_search_focus;
+                                        query_changed(q) => { root.search_changed(q); }
+                                        sort_mode_changed(m) => { root.sort_mode_changed(m); }
+                                        clear_stack_filter => {
+                                            root.stack_filter = "All";
+                                            root.stack_filter_changed("All");
+                                        }
+                                    }
+
+                                    // Empty State
+                                    if root.visible_projects.length == 0 : Rectangle {
+                                        height: emp-col.preferred-height;
+                                        background: #FFFFFF;
+                                        border-width: 1px;
+                                        border-color: Theme.border;
+                                        border-radius: Theme.radius-card;
+
+                                        emp-col := VerticalLayout {
+                                            padding: 40px;
+                                            spacing: 12px;
+                                            alignment: center;
+
+                                            Text {
+                                                text: root.active_section == "working" ? "No pinned workspaces yet" : "No matching projects found";
+                                                font-family: Theme.font-sans;
+                                                font-size: 20px;
+                                                font-weight: 600;
+                                                letter-spacing: -0.3px;
+                                                color: Theme.ink;
+                                                horizontal-alignment: center;
+                                            }
+                                            Text {
+                                                text: root.active_section == "working"
+                                                    ? "Click the pin icon on any project card in All Projects to keep it pinned under Working now."
+                                                    : "Try clearing your search query, switching back to All stacks, or adding a folder under Watch Folders.";
+                                                font-family: Theme.font-sans;
+                                                font-size: 13.5px;
+                                                font-weight: 400;
+                                                color: Theme.ink-faint;
+                                                horizontal-alignment: center;
+                                                wrap: word-wrap;
+                                            }
+                                            HorizontalLayout {
+                                                alignment: center;
+                                                padding-top: 4px;
+                                                Rectangle {
+                                                    width: emp-t.preferred-width + 32px; height: 36px; border-radius: Theme.radius-subcard;
+                                                    background: emp-h.has-hover ? Theme.primary-hover : Theme.primary;
+                                                    emp-t := Text {
+                                                        text: root.active_section == "working" ? "Browse All Projects" : "Reset Filters";
+                                                        font-family: Theme.font-sans;
+                                                        font-size: 12.5px; font-weight: 500; color: #FFFFFF;
+                                                        horizontal-alignment: center; vertical-alignment: center;
+                                                    }
+                                                    emp-h := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => {
+                                                            root.search_query = "";
+                                                            root.search_changed("");
+                                                            root.stack_filter = "All";
+                                                            root.stack_filter_changed("All");
+                                                            if (root.active_section == "working") {
+                                                                root.active_section = "all";
+                                                                root.section_changed("all");
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // List Layout — Separated Horizontal Card Strips matching Grid
+                                    if root.visible_projects.length > 0 && root.view_mode == "list" : VerticalLayout {
+                                        spacing: 10px;
+
+                                        for proj in root.visible_projects : ListProjectRow {
+                                            project: proj;
+                                            editor_label: root.short_editor_label;
+                                            is_copied: root.copied_project_path == proj.path;
+                                            compact: root.canvas_width < 760px;
+                                            open_explorer => { root.open_in_explorer(proj.path); }
+                                            open_editor => { root.open_project(proj.path); }
+                                            open_terminal => { root.open_terminal(proj.path); }
+                                            open_remote => { root.open_git_remote(proj.git_remote_url); }
+                                            copy_path => { root.copy_path(proj.path); }
+                                            toggle_pin => { root.toggle_pin(proj.path); }
+                                            customize => { root.open_customize_modal(proj.path); }
+                                            open_actions => { root.open_workspace(proj.path); }
+                                        }
+                                    }
+
+                                    // Responsive 1 / 2 / 3 Column Grid (direct GridProjectCard slots guarantee real per-row preferred-height)
+                                    if root.visible_projects.length > 0 && root.view_mode != "list" : VerticalLayout {
+                                        spacing: 16px;
+                                        property <int> row_count: Math.ceil(root.visible_projects.length / root.grid_cols);
+
+                                        for r in row_count : HorizontalLayout {
+                                            width: min(parent.width, root.grid_cols * 404px + (root.grid_cols - 1) * 16px);
+                                            spacing: 16px;
+                                            for c in root.grid_cols : GridProjectCard {
+                                                property <int> idx: r * root.grid_cols + c;
+                                                property <bool> present: idx < root.visible_projects.length;
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                preferred-width: 0px;
+                                                max-width: 404px;
+                                                empty_slot: !present;
+                                                wide: root.wide_cards;
+                                                project: present ? root.visible_projects[idx] : { id: -1, name: "", folder: "" };
+                                                editor_label: root.short_editor_label;
+                                                is_copied: present && root.copied_project_path == root.visible_projects[idx].path;
+                                                open_explorer => { if (present) { root.open_in_explorer(root.visible_projects[idx].path); } }
+                                                open_editor => { if (present) { root.open_project(root.visible_projects[idx].path); } }
+                                                open_terminal => { if (present) { root.open_terminal(root.visible_projects[idx].path); } }
+                                                open_remote => { if (present) { root.open_git_remote(root.visible_projects[idx].git_remote_url); } }
+                                                copy_path => { if (present) { root.copy_path(root.visible_projects[idx].path); } }
+                                                toggle_pin => { if (present) { root.toggle_pin(root.visible_projects[idx].path); } }
+                                                customize => { if (present) { root.open_customize_modal(root.visible_projects[idx].path); } }
+                                                open_actions => { if (present) { root.open_workspace(root.visible_projects[idx].path); } }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // DEV SERVERS FULL PAGE
+                                if root.active_section == "servers" : DevServerBody {
+                                    is_drawer: false;
+                                    projects: root.visible_projects;
+                                    running_processes: root.running_processes;
+                                    project_path: root.workspace_path;
+                                    project_name: root.workspace_name;
+                                    project_type: root.workspace_type;
+                                    project_color: root.workspace_color;
+                                    project_initial: root.workspace_initial;
+                                    project_preset_icon: root.workspace_preset_icon;
+                                    project_icon: root.workspace_icon;
+                                    project_has_icon: root.workspace_has_icon;
+                                    git_label: root.workspace_git;
+                                    git_remote_url: root.workspace_git_remote_url;
+                                    git_remote_label: root.workspace_git_remote_label;
+                                    actions: root.workspace_actions;
+                                    editor_open <=> root.action_editor_open;
+                                    draft_id <=> root.draft_id;
+                                    draft_name <=> root.draft_name;
+                                    draft_command <=> root.draft_command;
+                                    draft_directory <=> root.draft_directory;
+                                    draft_url <=> root.draft_url;
+                                    draft_managed <=> root.draft_managed;
+                                    draft_server <=> root.draft_server;
+                                    selected_action_id: root.selected_action_id;
+                                    selected_action_name: root.selected_action_name;
+                                    selected_action_command: root.selected_action_command;
+                                    selected_action_status: root.selected_action_status;
+                                    selected_action_active: root.selected_action_active;
+                                    selected_action_output: root.selected_action_output;
+                                    selected_action_note: root.selected_action_note;
+                                    selected_action_url: root.selected_action_url;
+                                    action_urls: root.action_urls;
+                                    action_url_index <=> root.action_url_index;
+
+                                    select_project(p) => { root.select_server_project(p); }
+                                    new_action => { root.new_action(); }
+                                    edit_action(id) => { root.edit_action(id); }
+                                    delete_action(id) => { root.delete_action(id); }
+                                    select_action(id) => { root.select_action(id); }
+                                    save_action => { root.save_action(); }
+                                    browse_directory => { root.browse_action_directory(); }
+                                    run_action(id) => { root.run_action(id); }
+                                    stop_action(id) => { root.stop_action(id); }
+                                    stop_project_action(p, id) => { root.stop_project_action(p, id); }
+                                    open_browser(u) => { root.open_external_url(u); }
+                                    copy_url(u) => { root.copy_external_url(u); }
+                                    clear_logs => { root.clear_action_logs(); }
+                                    url_selected(i) => { root.select_action_url(i); }
+                                    refresh_git => { root.refresh_project_git(); }
+                                }
+
+                                // WATCH FOLDERS FULL PAGE
+                                if root.active_section == "folders" : WatchFoldersView {
+                                    watched_folders: root.watched_folders;
+                                    activity_events: root.activity_events;
+                                    is_refreshing: root.is_refreshing;
+                                    rescan => { root.refresh_clicked(); }
+                                    change_primary_root => { root.change_projects_directory(); }
+                                    browse_add_folder => { root.add_project_clicked(); }
+                                    add_folder_path(p) => { root.add_folder_path(p); }
+                                    remove_folder(p) => { root.remove_folder_path(p); }
+                                }
+
+                                // PREFERENCES / SETTINGS FULL PAGE
+                                if root.active_section == "settings" : SettingsView {
+                                    editor_cards: root.editor_cards;
+                                    selected_editor_index: root.editor_index;
+                                    default_ide: root.default_ide;
+                                    custom_selected: root.custom_selected;
+                                    custom_name <=> root.custom_name;
+                                    custom_executable <=> root.custom_executable;
+                                    custom_arguments <=> root.custom_arguments;
+                                    tray_enabled: root.tray_enabled;
+                                    global_shortcut_enabled: root.global_shortcut_enabled;
+                                    global_shortcut_keys: root.global_shortcut_keys;
+                                    recording_shortcut <=> root.recording_shortcut;
+                                    shortcut_error: root.shortcut_error;
+                                    startup_enabled: root.startup_enabled;
+                                    animations_enabled: root.animations_enabled;
+                                    auto_check_updates: root.auto_check_updates;
+                                    app_version: root.app_version;
+                                    update_state: root.update_state;
+                                    update_version: root.update_version;
+                                    update_size_label: root.update_size_label;
+                                    update_status_text: root.update_status_text;
+                                    update_progress: root.update_progress;
+                                    update_is_installed: root.update_is_installed;
+                                    terminal_shell <=> root.terminal_shell;
+                                    terminal_executable <=> root.terminal_executable;
+                                    terminal_arguments <=> root.terminal_arguments;
+
+                                    select_editor(i) => { root.editor_selection_changed(i); }
+                                    detect_editors => { root.detect_editors(); }
+                                    browse_editor => { root.browse_editor(); }
+                                    save_editor => { root.save_editor(); }
+                                    remove_editor => { root.remove_editor(); }
+                                    tray_toggled(v) => { root.tray_toggled(v); }
+                                    global_shortcut_toggled(v) => { root.global_shortcut_toggled(v); }
+                                    global_shortcut_recording_changed(r) => { root.global_shortcut_recording_changed(r); }
+                                    global_shortcut_recorded(c, a, s, k) => { root.global_shortcut_recorded(c, a, s, k); }
+                                    global_shortcut_reset => { root.global_shortcut_reset(); }
+                                    startup_toggled(v) => { root.startup_toggled(v); }
+                                    animations_toggled(v) => { root.animations_toggled(v); }
+                                    auto_check_updates_toggled(v) => { root.auto_check_updates_toggled(v); }
+                                    check_for_updates => { root.check_for_updates(); }
+                                    download_and_install_update => { root.download_and_install_update(); }
+                                    cancel_update_download => { root.cancel_update_download(); }
+                                    open_update_release_notes => { root.open_update_release_notes(); }
+                                    terminal_shell_changed(s) => { root.terminal_shell_changed(s); }
+                                    browse_terminal => { root.browse_terminal(); }
+                                    save_terminal => { root.save_terminal(); }
+                                    reset_terminal => { root.reset_terminal(); }
+                                    run_onboarding => { root.open_onboarding(); }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; min-height: 0px; background: transparent; }
+                    }
+                    }
+                    }
+                }
+            }
+        }
+
+        // Quick Actions & Dev Server Slide-Over Drawer (CPU-optimized solid right-edge slide; zero offscreen opacity buffer or blur)
+        drawer-scrim := Rectangle {
+            property <float> panel_progress: root.workspace_open ? 1.0 : 0.0;
+            animate panel_progress { duration: Motion.drawer-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            width: parent.width;
+            height: parent.height;
+            background: root.workspace_open ? #0B121159 : transparent;
+            visible: root.workspace_open || self.panel_progress > 0.0;
+
+            TouchArea {
+                enabled: root.workspace_open;
+                clicked => {
+                    root.workspace_open = false;
+                    root.close_workspace();
+                }
+            }
+
+            if root.workspace_open || drawer-scrim.panel_progress > 0.0 : Rectangle {
+                property <length> panel_w: min(640px, parent.width - 60px);
+                x: parent.width - self.panel_w * (Motion.enabled ? drawer-scrim.panel_progress : (root.workspace_open ? 1.0 : 0.0));
+                y: 0px;
+                width: self.panel_w;
+                height: parent.height;
+                background: Theme.canvas;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                // Lightweight zero-blur left-edge elevation shadow
+                Rectangle {
+                    x: -12px;
+                    y: 0px;
+                    width: 12px;
+                    height: parent.height;
+                    background: @linear-gradient(90deg, #0F181700 0%, #0F18171C 100%);
+                }
+
+                TouchArea { enabled: root.workspace_open; }
+
+                DevServerDrawer {
+                    width: parent.width;
+                    height: parent.height;
+                    project_path: root.workspace_path;
+                    project_name: root.workspace_name;
+                    project_type: root.workspace_type;
+                    project_color: root.workspace_color;
+                    project_initial: root.workspace_initial;
+                    project_preset_icon: root.workspace_preset_icon;
+                    project_icon: root.workspace_icon;
+                    project_has_icon: root.workspace_has_icon;
+                    git_label: root.workspace_git;
+                    git_remote_url: root.workspace_git_remote_url;
+                    git_remote_label: root.workspace_git_remote_label;
+                    project_tools: root.workspace_tools;
+                    actions: root.workspace_actions;
+                    editor_open <=> root.action_editor_open;
+                    draft_id <=> root.draft_id;
+                    draft_name <=> root.draft_name;
+                    draft_command <=> root.draft_command;
+                    draft_directory <=> root.draft_directory;
+                    draft_url <=> root.draft_url;
+                    draft_managed <=> root.draft_managed;
+                    draft_server <=> root.draft_server;
+                    selected_action_id: root.selected_action_id;
+                    selected_action_name: root.selected_action_name;
+                    selected_action_command: root.selected_action_command;
+                    selected_action_status: root.selected_action_status;
+                    selected_action_active: root.selected_action_active;
+                    selected_action_output: root.selected_action_output;
+                    selected_action_note: root.selected_action_note;
+                    selected_action_url: root.selected_action_url;
+                    action_urls: root.action_urls;
+                    action_url_index <=> root.action_url_index;
+
+                    close_drawer => {
+                        root.workspace_open = false;
+                        root.close_workspace();
+                    }
+                    new_action => { root.new_action(); }
+                    edit_action(id) => { root.edit_action(id); }
+                    delete_action(id) => { root.delete_action(id); }
+                    select_action(id) => { root.select_action(id); }
+                    save_action => { root.save_action(); }
+                    browse_directory => { root.browse_action_directory(); }
+                    run_action(id) => { root.run_action(id); }
+                    stop_action(id) => { root.stop_action(id); }
+                    stop_project_action(p, id) => { root.stop_project_action(p, id); }
+                    open_browser(u) => { root.open_external_url(u); }
+                    copy_url(u) => { root.copy_external_url(u); }
+                    clear_logs => { root.clear_action_logs(); }
+                    url_selected(i) => { root.select_action_url(i); }
+                    refresh_git => { root.refresh_project_git(); }
+                }
+            }
+        }
+
+        // Bell Activity Popover (trigger-anchored emergence from sidebar bell)
+        activity-scrim := Rectangle {
+            property <float> progress: root.activity_open ? 1.0 : 0.0;
+            animate progress { duration: Motion.popover-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+            visible: root.activity_open || self.progress > 0.0;
+
+            TouchArea {
+                enabled: root.activity_open;
+                clicked => { root.activity_open = false; }
+            }
+
+            if root.activity_open || activity-scrim.progress > 0.0 : ActivityPopover {
+                x: 284px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 10px : 0px);
+                y: 58px - (Motion.enabled ? (1.0 - activity-scrim.progress) * 8px : 0px);
+                opacity: Motion.enabled ? activity-scrim.progress : 1.0;
+                running_processes: root.running_processes;
+                activity_events: root.activity_events;
+
+                close => { root.activity_open = false; }
+                clear_events => { root.clear_activity_events(); }
+                inspect_server(p) => {
+                    root.activity_open = false;
+                    root.open_workspace(p);
+                }
+                stop_server(p, id) => {
+                    root.stop_project_action(p, id);
+                }
+            }
+        }
+
+        // Customize Project Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
+        customize-scrim := Rectangle {
+            property <float> backdrop_alpha: root.customize_modal_open ? 1.0 : 0.0;
+            property <float> panel_progress: root.customize_modal_open ? 1.0 : 0.0;
+            animate backdrop_alpha { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            animate panel_progress { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            width: parent.width;
+            height: parent.height;
+            background: Theme.scrim-base.with-alpha(0.45 * self.backdrop_alpha);
+            visible: root.customize_modal_open || self.backdrop_alpha > 0.0 || self.panel_progress > 0.0;
+
+            if root.customize_modal_open || customize-scrim.panel_progress > 0.0 : CustomizeModal {
+                open: root.customize_modal_open;
+                progress: customize-scrim.panel_progress;
+                width: parent.width;
+                height: parent.height;
+                project_path: root.customize_project_path;
+                folder_name: root.customize_project_folder;
+                nickname_val <=> root.customize_nickname_val;
+                selected_icon <=> root.customize_preset_icon;
+                custom_symbol <=> root.customize_custom_symbol;
+                selected_color <=> root.customize_color;
+                selected_color_hex <=> root.customize_color_hex;
+                custom_image: root.customize_custom_image;
+                has_image: root.customize_has_image;
+
+                close => { root.customize_modal_open = false; }
+                save(p, nick, ic, col) => {
+                    root.customize_modal_open = false;
+                    root.save_customization(p, nick, ic, col);
+                }
+                reset => {
+                    root.customize_modal_open = false;
+                    root.reset_customization(root.customize_project_path);
+                }
+                choose_image_file => { root.choose_project_icon_for(root.customize_project_path); }
+                reset_image_file => { root.reset_project_icon_for(root.customize_project_path); }
+            }
+        }
+
+        // Simulated System Tray Overlay
+        tray-scrim := Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+            opacity: root.tray_overlay_open ? 1.0 : 0.0;
+            visible: root.tray_overlay_open || self.opacity > 0.0;
+            animate opacity { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            if root.tray_overlay_open || tray-scrim.opacity > 0.0 : TrayOverlay {
+                width: parent.width;
+                height: parent.height;
+                pinned_projects: root.working_projects;
+                running_processes: root.running_processes;
+                shortcut_label: root.global_shortcut_keys;
+                restore => { root.tray_overlay_open = false; }
+                quick_open(p) => { root.open_project(p); }
+            }
+        }
+
+        // First-Run Onboarding Preferences Modal (backdrop 170ms rgba(11,18,17,0.45); card y -12px -> rest-y, 210ms)
+        onboarding-scrim := Rectangle {
+            property <float> backdrop_alpha: root.onboarding_open ? 1.0 : 0.0;
+            property <float> panel_progress: root.onboarding_open ? 1.0 : 0.0;
+            animate backdrop_alpha { duration: Motion.backdrop-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+            animate panel_progress { duration: Motion.modal-duration; enabled: Motion.enabled; easing: Motion.ease-out; }
+
+            width: parent.width;
+            height: parent.height;
+            background: Theme.scrim-base.with-alpha(0.45 * self.backdrop_alpha);
+            visible: root.onboarding_open || self.backdrop_alpha > 0.0 || self.panel_progress > 0.0;
+
+            if root.onboarding_open || onboarding-scrim.panel_progress > 0.0 : OnboardingModal {
+                open: root.onboarding_open;
+                progress: onboarding-scrim.panel_progress;
+                width: parent.width;
+                height: parent.height;
+                step <=> root.onboarding_step;
+                max_step <=> root.onboarding_max_step;
+                selected_folders: root.onboarding_folders;
+                picker_open <=> root.onboarding_picker_open;
+                picker_current_path: root.onboarding_picker_path;
+                picker_can_go_up: root.onboarding_picker_can_up;
+                picker_entries: root.onboarding_picker_entries;
+                picker_selected_path <=> root.onboarding_picker_selected;
+                primary_editors: root.onboarding_editors;
+                selected_editor_id <=> root.onboarding_editor_id;
+                custom_editor_path <=> root.onboarding_custom_editor;
+                selected_terminal_id <=> root.onboarding_terminal_id;
+                custom_terminal_path <=> root.onboarding_custom_terminal;
+
+                open_inline_picker => { root.onboarding_open_picker(); }
+                picker_navigate(p) => { root.onboarding_picker_navigate(p); }
+                picker_go_up => { root.onboarding_picker_go_up(); }
+                picker_confirm(p) => { root.onboarding_picker_confirm(p); }
+                browse_native_folder => { root.onboarding_browse_folder(); }
+                remove_folder(i) => { root.onboarding_remove_folder(i); }
+                detect_editors => { root.onboarding_detect_editors(); }
+                editor_unavailable(lbl) => { root.onboarding_editor_unavailable(lbl); }
+                browse_custom_editor => { root.onboarding_browse_custom_editor(); }
+                browse_custom_terminal => { root.onboarding_browse_custom_terminal(); }
+                skip => { root.onboarding_skip(); }
+                finish => { root.onboarding_finish(); }
+            }
+        }
+
+        // Top-Center Sonner 3-Card Toast Stack (suppressed when Bell Activity Popover is open)
+        toast-stack := ToastStack {
+            width: parent.width;
+            height: parent.height;
+            toasts: root.toasts;
+            suppressed: root.activity_open;
+            dismiss_toast(id) => { root.dismiss_toast(id); }
+            toast_action_clicked(id) => { root.toast_action_clicked(id); }
+        }
+
+        // Live FPS & Scroll-Mode HUD (toggle with F12 or Ctrl+Shift+F; unmounted = 0% idle CPU)
+        // VSync driver mounted ONLY while a mouse-wheel glide is settling (0% idle CPU)
+        if root.scroll_wheel_active : Rectangle {
+            width: 0px;
+            height: 0px;
+            property <float> frame_ms: animation-tick() / 1ms;
+            init => {
+                root.scroll_prev_tick_ms = self.frame_ms;
+                root.scroll_has_prev_tick = true;
+            }
+            changed frame_ms => {
+                root.step_hybrid_scroll(self.frame_ms);
+            }
+        }
+
+        if root.fps_overlay_visible : Rectangle {
+            property <int> hud_tick: Math.floor(animation-tick() / 1ms);
+            changed hud_tick => { root.frame_rendered(); }
+
+            x: parent.width - self.width - 14px;
+            y: parent.height - self.height - 14px;
+            width: fps-row.preferred-width;
+            height: 30px;
+            border-radius: Theme.radius-control;
+            background: #111919E6;
+            border-width: 1px;
+            border-color: #FFFFFF22;
+
+            fps-row := HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 6px;
+                spacing: 8px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: root.fps_value >= 50 ? #22C55E : (root.fps_value >= 30 ? #F59E0B : #EF4444);
+                    }
+                }
+
+                Text {
+                    text: root.fps_label;
+                    font-family: Theme.font-mono;
+                    font-size: 11px;
+                    font-weight: 500;
+                    color: #F4F5F4;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 1px; height: 14px; background: #FFFFFF24; }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: sm-txt.preferred-width + 12px;
+                        height: 20px;
+                        border-radius: 5px;
+                        background: root.smooth_scroll_enabled ? Theme.spark : #FFFFFF1C;
+                        sm-txt := Text {
+                            text: root.smooth_scroll_enabled ? "Hybrid" : "Native";
+                            font-family: Theme.font-mono;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                            color: root.smooth_scroll_enabled ? Theme.spark-ink : #E6EAE9;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.smooth_scroll_enabled = !root.smooth_scroll_enabled;
+                                root.scroll_wheel_active = false;
+                                root.scroll_has_prev_tick = false;
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 5px;
+                        background: fps-x.has-hover ? #FFFFFF1F : transparent;
+                        CloseIcon {
+                            x: 4px; y: 4px;
+                            icon_size: 12px;
+                            icon_color: fps-x.has-hover ? #FFFFFF : #98A3A1;
+                        }
+                        fps-x := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.fps_overlay_visible = false; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -5,7 +5,7 @@ inputs:
   build-directory:
     description: CMake build directory relative to workspace root
     required: false
-    default: native/build-ci
+    default: build-ci
   app-version:
     description: Optional semantic version or git tag (e.g. v1.5.0) baked into ProjectLauncher.exe
     required: false
@@ -62,7 +62,7 @@ runs:
         $ErrorActionPreference = 'Stop'
         $env:PATH = "$env:UCRT64_BIN;$env:PATH"
         $cmakeArgs = @(
-          '-S', 'native',
+          '-S', '.',
           '-B', '${{ inputs.build-directory }}',
           '-G', 'Ninja',
           '-DCMAKE_BUILD_TYPE=Release',
