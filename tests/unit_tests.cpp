@@ -48,6 +48,8 @@ int main() {
         cfg.global_shortcut = false;
         cfg.global_shortcut_keys = "Ctrl+Alt+L";
         cfg.minimize_to_tray = false;
+        TEST_ASSERT(!cfg.colored_sidebar_icons && !cfg.colored_project_icons, "Stack icons default to monochrome");
+        cfg.colored_sidebar_icons = true;
 
         std::wstring p1 = test_root.wstring() + L"\\Project Alpha";
         cfg.set_nickname(p1, L"Super Alpha");
@@ -62,12 +64,22 @@ int main() {
         TEST_ASSERT(loaded.global_shortcut == false, "Loaded global_shortcut is false");
         TEST_ASSERT(loaded.global_shortcut_keys == "Ctrl+Alt+L", "Loaded global_shortcut_keys is Ctrl+Alt+L");
         TEST_ASSERT(loaded.minimize_to_tray == false, "Loaded minimize_to_tray is false");
+        TEST_ASSERT(loaded.colored_sidebar_icons && !loaded.colored_project_icons, "Stack icon preferences saved independently");
         TEST_ASSERT(loaded.is_working_now(p1) == true, "Loaded working_now has Project Alpha");
         TEST_ASSERT(loaded.get_nickname(p1) == L"Super Alpha", "Loaded nickname is Super Alpha");
 
         // Remove nickname
         loaded.set_nickname(p1, L"");
         TEST_ASSERT(loaded.get_nickname(p1).empty(), "Nickname successfully removed");
+
+        const auto legacy_file = test_root / "legacy-icons.json";
+        std::ofstream(legacy_file) << R"({"colored_stack_icons":true})";
+        auto legacy = LauncherConfig::load(legacy_file);
+        TEST_ASSERT(legacy.colored_sidebar_icons && legacy.colored_project_icons, "Existing icon choice applies to both areas");
+        legacy.colored_sidebar_icons = false;
+        TEST_ASSERT(legacy.save(), "Save split preferences after migration");
+        const auto migrated = LauncherConfig::load(legacy_file);
+        TEST_ASSERT(!migrated.colored_sidebar_icons && migrated.colored_project_icons, "Independent choices survive migration");
     }
 
     // ----------------------------------------------------

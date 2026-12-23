@@ -48,6 +48,8 @@ struct LauncherConfig {
     std::string global_shortcut_keys = "Ctrl+Shift+P";
     bool minimize_to_tray = true;
     bool animations_enabled = true;
+    bool colored_sidebar_icons = false;
+    bool colored_project_icons = false;
     bool auto_check_updates = true;
     std::int64_t last_update_check = 0;
     bool onboarding_completed = false;

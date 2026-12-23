@@ -48,7 +48,9 @@ bool pick_executable(HWND, std::wstring& result) {
 
 class OffscreenWindow : public slint::platform::WindowAdapter {
 public:
-    slint::platform::SoftwareRenderer pixels{slint::platform::SoftwareRenderer::RepaintBufferType::NewBuffer};
+    using BufferType = slint::platform::SoftwareRenderer::RepaintBufferType;
+    explicit OffscreenWindow(BufferType type) : pixels(type) {}
+    slint::platform::SoftwareRenderer pixels;
     slint::PhysicalSize dimensions{slint::Size<uint32_t>{1280, 820}};
     bool visible = false;
     int visibility_changes = 0, redraw_requests = 0;
@@ -64,10 +66,11 @@ public:
 class OffscreenPlatform : public slint::platform::Platform {
 public:
     OffscreenWindow* surface = nullptr;
+    OffscreenWindow::BufferType buffer_type = OffscreenWindow::BufferType::NewBuffer;
     std::mutex mutex;
     std::deque<Task> tasks;
     std::unique_ptr<slint::platform::WindowAdapter> create_window_adapter() override {
-        auto result = std::make_unique<OffscreenWindow>();
+        auto result = std::make_unique<OffscreenWindow>(buffer_type);
         surface = result.get();
         return result;
     }
@@ -208,6 +211,36 @@ int main() {
             CHECK(!row->running && !row->has_icon && text(row->default_action_name).empty());
         }
         CHECK(snapshot(*backend->surface, images / "native-grid.bmp"));
+        // React is present in the stack filters and on project cards in both views.
+        auto react_icon_colors = [&] {
+            const auto size = backend->surface->size();
+            std::vector<slint::Rgb8Pixel> pixels(size.width * size.height);
+            backend->surface->pixels.render(pixels, size.width);
+            bool sidebar = false, cards = false;
+            for (size_t i = 0; i < pixels.size(); ++i) {
+                const auto p = pixels[i];
+                if (p.r == 0x38 && p.g == 0xBD && p.b == 0xF8) {
+                    if (i % size.width < 268) sidebar = true;
+                    else cards = true;
+                }
+            }
+            return std::pair(sidebar, cards);
+        };
+        auto check_icon_choices = [&] {
+            CHECK(react_icon_colors() == std::make_pair(false, false));
+            app->invoke_colored_sidebar_icons_toggled(true);
+            CHECK(react_icon_colors() == std::make_pair(true, false));
+            app->invoke_colored_project_icons_toggled(true);
+            CHECK(react_icon_colors() == std::make_pair(true, true));
+            app->invoke_colored_sidebar_icons_toggled(false);
+            CHECK(react_icon_colors() == std::make_pair(false, true));
+            const auto saved = LauncherConfig::load(root / "settings.json");
+            CHECK(!saved.colored_sidebar_icons && saved.colored_project_icons);
+            app->invoke_colored_project_icons_toggled(false);
+            CHECK(react_icon_colors() == std::make_pair(false, false));
+            return 0;
+        };
+        CHECK(check_icon_choices() == 0);
         // Verify seamless full-height 2-column split (268px #151918 sidebar + #F8F8F7 right pane, zero top-left cutout)
         {
             const auto sb_top = corner_pixel(*backend->surface, 134, 2);
@@ -587,6 +620,7 @@ int main() {
         CHECK(LauncherConfig::load(root / "settings.json").view_mode == "list");
         settle();
         CHECK(snapshot(*backend->surface, images / "native-list.bmp"));
+        CHECK(check_icon_choices() == 0);
         const int list_exp_before = explorer_opened, list_ed_before = opened;
         click(450.f, static_cast<float>(card_top_y + 35)); // List row body -> File Explorer
         CHECK(explorer_opened == list_exp_before + 1 && opened == list_ed_before);
@@ -689,6 +723,11 @@ int main() {
         CHECK(config.startup && config.global_shortcut && config.minimize_to_tray);
         CHECK(UiTestWindows::startup && UiTestWindows::hotkey && UiTestWindows::tray);
         CHECK(UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
+
+        // The Slint fallback must minimize normally even when a tray icon is registered.
+        app->invoke_window_minimize_clicked();
+        CHECK(backend->surface->visible && app->window().is_minimized());
+        app->window().set_minimized(false);
 
         // Custom global shortcut recording, inline error validation, rollback on unavailable hotkey, and reset
         controller.clear_toasts();
@@ -1116,6 +1155,29 @@ int main() {
         }
         CHECK(!fresh_app->get_onboarding_open());
         CHECK(!fresh_app->get_toast_visible() && fresh_app->get_toasts()->row_count() == 0);
+    }
+    {
+        // Simulate Windows discarding a minimized window while the software
+        // renderer still believes the previous frame is in its buffer.
+        backend->buffer_type = OffscreenWindow::BufferType::ReusedBuffer;
+        auto app = AppWindow::create();
+        app->set_motion_enabled(false);
+        app->show();
+        auto& surface = *backend->surface;
+        surface.set_size(slint::PhysicalSize({1280, 820}));
+        backend->pump();
+        const auto size = surface.size();
+        std::vector<slint::Rgb8Pixel> frame(size.width * size.height);
+        surface.pixels.render(frame, size.width);
+        surface.pixels.render(frame, size.width);
+        const auto expected = frame;
+        std::fill(frame.begin(), frame.end(), slint::Rgb8Pixel{});
+        app->invoke_invalidate_surface();
+        surface.pixels.render(frame, size.width);
+        CHECK(std::equal(frame.begin(), frame.end(), expected.begin(), [](auto a, auto b) {
+            return a.r == b.r && a.g == b.g && a.b == b.b;
+        }));
+        app->hide();
     }
     backend->pump();
     std::filesystem::remove_all(root);

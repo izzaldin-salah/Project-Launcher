@@ -1,7 +1,7 @@
 import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { EditorCardItem, EditorLogoBadge, DarkToggleSwitch } from "components.slint";
-import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, TerminalIcon, LayersIcon, RocketIcon, DownloadIcon, RefreshIcon, ExternalLinkIcon } from "icons.slint";
+import { CheckIcon, MonitorIcon, KeyboardIcon, PowerIcon, TerminalIcon, LayersIcon, Code2Icon, RocketIcon, DownloadIcon, RefreshIcon, ExternalLinkIcon } from "icons.slint";
 
 component SettingsSectionHeader inherits Text {
     font-family: Theme.font-sans;
@@ -9,6 +9,30 @@ component SettingsSectionHeader inherits Text {
     font-weight: 600;
     letter-spacing: -0.1px;
     color: Theme.ink;
+}
+
+component StackIconToggle inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    horizontal-stretch: 0;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        font-family: Theme.font-sans;
+        font-size: 13px;
+        font-weight: 500;
+        color: Theme.ink-secondary;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        alignment: center;
+        DarkToggleSwitch {
+            checked: root.checked;
+            toggled(val) => { root.toggled(val); }
+        }
+    }
 }
 
 export component SettingsView inherits VerticalLayout {
@@ -27,6 +51,8 @@ export component SettingsView inherits VerticalLayout {
     in property <string> shortcut_error: "";
     in property <bool> startup_enabled: false;
     in property <bool> animations_enabled: true;
+    in property <bool> colored_sidebar_icons: false;
+    in property <bool> colored_project_icons: false;
     in property <bool> auto_check_updates: true;
     in property <string> app_version: "1.5.3";
     in property <string> update_state: "idle"; // "idle", "checking", "up_to_date", "available", "downloading", "installing", "error"
@@ -54,6 +80,8 @@ export component SettingsView inherits VerticalLayout {
     callback global_shortcut_reset();
     callback startup_toggled(bool);
     callback animations_toggled(bool);
+    callback colored_sidebar_icons_toggled(bool);
+    callback colored_project_icons_toggled(bool);
     callback auto_check_updates_toggled(bool);
     callback check_for_updates();
     callback download_and_install_update();
@@ -714,7 +742,7 @@ export component SettingsView inherits VerticalLayout {
 
                 Rectangle { height: 1px; background: Theme.border-subtle; }
 
-                // Minimize to system tray
+                // Close to system tray
                 Rectangle {
                     height: 54px;
                     HorizontalLayout {
@@ -725,7 +753,7 @@ export component SettingsView inherits VerticalLayout {
                                 alignment: center;
                                 MonitorIcon { icon_size: 15px; icon_color: Theme.ink-muted; }
                             }
-                            Text { text: "Minimize to system tray"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
+                            Text { text: "Close to system tray"; font-family: Theme.font-sans; font-size: 14px; font-weight: 500; color: Theme.ink; vertical-alignment: center; }
                         }
                         VerticalLayout {
                             alignment: center;
@@ -895,6 +923,39 @@ export component SettingsView inherits VerticalLayout {
                                 toggled(val) => { root.animations_toggled(val); }
                             }
                         }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                HorizontalLayout {
+                    height: 54px;
+                    spacing: 20px;
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Code2Icon { icon_size: 15px; icon_color: Theme.ink-muted; }
+                        }
+                        Text {
+                            text: "Colored stack icons";
+                            font-family: Theme.font-sans;
+                            font-size: 14px;
+                            font-weight: 500;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                        }
+                    }
+                    StackIconToggle {
+                        label: "Sidebar";
+                        checked: root.colored_sidebar_icons;
+                        toggled(val) => { root.colored_sidebar_icons_toggled(val); }
+                    }
+                    StackIconToggle {
+                        label: "Grid and list";
+                        checked: root.colored_project_icons;
+                        toggled(val) => { root.colored_project_icons_toggled(val); }
                     }
                 }
             }
