@@ -11,6 +11,9 @@
 /dist-installer/
 /screenshots/
 
+# Local personal assets
+IDES ICONS/
+
 # Environment & logs
 .env*
 logs/

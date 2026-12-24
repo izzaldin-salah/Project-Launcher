@@ -4,7 +4,7 @@ import { Theme } from "theme.slint";
 import { OnboardingFolderItem, FolderBrowserEntry, OnboardingEditorOption } from "components.slint";
 import {
     FolderSearchIcon, FolderPlusIcon, RefreshIcon, CheckIcon, CloseIcon,
-    ChevronRightIcon, PlusIcon, TerminalIcon, RocketIcon
+    ChevronRightIcon, PlusIcon, TerminalIcon
 } from "icons.slint";
 
 component OnboardingBrandIcon inherits Image {
@@ -39,7 +39,7 @@ component RadioCheckBadge inherits Rectangle {
         y: 3.5px;
         icon_size: 11px;
         stroke_w: 2.8px;
-        icon_color: Theme.spark;
+        icon_color: #FFFFFF;
     }
 }
 
@@ -134,9 +134,7 @@ export component OnboardingModal inherits Rectangle {
                             property <bool> is_done: seg < root.step || (seg <= root.max_step && !is_active);
                             height: 4px;
                             border-radius: 2px;
-                            background: is_active
-                                ? @linear-gradient(90deg, Theme.primary 0%, Theme.primary 80%, Theme.spark 100%)
-                                : (is_done ? Theme.primary : Theme.subtle-hover);
+                            background: (is_active || is_done) ? Theme.primary : Theme.subtle-hover;
 
                             TouchArea {
                                 enabled: is_done;
@@ -399,38 +397,28 @@ export component OnboardingModal inherits Rectangle {
                 padding-bottom: 22px;
                 spacing: 18px;
 
-                HorizontalLayout {
-                    spacing: 12px;
-                    alignment: start;
-
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            border-radius: Theme.radius-control;
-                            background: Theme.primary;
-                            RocketIcon {
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                icon_size: 16px;
-                                icon_color: Theme.spark;
-                            }
-                        }
-                    }
+                VerticalLayout {
+                    spacing: 4px;
 
                     Text {
                         text: "Project folder";
                         font-family: Theme.font-sans;
-                        font-size: 22px;
+                        font-size: 21px;
                         font-weight: 600;
                         letter-spacing: -0.3px;
                         color: Theme.ink;
-                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "Select the folder where you keep your repositories.";
+                        font-family: Theme.font-sans;
+                        font-size: 13px;
+                        font-weight: 400;
+                        color: Theme.ink-muted;
                     }
                 }
 
-                // Empty State (no smart default — user explicitly chooses)
+                // Empty State (one clear primary action + quiet inline browser fallback)
                 if root.selected_folders.length == 0 : Rectangle {
                     height: empty-drop.preferred-height;
                     border-radius: Theme.radius-subcard;
@@ -440,41 +428,31 @@ export component OnboardingModal inherits Rectangle {
 
                     empty-drop := VerticalLayout {
                         padding-top: 28px;
-                        padding-bottom: 28px;
+                        padding-bottom: 24px;
                         padding-left: 20px;
                         padding-right: 20px;
-                        spacing: 14px;
+                        spacing: 12px;
                         alignment: center;
 
                         HorizontalLayout {
                             alignment: center;
-                            FolderSearchIcon { icon_size: 24px; icon_color: Theme.ink-secondary; }
-                        }
-
-                        Text {
-                            text: "Choose your workspace folder";
-                            font-family: Theme.font-sans;
-                            font-size: 13.5px;
-                            font-weight: 500;
-                            color: Theme.ink;
-                            horizontal-alignment: center;
+                            FolderSearchIcon { icon_size: 24px; icon_color: Theme.ink-muted; }
                         }
 
                         HorizontalLayout {
                             alignment: center;
-                            spacing: 8px;
 
                             Rectangle {
                                 width: cf-row.preferred-width;
-                                height: 34px;
+                                height: 36px;
                                 border-radius: Theme.radius-control;
                                 background: cf-t.has-hover ? Theme.primary-hover : Theme.primary;
                                 animate background { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                 cf-row := HorizontalLayout {
-                                    padding-left: 13px;
-                                    padding-right: 13px;
-                                    spacing: 6px;
+                                    padding-left: 16px;
+                                    padding-right: 16px;
+                                    spacing: 7px;
                                     VerticalLayout {
                                         alignment: center;
                                         FolderPlusIcon { icon_size: 14px; icon_color: #FFFFFF; }
@@ -482,7 +460,7 @@ export component OnboardingModal inherits Rectangle {
                                     Text {
                                         text: "Choose Folder";
                                         font-family: Theme.font-sans;
-                                        font-size: 12.5px;
+                                        font-size: 13px;
                                         font-weight: 500;
                                         color: #FFFFFF;
                                         vertical-alignment: center;
@@ -490,115 +468,118 @@ export component OnboardingModal inherits Rectangle {
                                 }
                                 cf-t := TouchArea {
                                     mouse-cursor: pointer;
-                                    clicked => { root.open_inline_picker(); }
+                                    clicked => { root.browse_native_folder(); }
                                 }
                             }
+                        }
 
+                        HorizontalLayout {
+                            alignment: center;
                             Rectangle {
-                                width: br-row.preferred-width;
-                                height: 34px;
-                                border-radius: Theme.radius-control;
-                                background: br-t.has-hover ? Theme.subtle-hover : #FFFFFF;
-                                border-width: 1px;
-                                border-color: br-t.has-hover ? Theme.border-hover : Theme.border;
-                                animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
-
-                                br-row := HorizontalLayout {
-                                    padding-left: 13px;
-                                    padding-right: 13px;
-                                    spacing: 6px;
-                                    Text {
-                                        text: "Browse…";
-                                        font-family: Theme.font-sans;
-                                        font-size: 12.5px;
-                                        font-weight: 500;
-                                        color: Theme.ink;
-                                        vertical-alignment: center;
-                                    }
+                                width: il-txt.preferred-width + 12px;
+                                height: 24px;
+                                border-radius: Theme.radius-icon;
+                                background: il-t.has-hover ? Theme.subtle : transparent;
+                                il-txt := Text {
+                                    text: "Or browse folders inline";
+                                    font-family: Theme.font-sans;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    color: il-t.has-hover ? Theme.ink : Theme.ink-faint;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
                                 }
-                                br-t := TouchArea {
+                                il-t := TouchArea {
                                     mouse-cursor: pointer;
-                                    clicked => { root.browse_native_folder(); }
+                                    clicked => { root.open_inline_picker(); }
                                 }
                             }
                         }
                     }
                 }
 
-                // Chosen Folders List
+                // Chosen Folders List (height-capped ScrollView so 5+ folders never overflow)
                 if root.selected_folders.length > 0 : VerticalLayout {
                     spacing: 10px;
 
-                    VerticalLayout {
-                        spacing: 8px;
+                    sel-folders-scroll := ScrollView {
+                        height: min(192px, sel-folders-col.preferred-height);
+                        horizontal-scrollbar-policy: always-off;
+                        content-height: sel-folders-col.preferred-height;
 
-                        for folder[fidx] in root.selected_folders : Rectangle {
-                            height: 44px;
-                            border-radius: Theme.radius-control;
-                            background: Theme.tint-soft;
-                            border-width: 1px;
-                            border-color: Theme.border;
+                        sel-folders-col := VerticalLayout {
+                            width: sel-folders-scroll.visible-width;
+                            spacing: 8px;
+                            alignment: start;
 
-                            HorizontalLayout {
-                                padding-left: 12px;
-                                padding-right: 10px;
-                                spacing: 10px;
+                            for folder[fidx] in root.selected_folders : Rectangle {
+                                height: 44px;
+                                border-radius: Theme.radius-control;
+                                background: Theme.tint-soft;
+                                border-width: 1px;
+                                border-color: Theme.border;
 
-                                VerticalLayout {
-                                    alignment: center;
-                                    FolderSearchIcon { icon_size: 15px; icon_color: Theme.ink-secondary; }
-                                }
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
 
-                                Text {
-                                    horizontal-stretch: 1;
-                                    min-width: 0px;
-                                    text: folder.path;
-                                    font-family: Theme.font-mono;
-                                    font-size: 12px;
-                                    font-weight: 400;
-                                    color: Theme.ink;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        FolderSearchIcon { icon_size: 15px; icon_color: Theme.ink-secondary; }
+                                    }
 
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: rc-txt.preferred-width + 14px;
-                                        height: 22px;
-                                        border-radius: 11px;
-                                        background: #FFFFFF;
-                                        border-width: 1px;
-                                        border-color: Theme.border;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: folder.path;
+                                        font-family: Theme.font-mono;
+                                        font-size: 12px;
+                                        font-weight: 400;
+                                        color: Theme.ink;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
 
-                                        rc-txt := Text {
-                                            text: folder.repo_count + (folder.repo_count == 1 ? " project" : " projects");
-                                            font-family: Theme.font-mono;
-                                            font-size: 11px;
-                                            font-weight: 400;
-                                            color: Theme.ink-secondary;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: rc-txt.preferred-width + 14px;
+                                            height: 22px;
+                                            border-radius: 11px;
+                                            background: #FFFFFF;
+                                            border-width: 1px;
+                                            border-color: Theme.border;
+
+                                            rc-txt := Text {
+                                                text: folder.repo_count + (folder.repo_count == 1 ? " project" : " projects");
+                                                font-family: Theme.font-mono;
+                                                font-size: 11px;
+                                                font-weight: 400;
+                                                color: Theme.ink-secondary;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
                                         }
                                     }
-                                }
 
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 24px;
-                                        height: 24px;
-                                        border-radius: Theme.radius-icon;
-                                        background: rm-f.has-hover ? Theme.subtle-hover : transparent;
-                                        CloseIcon {
-                                            x: (parent.width - self.width) / 2;
-                                            y: (parent.height - self.height) / 2;
-                                            icon_size: 13px;
-                                            icon_color: rm-f.has-hover ? Theme.ink : Theme.ink-muted;
-                                        }
-                                        rm-f := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.remove_folder(fidx); }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 24px;
+                                            height: 24px;
+                                            border-radius: Theme.radius-icon;
+                                            background: rm-f.has-hover ? Theme.subtle-hover : transparent;
+                                            CloseIcon {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                icon_size: 13px;
+                                                icon_color: rm-f.has-hover ? Theme.ink : Theme.ink-muted;
+                                            }
+                                            rm-f := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.remove_folder(fidx); }
+                                            }
                                         }
                                     }
                                 }
@@ -631,7 +612,7 @@ export component OnboardingModal inherits Rectangle {
                             }
                             add-t := TouchArea {
                                 mouse-cursor: pointer;
-                                clicked => { root.open_inline_picker(); }
+                                clicked => { root.browse_native_folder(); }
                             }
                         }
 
@@ -640,7 +621,7 @@ export component OnboardingModal inherits Rectangle {
                             height: 28px;
                             background: transparent;
                             add-os := Text {
-                                text: "Browse…";
+                                text: "Browse inline";
                                 font-family: Theme.font-sans;
                                 font-size: 12.5px;
                                 font-weight: 500;
@@ -649,7 +630,7 @@ export component OnboardingModal inherits Rectangle {
                             }
                             add-ost := TouchArea {
                                 mouse-cursor: pointer;
-                                clicked => { root.browse_native_folder(); }
+                                clicked => { root.open_inline_picker(); }
                             }
                         }
                     }
@@ -895,6 +876,12 @@ export component OnboardingModal inherits Rectangle {
                             text <=> root.custom_editor_path;
                             font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink;
                             vertical-alignment: center; single-line: true;
+                            accepted => {
+                                if (root.can_continue_step2) {
+                                    root.step = 3;
+                                    root.max_step = max(root.max_step, 3);
+                                }
+                            }
                         }
                     }
 
@@ -1068,6 +1055,11 @@ export component OnboardingModal inherits Rectangle {
                             text <=> root.custom_terminal_path;
                             font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink;
                             vertical-alignment: center; single-line: true;
+                            accepted => {
+                                if (root.can_finish_step3) {
+                                    root.finish();
+                                }
+                            }
                         }
                     }
 
@@ -1197,7 +1189,7 @@ export component OnboardingModal inherits Rectangle {
                                 padding-left: 14px; padding-right: 16px; spacing: 7px;
                                 VerticalLayout {
                                     alignment: center;
-                                    CheckIcon { icon_size: 12px; stroke_w: 2.6px; icon_color: Theme.spark; }
+                                    CheckIcon { icon_size: 12px; stroke_w: 2.6px; icon_color: #FFFFFF; }
                                 }
                                 Text { text: "Finish"; font-family: Theme.font-sans; font-size: 13px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                             }

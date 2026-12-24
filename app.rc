@@ -4,7 +4,7 @@
 #define LAUNCHER_VER_MAJOR 1
 #endif
 #ifndef LAUNCHER_VER_MINOR
-#define LAUNCHER_VER_MINOR 4
+#define LAUNCHER_VER_MINOR 6
 #endif
 #ifndef LAUNCHER_VER_PATCH
 #define LAUNCHER_VER_PATCH 0

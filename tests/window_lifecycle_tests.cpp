@@ -19,7 +19,7 @@ bool add_tray_icon(HWND owner, UINT, const wchar_t*) {
     return tray_available && owner && IsWindow(owner);
 }
 bool remove_tray_icon(HWND) { ++tray_removes; return true; }
-bool register_global_hotkey(HWND owner, const std::string& = "Ctrl+Shift+P") {
+bool register_global_hotkey(HWND owner, const std::string& = "Ctrl+Alt+L") {
     ++hotkey_adds; hotkey_owner = owner; return owner && IsWindow(owner);
 }
 void unregister_global_hotkey(HWND) { ++hotkey_removes; }

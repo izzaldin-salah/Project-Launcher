@@ -1053,9 +1053,10 @@ std::vector<ProjectItem> ProjectManager::filter(const std::string& query, const 
             if (!is_recent) continue;
         }
         if (!stack_filter.empty() && stack_filter != "All" && stack_filter != "Dirty") {
-            const bool matches_stack = item.type == stack_filter
-                || std::find(item.stacks.begin(), item.stacks.end(), stack_filter) != item.stacks.end();
-            if (!matches_stack) continue;
+            const std::string primary = (!item.stacks.empty() && !item.stacks[0].empty() && item.stacks[0] != "Folder")
+                ? item.stacks[0]
+                : item.type;
+            if (primary != stack_filter) continue;
         }
 
         if (!q.empty()) {

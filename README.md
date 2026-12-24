@@ -2,6 +2,10 @@
 
 Fast, lightweight native Windows 10/11 (x64) desktop project launcher built with **C++20** and **Slint** — zero Electron, WebView2, or Node.js runtime overhead (~20 MB RAM, 0% idle CPU).
 
+![Launchdeck — All Projects](assets/screenshots/all-projects.png)
+
+![Launchdeck — Preferences](assets/screenshots/preferences.png)
+
 ## Download
 
 Grab the latest Windows x64 installer (`Launchdeck-Setup-Windows-x64.exe`) and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/izzaldin-salah/Project-Launcher/releases/latest).
@@ -10,14 +14,16 @@ Grab the latest Windows x64 installer (`Launchdeck-Setup-Windows-x64.exe`) and `
 - Automatically installs the Visual C++ runtime if missing
 - Built-in in-app updater with SHA-256 verification
 
+> **Windows SmartScreen note:** Release builds are currently unsigned open-source binaries, so Windows Defender SmartScreen may display *"Windows protected your PC"* on first run. Verify the installer hash against `SHA256SUMS.txt` (`Get-FileHash Launchdeck-Setup-Windows-x64.exe -Algorithm SHA256`), then choose **More info → Run anyway**.
+
 ## Features
 
-- **Instant project discovery & live watching:** Watches your primary `PROJECTS` root plus any additional folders with real-time filesystem updates.
-- **80+ tech stacks & companion tool links:** Detects languages, frameworks, and game engines for cards and sidebar filtering, plus companion cloud tools (Supabase, Firebase, Vercel, Netlify, Cloudflare, Expo, Fly.io, Convex) with automatic dashboard links extracted from local project config files.
+- **Instant project discovery & live watching:** Watches your primary `PROJECTS` root plus any additional folders with real-time filesystem updates and automatic repo favicon detection.
+- **80+ tech stacks & companion tool links:** Detects languages, frameworks, and game engines for cards and sidebar filtering, plus companion cloud dashboards (Supabase, Firebase, Vercel, Netlify, Cloudflare, Expo, Fly.io, Convex) and per-project custom bookmarks.
+- **Multi-stack script & dev server detection:** Automatically discovers runnable scripts across Node/Bun/pnpm/Yarn, Deno, Python (Django/FastAPI/Flask/Streamlit/pytest), Rust/Tauri, Flutter/Dart, Go, .NET, PHP/Laravel, Ruby/Rails, Maven/Gradle, CMake, Elixir, Zig, Docker Compose, Justfile, Taskfile, and Makefile—with live streaming logs, copyable output, and automatic localhost URL detection.
 - **Git awareness:** Live branch, dirty working tree status, Dirty-first sorting, and one-click GitHub/GitLab remote open.
-- **Dev servers & Quick Actions drawer:** Run, stop, and stream logs from local scripts with automatic localhost URL detection.
-- **Working Now pinning & sorting:** Pin active repos, sort by **Recent**, **A–Z**, or **Dirty**, and search instantaneously (`Ctrl+K`).
-- **Native Windows integration:** Frameless rounded window chrome, standard taskbar minimization, optional close to system tray, configurable global hotkey, launch at startup, and custom IDE/terminal presets (VS Code, Cursor, Zed, Antigravity IDE, or custom `.exe`).
+- **Working Now pinning & sorting:** Pin active repos, sort by **Recent**, **A–Z**, or **Dirty**, assign per-project editor overrides, and search instantaneously (`Ctrl+K`).
+- **Actionable attention inbox & native Windows integration:** Frameless rounded window chrome, optional close to system tray, configurable global hotkey (default `Ctrl+Alt+L`), launch at startup, and custom IDE/terminal presets (VS Code, Cursor, Zed, Antigravity IDE, or custom `.exe`).
 
 ## Project Structure
 
@@ -72,5 +78,6 @@ ctest --test-dir build --output-on-failure
 
 ## Licenses
 
+- Launchdeck is licensed under the GNU General Public License v3.0 ([LICENSE](LICENSE)).
 - Embedded IBM Plex fonts are licensed under the SIL Open Font License (`assets/fonts/OFL-IBMPlex.txt`).
 - Slint licensing applies: https://slint.dev/license/.

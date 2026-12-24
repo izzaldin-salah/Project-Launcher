@@ -49,8 +49,9 @@ int main() {
         cfg.global_shortcut = false;
         cfg.global_shortcut_keys = "Ctrl+Alt+L";
         cfg.minimize_to_tray = false;
-        TEST_ASSERT(!cfg.colored_sidebar_icons && !cfg.colored_project_icons, "Stack icons default to monochrome");
+        TEST_ASSERT(!cfg.colored_sidebar_icons && cfg.colored_project_icons, "Grid/list stack icons default colored while sidebar defaults monochrome");
         cfg.colored_sidebar_icons = true;
+        cfg.colored_project_icons = false;
 
         std::wstring p1 = test_root.wstring() + L"\\Project Alpha";
         cfg.set_nickname(p1, L"Super Alpha");
@@ -298,15 +299,15 @@ int main() {
             && hk.canonical == "Ctrl+Shift+F9" && hk.vk == VK_F9,
             "build_global_hotkey_from_event maps Slint PUA F9");
 
-        // Invalid saved shortcut falls back safely to Ctrl+Shift+P
+        // Invalid saved shortcut falls back safely to Ctrl+Alt+L
         const auto bad_cfg_file = test_root / "bad-shortcut.json";
         {
             std::ofstream out(bad_cfg_file);
             out << R"({"global_shortcut_keys":"Shift+A"})";
         }
         const auto bad_loaded = LauncherConfig::load(bad_cfg_file);
-        TEST_ASSERT(bad_loaded.global_shortcut_keys == "Ctrl+Shift+P",
-            "Invalid persisted global_shortcut_keys falls back to Ctrl+Shift+P");
+        TEST_ASSERT(bad_loaded.global_shortcut_keys == "Ctrl+Alt+L",
+            "Invalid persisted global_shortcut_keys falls back to Ctrl+Alt+L");
     }
 
     // ----------------------------------------------------

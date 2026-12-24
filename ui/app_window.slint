@@ -609,15 +609,15 @@ export component AppWindow inherits Window {
     in property <bool> custom_terminal_saved: false;
     in-out property <bool> startup_enabled: false;
     in-out property <bool> global_shortcut_enabled: true;
-    in-out property <string> global_shortcut_keys: "Ctrl+Shift+P";
+    in-out property <string> global_shortcut_keys: "Ctrl+Alt+L";
     in-out property <bool> recording_shortcut: false;
     in-out property <string> shortcut_error: "";
     in-out property <bool> tray_enabled: true;
     in-out property <bool> animations_enabled: true;
     in property <bool> colored_sidebar_icons: false;
-    in property <bool> colored_project_icons: false;
+    in property <bool> colored_project_icons: true;
     in-out property <bool> auto_check_updates: true;
-    in property <string> app_version: "1.5.4";
+    in property <string> app_version: "1.6.0";
     out property <length> main_scroll_y: main-scroll.content-y;
     in-out property <bool> fps_overlay_visible: false;
     in property <string> fps_label: "-- FPS";
@@ -899,7 +899,7 @@ export component AppWindow inherits Window {
                 root.section_changed("settings");
                 return accept;
             }
-            if (root.global_shortcut_keys == "Ctrl+Shift+P" && event.modifiers.control && event.modifiers.shift && (event.text == "p" || event.text == "P")) {
+            if (root.global_shortcut_keys == "Ctrl+Alt+L" && event.modifiers.control && event.modifiers.alt && (event.text == "l" || event.text == "L")) {
                 if (root.tray_overlay_open) {
                     root.tray_overlay_open = false;
                 } else {
@@ -1038,11 +1038,18 @@ export component AppWindow inherits Window {
                         close_clicked => { root.window_close_clicked(); }
                     }
 
-                    main-scroll := ScrollView {
+                    main-scroll-wrap := Rectangle {
                         vertical-stretch: 1;
                         min-height: 0px;
+                        background: transparent;
+                        clip: true;
+
+                    main-scroll := ScrollView {
+                        width: parent.width;
+                        height: parent.height;
                         content-height: main-content-col.preferred-height;
                         horizontal-scrollbar-policy: always-off;
+                        vertical-scrollbar-policy: always-off;
 
                     property <length> min_scroll_y: min(0px, self.visible-height - self.content-height);
 
@@ -1232,7 +1239,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
 
-                                    // Empty State
+                                    // Empty State (distinguishes zero indexed projects from search/filter mismatch and empty Working Now)
                                     if root.visible_projects.length == 0 : Rectangle {
                                         height: emp-col.preferred-height;
                                         background: #FFFFFF;
@@ -1242,24 +1249,28 @@ export component AppWindow inherits Window {
 
                                         emp-col := VerticalLayout {
                                             padding: 40px;
-                                            spacing: 12px;
+                                            spacing: 10px;
                                             alignment: center;
 
                                             Text {
-                                                text: root.active_section == "working" ? "No pinned workspaces yet" : "No matching projects found";
+                                                text: root.active_section == "working"
+                                                    ? "No pinned projects"
+                                                    : (root.all_count == 0 ? "No projects found" : "No matching projects");
                                                 font-family: Theme.font-sans;
-                                                font-size: 20px;
+                                                font-size: 18px;
                                                 font-weight: 600;
-                                                letter-spacing: -0.3px;
+                                                letter-spacing: -0.25px;
                                                 color: Theme.ink;
                                                 horizontal-alignment: center;
                                             }
                                             Text {
                                                 text: root.active_section == "working"
-                                                    ? "Click the pin icon on any project card in All Projects to keep it pinned under Working now."
-                                                    : "Try clearing your search query, switching back to All stacks, or adding a folder under Watch Folders.";
+                                                    ? "Pin any project card to keep one-click access here."
+                                                    : (root.all_count == 0
+                                                        ? "Add a folder containing your repositories to start indexing."
+                                                        : "Clear the search query or switch back to all stacks.");
                                                 font-family: Theme.font-sans;
-                                                font-size: 13.5px;
+                                                font-size: 13px;
                                                 font-weight: 400;
                                                 color: Theme.ink-faint;
                                                 horizontal-alignment: center;
@@ -1267,8 +1278,42 @@ export component AppWindow inherits Window {
                                             }
                                             HorizontalLayout {
                                                 alignment: center;
-                                                padding-top: 4px;
-                                                Rectangle {
+                                                padding-top: 6px;
+                                                spacing: 8px;
+
+                                                if root.active_section == "all" && root.all_count == 0 : Rectangle {
+                                                    width: emp-add-t.preferred-width + 32px; height: 36px; border-radius: Theme.radius-subcard;
+                                                    background: emp-add-h.has-hover ? Theme.primary-hover : Theme.primary;
+                                                    emp-add-t := Text {
+                                                        text: "Add Folder";
+                                                        font-family: Theme.font-sans;
+                                                        font-size: 12.5px; font-weight: 500; color: #FFFFFF;
+                                                        horizontal-alignment: center; vertical-alignment: center;
+                                                    }
+                                                    emp-add-h := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => { root.add_project_clicked(); }
+                                                    }
+                                                }
+
+                                                if root.active_section == "all" && root.all_count == 0 : Rectangle {
+                                                    width: emp-set-t.preferred-width + 28px; height: 36px; border-radius: Theme.radius-subcard;
+                                                    background: emp-set-h.has-hover ? Theme.subtle : #FFFFFF;
+                                                    border-width: 1px;
+                                                    border-color: emp-set-h.has-hover ? Theme.border-hover : Theme.border;
+                                                    emp-set-t := Text {
+                                                        text: "Run Setup";
+                                                        font-family: Theme.font-sans;
+                                                        font-size: 12.5px; font-weight: 500; color: Theme.ink;
+                                                        horizontal-alignment: center; vertical-alignment: center;
+                                                    }
+                                                    emp-set-h := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => { root.open_onboarding(); }
+                                                    }
+                                                }
+
+                                                if !(root.active_section == "all" && root.all_count == 0) : Rectangle {
                                                     width: emp-t.preferred-width + 32px; height: 36px; border-radius: Theme.radius-subcard;
                                                     background: emp-h.has-hover ? Theme.primary-hover : Theme.primary;
                                                     emp-t := Text {
@@ -1481,6 +1526,75 @@ export component AppWindow inherits Window {
                     }
                     }
                     }
+
+                    // Apple macOS-style overlay pill scrollbar — hidden until hovered or dragged, 0px gutter, 0% idle CPU
+                    if main-scroll.content-height > main-scroll.visible-height + 1px : Rectangle {
+                        property <length> pad_y: 6px;
+                        property <length> track_h: max(1px, parent.height - self.pad_y * 2);
+                        property <length> scroll_range: max(1px, main-scroll.content-height - main-scroll.visible-height);
+                        property <float> visible_ratio: clamp(main-scroll.visible-height / max(1px, main-scroll.content-height), 0.0, 1.0);
+                        property <length> thumb_h: clamp(self.track_h * self.visible_ratio, 36px, self.track_h);
+                        property <float> scroll_frac: clamp((-main-scroll.content-y) / self.scroll_range, 0.0, 1.0);
+                        property <length> thumb_y: self.pad_y + (self.track_h - self.thumb_h) * self.scroll_frac;
+                        property <bool> engaged: sb-touch.has-hover || sb-touch.pressed;
+                        property <length> drag_grab_offset: 0px;
+
+                        x: parent.width - self.width;
+                        y: 0px;
+                        width: 18px;
+                        height: parent.height;
+                        background: transparent;
+
+                        Rectangle {
+                            property <bool> expanded: sb-touch.pressed || (sb-touch.has-hover && sb-touch.mouse-x >= 4px);
+                            x: parent.width - self.width - 4px;
+                            y: parent.thumb_y;
+                            width: self.expanded ? 8px : 6px;
+                            height: parent.thumb_h;
+                            border-radius: self.width / 2;
+                            background: sb-touch.pressed ? #161E1D94 : (self.expanded ? #161E1D6E : #161E1D4A);
+                            opacity: parent.engaged ? 1.0 : 0.0;
+                            animate opacity { duration: 160ms; enabled: Motion.enabled; easing: ease; }
+                            animate width { duration: 120ms; enabled: Motion.enabled; easing: ease; }
+                            animate background { duration: 120ms; enabled: Motion.enabled; easing: ease; }
+                        }
+
+                        sb-touch := TouchArea {
+                            mouse-cursor: default;
+                            pointer-event(ev) => {
+                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                    root.scroll_wheel_active = false;
+                                    root.scroll_has_prev_tick = false;
+                                    if (self.mouse-y >= parent.thumb_y && self.mouse-y <= parent.thumb_y + parent.thumb_h) {
+                                        parent.drag_grab_offset = self.mouse-y - parent.thumb_y;
+                                    } else {
+                                        parent.drag_grab_offset = parent.thumb_h / 2;
+                                        root.scroll_pos_y = -(clamp(
+                                            (self.mouse-y - parent.drag_grab_offset - parent.pad_y) / max(1px, parent.track_h - parent.thumb_h),
+                                            0.0, 1.0
+                                        ) * (parent.scroll_range / 1px));
+                                        root.scroll_target_y = root.scroll_pos_y;
+                                        root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+                                        main-scroll.content-y = root.scroll_last_driven_y;
+                                    }
+                                }
+                            }
+                            moved => {
+                                if (self.pressed) {
+                                    root.scroll_wheel_active = false;
+                                    root.scroll_has_prev_tick = false;
+                                    root.scroll_pos_y = -(clamp(
+                                        (self.mouse-y - parent.drag_grab_offset - parent.pad_y) / max(1px, parent.track_h - parent.thumb_h),
+                                        0.0, 1.0
+                                    ) * (parent.scroll_range / 1px));
+                                    root.scroll_target_y = root.scroll_pos_y;
+                                    root.scroll_last_driven_y = root.scroll_pos_y * 1px;
+                                    main-scroll.content-y = root.scroll_last_driven_y;
+                                }
+                            }
+                        }
+                    }
+                    }
                 }
             }
         }
@@ -1509,7 +1623,7 @@ export component AppWindow inherits Window {
                 y: 0px;
                 width: self.panel_w;
                 height: parent.height;
-                background: Theme.canvas;
+                background: Theme.surface;
                 border-width: 1px;
                 border-color: Theme.border;
 
@@ -1527,6 +1641,7 @@ export component AppWindow inherits Window {
                 DevServerDrawer {
                     width: parent.width;
                     height: parent.height;
+                    colored_stack_icons: root.colored_project_icons;
                     project_path: root.workspace_path;
                     project_name: root.workspace_name;
                     project_type: root.workspace_type;
@@ -1805,13 +1920,13 @@ export component AppWindow inherits Window {
                         width: sm-txt.preferred-width + 12px;
                         height: 20px;
                         border-radius: 5px;
-                        background: root.smooth_scroll_enabled ? Theme.spark : #FFFFFF1C;
+                        background: root.smooth_scroll_enabled ? Theme.dark-cta : #FFFFFF1C;
                         sm-txt := Text {
                             text: root.smooth_scroll_enabled ? "Hybrid" : "Native";
                             font-family: Theme.font-mono;
                             font-size: 10.5px;
                             font-weight: 600;
-                            color: root.smooth_scroll_enabled ? Theme.spark-ink : #E6EAE9;
+                            color: root.smooth_scroll_enabled ? Theme.dark-cta-ink : #E6EAE9;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }

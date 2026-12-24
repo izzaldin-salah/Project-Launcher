@@ -1,3 +1,4 @@
+import { ScrollView } from "std-widgets.slint";
 import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
 import { ProjectIconView, ProjectLinkItem, ProjectEditorChoice } from "components.slint";
@@ -50,7 +51,7 @@ export component CustomizeModal inherits Rectangle {
         y: (parent.height - self.height) / 2 - (Motion.enabled ? (1.0 - root.progress) * 12px : 0px);
         opacity: Motion.enabled ? root.progress : (root.open ? 1.0 : 0.0);
         width: min(492px, parent.width - 32px);
-        height: modal-col.preferred-height;
+        height: min(120px + modal-body.preferred-height, parent.height - 32px);
         background: Theme.surface;
         border-width: 1px;
         border-color: Theme.border;
@@ -63,7 +64,11 @@ export component CustomizeModal inherits Rectangle {
         TouchArea { enabled: root.open; }
 
         modal-col := VerticalLayout {
-            // Header
+            width: parent.width;
+            height: parent.height;
+            spacing: 0px;
+
+            // Pinned Header
             Rectangle {
                 height: 58px;
                 background: Theme.surface;
@@ -77,9 +82,9 @@ export component CustomizeModal inherits Rectangle {
                     Text {
                         text: "Edit Project";
                         font-family: Theme.font-sans;
-                        font-size: 19px;
+                        font-size: 18px;
                         font-weight: 600;
-                        letter-spacing: -0.3px;
+                        letter-spacing: -0.25px;
                         color: Theme.ink;
                         vertical-alignment: center;
                     }
@@ -96,9 +101,18 @@ export component CustomizeModal inherits Rectangle {
                 }
             }
 
-            VerticalLayout {
-                padding: 24px;
-                spacing: 18px;
+            // Scrollable Form Body (keeps Header & Save footer reachable even with 8 links on 580px-tall windows)
+            modal-scroll := ScrollView {
+                vertical-stretch: 1;
+                min-height: 0px;
+                horizontal-scrollbar-policy: always-off;
+                content-height: modal-body.preferred-height;
+
+                modal-body := VerticalLayout {
+                    width: modal-scroll.visible-width;
+                    padding: 24px;
+                    spacing: 18px;
+                    alignment: start;
 
                 // Identity & Zero-Effort Auto Icon Preview Card
                 Rectangle {
@@ -470,63 +484,80 @@ export component CustomizeModal inherits Rectangle {
                         color: Theme.danger;
                     }
                 }
+            }
+            }
 
-                // Footer
+            // Pinned Footer (always visible regardless of link count)
+            Rectangle {
+                height: 62px;
+                background: Theme.surface;
+                Rectangle { x: 0px; y: 0px; width: parent.width; height: 1px; background: Theme.border-subtle; }
+
                 HorizontalLayout {
-                    padding-top: 6px;
+                    padding-left: 24px;
+                    padding-right: 24px;
                     alignment: space-between;
 
-                    Rectangle {
-                        width: rtd-t.preferred-width + 8px;
-                        height: 34px;
-                        background: transparent;
-                        rtd-t := Text {
-                            text: "Reset to Default";
-                            font-family: Theme.font-sans;
-                            font-size: 12.5px;
-                            font-weight: 500;
-                            color: rtd-touch.has-hover ? Theme.danger : Theme.ink-muted;
-                            vertical-alignment: center;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: rtd-t.preferred-width + 8px;
+                            height: 34px;
+                            background: transparent;
+                            rtd-t := Text {
+                                text: "Reset to Default";
+                                font-family: Theme.font-sans;
+                                font-size: 12.5px;
+                                font-weight: 500;
+                                color: rtd-touch.has-hover ? Theme.danger : Theme.ink-muted;
+                                vertical-alignment: center;
+                            }
+                            rtd-touch := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
                         }
-                        rtd-touch := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
                     }
 
                     HorizontalLayout {
                         spacing: 8px;
-                        Rectangle {
-                            width: 72px;
-                            height: 36px;
-                            border-radius: Theme.radius-subcard;
-                            background: ca-touch.has-hover ? Theme.subtle : transparent;
-                            Text {
-                                text: "Cancel";
-                                font-family: Theme.font-sans;
-                                font-size: 12.5px;
-                                font-weight: 500;
-                                color: Theme.ink-secondary;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 72px;
+                                height: 36px;
+                                border-radius: Theme.radius-subcard;
+                                background: ca-touch.has-hover ? Theme.subtle : transparent;
+                                Text {
+                                    text: "Cancel";
+                                    font-family: Theme.font-sans;
+                                    font-size: 12.5px;
+                                    font-weight: 500;
+                                    color: Theme.ink-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                ca-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
                             }
-                            ca-touch := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
                         }
-                        Rectangle {
-                            width: 118px;
-                            height: 36px;
-                            border-radius: Theme.radius-subcard;
-                            background: sc-touch.has-hover ? Theme.primary-hover : Theme.primary;
-                            Text {
-                                text: "Save Changes";
-                                font-family: Theme.font-sans;
-                                font-size: 12.5px;
-                                font-weight: 500;
-                                color: #FFFFFF;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            sc-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.save(root.project_path, root.nickname_val, root.selected_editor);
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 118px;
+                                height: 36px;
+                                border-radius: Theme.radius-subcard;
+                                background: sc-touch.has-hover ? Theme.primary-hover : Theme.primary;
+                                Text {
+                                    text: "Save Changes";
+                                    font-family: Theme.font-sans;
+                                    font-size: 12.5px;
+                                    font-weight: 500;
+                                    color: #FFFFFF;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                sc-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.save(root.project_path, root.nickname_val, root.selected_editor);
+                                    }
                                 }
                             }
                         }

@@ -1253,38 +1253,28 @@ private:
             });
         }
 
-        // Sidebar STACKS (supports every detected language, framework, engine & tool)
-        static const char* SIDEBAR_STACK_ORDER[] = {
-            "React", "Next.js", "Nuxt", "Remix", "TypeScript", "JavaScript", "Vue", "Svelte",
-            "Angular", "Astro", "Tailwind CSS", "Vite", "Node.js", "Express", "NestJS", "Fastify",
-            "Hono", "Bun", "Deno", "Electron", "Tauri", "Expo", "React Native", "Rust", "Go",
-            "Python", "Django", "FastAPI", "Flask", "PyTorch", "C++", "Slint", "Qt", "C",
-            "Flutter", "Dart", "Android", ".NET", "Java", "Spring Boot", "Kotlin", "Swift",
-            "PHP", "Laravel", "Ruby", "Rails", "Unity", "Unreal Engine", "Godot",
-            "Prisma", "Supabase", "Firebase", "Docker", "Terraform",
-            "Zig", "Elixir", "Erlang", "Scala", "Haskell", "Lua", "Solidity", "GraphQL",
-            "HTML", "CSS", "Shell", "R", "Julia", "Perl", "Nim", "Clojure", "OCaml",
-            "F#", "Fortran", "Groovy", "WebAssembly", "Markdown"
-        };
+        // Sidebar STACKS: primary stack only (1 per project), sorted by highest project count first
         std::map<std::string, int> stack_totals;
         for (const auto& item : all) {
-            std::set<std::string> seen;
-            for (const auto& s : item.stacks) if (!s.empty() && s != "Folder") seen.insert(s);
-            if (seen.empty() && !item.type.empty() && item.type != "Folder") seen.insert(item.type);
-            for (const auto& s : seen) ++stack_totals[s];
+            std::string primary;
+            if (!item.stacks.empty() && !item.stacks[0].empty() && item.stacks[0] != "Folder") {
+                primary = item.stacks[0];
+            } else if (!item.type.empty() && item.type != "Folder") {
+                primary = item.type;
+            }
+            if (!primary.empty()) ++stack_totals[primary];
         }
         std::vector<StackNavItem> stack_nav;
-        std::set<std::string> added_stacks;
-        for (const char* name : SIDEBAR_STACK_ORDER) {
-            const auto it = stack_totals.find(name);
-            if (it != stack_totals.end() && it->second > 0) {
-                stack_nav.push_back({ name, it->second });
-                added_stacks.insert(name);
-            }
-        }
+        stack_nav.reserve(stack_totals.size());
         for (const auto& [name, cnt] : stack_totals) {
-            if (cnt > 0 && !added_stacks.contains(name)) stack_nav.push_back({ name.c_str(), cnt });
+            if (cnt > 0) stack_nav.push_back({ name.c_str(), cnt });
         }
+        std::sort(stack_nav.begin(), stack_nav.end(), [](const StackNavItem& a, const StackNavItem& b) {
+            if (a.count != b.count) return a.count > b.count;
+            const auto wa = Win32Utils::to_wstring(text(a.name));
+            const auto wb = Win32Utils::to_wstring(text(b.name));
+            return CompareStringOrdinal(wa.c_str(), -1, wb.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+        });
 
         // Watched Folders list
         std::vector<WatchedFolderData> folders;
@@ -1558,9 +1548,12 @@ private:
                 }
                 char label[64];
                 std::snprintf(label, sizeof(label), "%d FPS \xC2\xB7 %.1fms (max %.0fms)", fps, avg_ms, fps_window_max_ms);
-                app->set_fps_value(fps);
-                app->set_fps_label(label);
                 fps_window_max_ms = 0.0;
+                slint::invoke_from_event_loop([this, guard = alive, fps, label_text = std::string(label)] {
+                    if (!guard->load()) return;
+                    app->set_fps_value(fps);
+                    app->set_fps_label(label_text.c_str());
+                });
             }
         });
         app->on_dismiss_toast([this](int id) { dismiss_toast(id); });
@@ -1767,7 +1760,7 @@ private:
             apply_global_shortcut(hk.canonical);
         });
         app->on_global_shortcut_reset([this] {
-            apply_global_shortcut("Ctrl+Shift+P");
+            apply_global_shortcut("Ctrl+Alt+L");
         });
         app->on_tray_toggled([this](bool enabled) {
             if (enabled && !tray_registered && !Win32Utils::add_tray_icon(hwnd, 1, L"Launchdeck")) {

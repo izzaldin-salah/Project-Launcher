@@ -9,7 +9,7 @@ std::wstring next_folder, next_executable, next_image, copied_text, opened_url, 
 std::string last_hotkey_spec;
 bool integration_allowed = true, startup = false, hotkey = false, tray = false;
 bool set_run_at_startup(bool enabled) { if (!integration_allowed) return false; startup = enabled; return true; }
-bool register_global_hotkey(HWND, const std::string& spec = "Ctrl+Shift+P") {
+bool register_global_hotkey(HWND, const std::string& spec = "Ctrl+Alt+L") {
     if (!integration_allowed) return false;
     hotkey = true;
     last_hotkey_spec = spec;
@@ -228,17 +228,17 @@ int main() {
             return std::pair(sidebar, cards);
         };
         auto check_icon_choices = [&] {
-            CHECK(react_icon_colors() == std::make_pair(false, false));
-            app->invoke_colored_sidebar_icons_toggled(true);
-            CHECK(react_icon_colors() == std::make_pair(true, false));
-            app->invoke_colored_project_icons_toggled(true);
-            CHECK(react_icon_colors() == std::make_pair(true, true));
-            app->invoke_colored_sidebar_icons_toggled(false);
             CHECK(react_icon_colors() == std::make_pair(false, true));
-            const auto saved = LauncherConfig::load(root / "settings.json");
-            CHECK(!saved.colored_sidebar_icons && saved.colored_project_icons);
+            app->invoke_colored_sidebar_icons_toggled(true);
+            CHECK(react_icon_colors() == std::make_pair(true, true));
             app->invoke_colored_project_icons_toggled(false);
+            CHECK(react_icon_colors() == std::make_pair(true, false));
+            app->invoke_colored_sidebar_icons_toggled(false);
             CHECK(react_icon_colors() == std::make_pair(false, false));
+            const auto saved = LauncherConfig::load(root / "settings.json");
+            CHECK(!saved.colored_sidebar_icons && !saved.colored_project_icons);
+            app->invoke_colored_project_icons_toggled(true);
+            CHECK(react_icon_colors() == std::make_pair(false, true));
             return 0;
         };
         CHECK(check_icon_choices() == 0);
@@ -444,9 +444,11 @@ int main() {
         click(659.f, footer_y);
         CHECK(app->get_workspace_open() && opened == 1);
         settle();
-        // Companion utilities stay out of sidebar STACKS (only React + TypeScript) and appear inside the Actions drawer
-        // Linked cloud tools (Supabase, Firebase) + custom Figma bookmark carry real URLs; plain tools (Vite, Tailwind CSS, Docker) have empty URLs
-        CHECK(app->get_stack_counts()->row_count() == 2);
+        // Sidebar STACKS shows primary stack only (React: 3, omitting secondary TypeScript), sorted by highest count first;
+        // companion utilities stay inside the Actions drawer
+        CHECK(app->get_stack_counts()->row_count() == 1
+            && text(app->get_stack_counts()->row_data(0)->name) == "React"
+            && app->get_stack_counts()->row_data(0)->count == 3);
         CHECK(app->get_workspace_tools()->row_count() == 6);
         CHECK(text(app->get_workspace_tools()->row_data(0)->name) == "Supabase"
             && text(app->get_workspace_tools()->row_data(0)->url) == "https://supabase.com/dashboard/project/abcdefghijklmnop");
@@ -781,7 +783,7 @@ int main() {
         app->invoke_startup_toggled(true); app->invoke_global_shortcut_toggled(true); app->invoke_tray_toggled(true);
         CHECK(config.startup && config.global_shortcut && config.minimize_to_tray);
         CHECK(UiTestWindows::startup && UiTestWindows::hotkey && UiTestWindows::tray);
-        CHECK(UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
+        CHECK(UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
 
         // The Slint fallback must minimize normally even when a tray icon is registered.
         app->invoke_window_minimize_clicked();
@@ -795,16 +797,16 @@ int main() {
         CHECK(!UiTestWindows::hotkey && text(app->get_shortcut_error()).empty());
         // Bare modifier stays silent; bare key shows inline error under Global shortcut (no toast spam)
         app->invoke_global_shortcut_recorded(true, false, false, "\x11");
-        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P" && text(app->get_shortcut_error()).empty());
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_shortcut_error()).empty());
         app->invoke_global_shortcut_recorded(false, false, false, "a");
-        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Shift+P"
+        CHECK(app->get_recording_shortcut() && config.global_shortcut_keys == "Ctrl+Alt+L"
             && !text(app->get_shortcut_error()).empty() && !app->get_toast_visible());
         // Valid custom shortcut registers, saves, clears inline error, and updates UI
-        app->invoke_global_shortcut_recorded(true, true, false, "l");
+        app->invoke_global_shortcut_recorded(false, true, false, " ");
         CHECK(!app->get_recording_shortcut() && text(app->get_shortcut_error()).empty()
-            && UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L");
-        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
-        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Alt+L");
+            && UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Alt+Space");
+        CHECK(config.global_shortcut_keys == "Alt+Space" && text(app->get_global_shortcut_keys()) == "Alt+Space");
+        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Alt+Space");
         app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, -520.f);
         settle();
         CHECK(snapshot(*backend->surface, images / "native-settings-custom-shortcut.bmp"));
@@ -814,17 +816,17 @@ int main() {
         controller.clear_toasts();
         UiTestWindows::integration_allowed = false;
         app->invoke_global_shortcut_recorded(true, false, true, "k");
-        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L"
+        CHECK(config.global_shortcut_keys == "Alt+Space" && text(app->get_global_shortcut_keys()) == "Alt+Space"
             && !text(app->get_shortcut_error()).empty() && !app->get_toast_visible());
         UiTestWindows::integration_allowed = true;
-        // Reset restores default Ctrl+Shift+P and clears inline error
+        // Reset restores default Ctrl+Alt+L and clears inline error
         app->invoke_global_shortcut_reset();
         CHECK(text(app->get_shortcut_error()).empty());
-        CHECK(config.global_shortcut_keys == "Ctrl+Shift+P" && text(app->get_global_shortcut_keys()) == "Ctrl+Shift+P");
-        CHECK(UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Shift+P");
-        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Shift+P");
+        CHECK(config.global_shortcut_keys == "Ctrl+Alt+L" && text(app->get_global_shortcut_keys()) == "Ctrl+Alt+L");
+        CHECK(UiTestWindows::hotkey && UiTestWindows::last_hotkey_spec == "Ctrl+Alt+L");
+        CHECK(LauncherConfig::load(root / "settings.json").global_shortcut_keys == "Ctrl+Alt+L");
 
-        // TrayOverlay preview when Ctrl+Shift+P pressed and tray isn't registered yet
+        // TrayOverlay preview when global shortcut pressed and tray isn't registered yet
         app->invoke_tray_toggled(false);
         CHECK(!UiTestWindows::tray);
         app->invoke_minimize_to_tray_requested();

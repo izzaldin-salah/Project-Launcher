@@ -135,10 +135,10 @@ export component ActivityPopover inherits Rectangle {
             pop-body := VerticalLayout {
                 width: pop-scroll.visible-width;
 
-                // Active Dev Servers Strip (always live when servers run)
+                // Running Dev Servers Strip (calm neutral tint with hairline border)
                 if root.running_processes.length > 0 : Rectangle {
                     height: act-srv-col.preferred-height;
-                    background: Theme.success-bg;
+                    background: Theme.tint-soft;
                     act-srv-col := VerticalLayout {
                         padding-left: 16px;
                         padding-right: 14px;
@@ -146,13 +146,32 @@ export component ActivityPopover inherits Rectangle {
                         padding-bottom: 12px;
                         spacing: 8px;
 
-                        Text {
-                            text: "ACTIVE DEV SERVERS (" + root.running_processes.length + ")";
-                            font-family: Theme.font-sans;
-                            font-size: 10.5px;
-                            font-weight: 600;
-                            color: Theme.success;
-                            letter-spacing: 0.9px;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 3.5px;
+                                background: Theme.success-dot;
+                            }
+                            Text {
+                                text: "Running servers";
+                                font-family: Theme.font-sans;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: Theme.ink;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.running_processes.length;
+                                font-family: Theme.font-mono;
+                                font-size: 11px;
+                                font-weight: 500;
+                                color: Theme.ink-faint;
+                                vertical-alignment: center;
+                            }
                         }
 
                         for proc in root.running_processes : HorizontalLayout {
@@ -166,7 +185,7 @@ export component ActivityPopover inherits Rectangle {
                                 background: transparent;
                                 HorizontalLayout {
                                     spacing: 7px;
-                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: Theme.success-dot; }
+                                    TerminalIcon { y: (parent.height - self.height) / 2; icon_size: 13px; icon_color: Theme.ink-muted; }
                                     Text {
                                         text: proc.project_name;
                                         font-family: Theme.font-sans;
@@ -198,9 +217,9 @@ export component ActivityPopover inherits Rectangle {
                                     width: srv-u-row.preferred-width;
                                     height: 26px;
                                     border-radius: Theme.radius-icon;
-                                    background: srv-u-t.has-hover ? #FFFFFF : #FFFFFFCC;
+                                    background: srv-u-t.has-hover ? Theme.subtle : Theme.surface;
                                     border-width: 1px;
-                                    border-color: srv-u-t.has-hover ? Theme.success : Theme.success-border;
+                                    border-color: srv-u-t.has-hover ? Theme.border-hover : Theme.border-control;
                                     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                     srv-u-row := HorizontalLayout {
@@ -212,13 +231,13 @@ export component ActivityPopover inherits Rectangle {
                                             font-family: Theme.font-sans;
                                             font-size: 11.5px;
                                             font-weight: 500;
-                                            color: Theme.success;
+                                            color: Theme.ink;
                                             vertical-alignment: center;
                                         }
                                         ExternalLinkIcon {
                                             y: (parent.height - self.height) / 2;
                                             icon_size: 11px;
-                                            icon_color: Theme.success;
+                                            icon_color: Theme.ink-muted;
                                         }
                                     }
                                     srv-u-t := TouchArea { mouse-cursor: pointer; clicked => { root.open_url(proc.url); } }

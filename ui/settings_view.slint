@@ -46,15 +46,15 @@ export component SettingsView inherits VerticalLayout {
 
     in property <bool> tray_enabled: true;
     in property <bool> global_shortcut_enabled: true;
-    in property <string> global_shortcut_keys: "Ctrl+Shift+P";
+    in property <string> global_shortcut_keys: "Ctrl+Alt+L";
     in-out property <bool> recording_shortcut: false;
     in property <string> shortcut_error: "";
     in property <bool> startup_enabled: false;
     in property <bool> animations_enabled: true;
     in property <bool> colored_sidebar_icons: false;
-    in property <bool> colored_project_icons: false;
+    in property <bool> colored_project_icons: true;
     in property <bool> auto_check_updates: true;
-    in property <string> app_version: "1.5.4";
+    in property <string> app_version: "1.6.0";
     in property <string> update_state: "idle"; // "idle", "checking", "up_to_date", "available", "downloading", "installing", "error"
     in property <string> update_version: "";
     in property <string> update_size_label: "";
@@ -346,9 +346,9 @@ export component SettingsView inherits VerticalLayout {
                                     width: parent.width;
                                     height: 70px;
                                     border-radius: Theme.radius-subcard;
-                                    background: is_sel ? Theme.accent-amber-tint : #FFFFFF;
+                                    background: is_sel ? Theme.tint-soft : #FFFFFF;
                                     border-width: is_sel ? 1.5px : 1px;
-                                    border-color: is_sel ? Theme.accent-amber : (ed-h.has-hover ? Theme.border-hover : Theme.border);
+                                    border-color: is_sel ? Theme.primary : (ed-h.has-hover ? Theme.border-hover : Theme.border);
                                     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                     HorizontalLayout {
@@ -393,7 +393,7 @@ export component SettingsView inherits VerticalLayout {
                                         if is_sel : VerticalLayout {
                                             alignment: center;
                                             Rectangle {
-                                                width: 22px; height: 22px; border-radius: 11px; background: Theme.accent-amber;
+                                                width: 22px; height: 22px; border-radius: 11px; background: Theme.primary;
                                                 CheckIcon { x: 4.5px; y: 4.5px; icon_size: 13px; stroke_w: 2.5px; icon_color: #FFFFFF; }
                                             }
                                         }
@@ -605,9 +605,9 @@ export component SettingsView inherits VerticalLayout {
                                     width: ct-row.preferred-width;
                                     height: 34px;
                                     border-radius: Theme.radius-control;
-                                    background: has_custom ? Theme.accent-amber-tint : (ct-t.has-hover ? Theme.subtle : #FFFFFF);
-                                    border-width: 1px;
-                                    border-color: has_custom ? Theme.accent-amber : Theme.border;
+                                    background: has_custom ? Theme.tint-soft : (ct-t.has-hover ? Theme.subtle : #FFFFFF);
+                                    border-width: has_custom ? 1.5px : 1px;
+                                    border-color: has_custom ? Theme.primary : Theme.border;
                                     animate background, border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
 
                                     ct-row := HorizontalLayout {
@@ -790,7 +790,7 @@ export component SettingsView inherits VerticalLayout {
                             }
                             HorizontalLayout {
                                 spacing: 10px;
-                                if root.global_shortcut_keys != "Ctrl+Shift+P" && !root.recording_shortcut : VerticalLayout {
+                                if root.global_shortcut_keys != "Ctrl+Alt+L" && !root.recording_shortcut : VerticalLayout {
                                     alignment: center;
                                     Rectangle {
                                         width: hk-rst-txt.preferred-width + 16px;

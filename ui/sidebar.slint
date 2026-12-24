@@ -8,7 +8,7 @@ component PrimaryNavRow inherits Rectangle {
     in property <string> label;
     in property <int> count: 0;
     in property <bool> active: false;
-    in property <bool> lime_badge: false;
+    in property <bool> live_badge: false;
     in property <bool> show_dot: false;
     callback clicked();
 
@@ -37,19 +37,34 @@ component PrimaryNavRow inherits Rectangle {
         if root.count > 0 : VerticalLayout {
             alignment: center;
             Rectangle {
-                width: max(22px, badge-txt.preferred-width + 12px);
+                width: max(22px, badge-row.preferred-width);
                 height: 22px;
                 border-radius: 11px;
-                background: root.lime_badge ? Theme.spark : #FFFFFF12;
+                background: root.live_badge ? Theme.dark-live-bg : #FFFFFF12;
 
-                badge-txt := Text {
-                    text: root.count;
-                    color: root.lime_badge ? Theme.spark-ink : #98A29E;
-                    font-family: Theme.font-sans;
-                    font-size: 11px;
-                    font-weight: root.lime_badge ? 600 : 500;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                badge-row := HorizontalLayout {
+                    padding-left: root.live_badge ? 7px : 6px;
+                    padding-right: root.live_badge ? 8px : 6px;
+                    spacing: 5px;
+                    alignment: center;
+
+                    if root.live_badge : Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 3px;
+                        background: Theme.dark-live;
+                    }
+
+                    Text {
+                        text: root.count;
+                        color: root.live_badge ? Theme.dark-live : #98A29E;
+                        font-family: Theme.font-sans;
+                        font-size: 11px;
+                        font-weight: root.live_badge ? 600 : 500;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }
@@ -57,10 +72,10 @@ component PrimaryNavRow inherits Rectangle {
         if root.count == 0 && root.show_dot : VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: Theme.spark;
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: Theme.dark-live;
             }
         }
     }
@@ -138,14 +153,14 @@ export component Sidebar inherits Rectangle {
                 if root.bell_count > 0 : Rectangle {
                     x: parent.width - self.width + 2px;
                     y: -2px;
-                    width: max(19px, bell-cnt.preferred-width + 8px);
-                    height: 19px;
-                    border-radius: 9.5px;
-                    background: Theme.spark;
+                    width: max(18px, bell-cnt.preferred-width + 8px);
+                    height: 18px;
+                    border-radius: 9px;
+                    background: #FFFFFF;
 
                     bell-cnt := Text {
                         text: root.bell_count > 99 ? "99+" : root.bell_count;
-                        color: Theme.spark-ink;
+                        color: #151918;
                         font-family: Theme.font-sans;
                         font-size: 10.5px;
                         font-weight: 700;
@@ -185,7 +200,7 @@ export component Sidebar inherits Rectangle {
             PrimaryNavRow {
                 label: "Dev Servers";
                 count: root.running_count;
-                lime_badge: root.running_count > 0;
+                live_badge: root.running_count > 0;
                 active: root.active_section == "servers";
                 clicked => { root.select_section("servers"); }
             }
@@ -256,16 +271,17 @@ export component Sidebar inherits Rectangle {
             vertical-stretch: 1;
             min-height: 0px;
             horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: always-off;
             content-height: stacks-col.preferred-height;
 
             stacks-col := VerticalLayout {
                 width: stacks-scroll.visible-width;
-                padding-right: 2px;
+                padding-right: 0px;
                 spacing: 2px;
                 alignment: start;
 
                 for item in root.stack_counts : Rectangle {
-                    height: 36px;
+                    height: 34px;
                     border-radius: Theme.radius-subcard;
                     property <bool> is_sel: root.active_section == "all" && root.active_stack == item.name;
                     background: is_sel ? #252B29 : (st-touch.has-hover ? #FFFFFF0A : transparent);

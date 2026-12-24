@@ -80,9 +80,10 @@ LauncherConfig LauncherConfig::load(const std::filesystem::path& file) {
         }
         config.minimize_to_tray = boolean("minimize_to_tray", config.minimize_to_tray);
         config.animations_enabled = boolean("animations_enabled", config.animations_enabled);
-        const bool legacy_icon_color = boolean("colored_stack_icons", false);
-        config.colored_sidebar_icons = boolean("colored_sidebar_icons", legacy_icon_color);
-        config.colored_project_icons = boolean("colored_project_icons", legacy_icon_color);
+        const bool has_legacy_icon_color = j.contains("colored_stack_icons") && j["colored_stack_icons"].is_boolean();
+        const bool legacy_icon_color = has_legacy_icon_color ? j["colored_stack_icons"].get<bool>() : false;
+        config.colored_sidebar_icons = boolean("colored_sidebar_icons", has_legacy_icon_color ? legacy_icon_color : false);
+        config.colored_project_icons = boolean("colored_project_icons", has_legacy_icon_color ? legacy_icon_color : true);
         config.auto_check_updates = boolean("auto_check_updates", config.auto_check_updates);
         if (j.contains("last_update_check") && j["last_update_check"].is_number_integer()) {
             config.last_update_check = std::max<std::int64_t>(0, j["last_update_check"].get<std::int64_t>());

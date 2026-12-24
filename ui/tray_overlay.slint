@@ -5,7 +5,7 @@ import { MaximizeIcon, ExternalLinkIcon, TerminalIcon } from "icons.slint";
 export component TrayOverlay inherits Rectangle {
     in property <[ProjectData]> pinned_projects: [];
     in property <[RunningProcessItem]> running_processes: [];
-    in property <string> shortcut_label: "Ctrl+Shift+P";
+    in property <string> shortcut_label: "Ctrl+Alt+L";
 
     callback restore();
     callback quick_open(string);
@@ -47,11 +47,11 @@ export component TrayOverlay inherits Rectangle {
                 width: rw-r.preferred-width;
                 height: 42px;
                 border-radius: Theme.radius-subcard;
-                background: rw-t.has-hover ? Theme.spark-hover : Theme.spark;
+                background: rw-t.has-hover ? Theme.dark-cta-hover : Theme.dark-cta;
                 rw-r := HorizontalLayout {
                     padding-left: 20px; padding-right: 20px; spacing: 8px;
-                    MaximizeIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: Theme.spark-ink; }
-                    Text { text: "Show Launchdeck Window"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.spark-ink; vertical-alignment: center; }
+                    MaximizeIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: Theme.dark-cta-ink; }
+                    Text { text: "Show Launchdeck Window"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.dark-cta-ink; vertical-alignment: center; }
                 }
                 rw-t := TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
             }
@@ -80,12 +80,12 @@ export component TrayOverlay inherits Rectangle {
                 alignment: space-between;
                 HorizontalLayout {
                     spacing: 8px;
-                    Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.spark; }
+                    Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.dark-live; }
                     Text { text: "Launchdeck Tray"; font-family: Theme.font-sans; font-size: 15px; font-weight: 600; letter-spacing: -0.3px; color: #FFFFFF; }
                 }
                 Rectangle {
                     width: res-t.preferred-width + 8px; height: 22px; background: transparent;
-                    res-t := Text { text: "Restore"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: Theme.spark; }
+                    res-t := Text { text: "Restore"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; }
                     TouchArea { mouse-cursor: pointer; clicked => { root.restore(); } }
                 }
             }

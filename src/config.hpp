@@ -50,11 +50,11 @@ struct LauncherConfig {
     std::string sort_mode = "name";                           // "recent", "name", or "dirty"
     bool startup = false;
     bool global_shortcut = true;
-    std::string global_shortcut_keys = "Ctrl+Shift+P";
+    std::string global_shortcut_keys = "Ctrl+Alt+L";
     bool minimize_to_tray = true;
     bool animations_enabled = true;
     bool colored_sidebar_icons = false;
-    bool colored_project_icons = false;
+    bool colored_project_icons = true;
     bool auto_check_updates = true;
     std::int64_t last_update_check = 0;
     bool onboarding_completed = false;
