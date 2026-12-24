@@ -32,6 +32,7 @@ WorkspaceController::WorkspaceController(slint::ComponentHandle<AppWindow> windo
     app->set_terminal_shell(config.terminal_shell.c_str());
     app->set_terminal_executable(Win32Utils::to_utf8(config.terminal_executable).c_str());
     app->set_terminal_arguments(Win32Utils::to_utf8(config.terminal_arguments).c_str());
+    app->set_custom_terminal_saved(!config.terminal_executable.empty());
     wire();
 }
 WorkspaceController::~WorkspaceController() {
@@ -359,7 +360,7 @@ void WorkspaceController::refresh_customize_image(const std::wstring& path) {
     app->set_customize_icon_source(source.c_str());
 }
 void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
-    data.running = false; data.has_icon = false; data.run_label = ""; data.running_action_id = "";
+    data.running = false; data.has_icon = false; data.run_label = ""; data.running_url = ""; data.running_action_id = "";
     data.short_path = project.short_path.c_str();
     data.description = project.description.c_str();
     data.stacks_label = project.stacks_label.c_str();
@@ -397,8 +398,13 @@ void WorkspaceController::fill(ProjectData& data, const ProjectItem& project) {
         data.running = true;
         data.running_action_id = action.id.c_str();
         if (const auto url = snapshot.preferred_url()) {
+            data.running_url = url->url.c_str();
             data.run_label = url->url.substr(url->url.find("://") + 3).c_str();
+        } else if (const auto manual = action.manual_url.empty() ? std::optional<LocalUrl>{} : LocalUrlDetector::validate(action.manual_url)) {
+            data.running_url = manual->url.c_str();
+            data.run_label = manual->url.substr(manual->url.find("://") + 3).c_str();
         } else {
+            data.running_url = "";
             data.run_label = (action.name + " running").c_str();
         }
         break;

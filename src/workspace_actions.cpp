@@ -54,6 +54,8 @@ void WorkspaceController::launch_terminal(const std::wstring& project, const Qui
     if (!queued) {
         if (!id.empty()) { terminal_states[id].state = ActionState::Failed; terminal_states[id].error = "The terminal queue is busy."; }
         hooks.toast("The terminal queue is busy. Try again.", true);
+    } else {
+        projects.record_launch(Win32Utils::to_utf8(project));
     }
     interact(project); hooks.refresh(); refresh_panel();
 }
@@ -91,6 +93,7 @@ void WorkspaceController::run_action(const std::wstring& project, const std::str
         return;
     }
     if (Win32Utils::same_path(project, project_path())) app->set_selected_action_id(id.c_str());
+    projects.record_launch(Win32Utils::to_utf8(project));
     const std::string cmd_utf8 = Win32Utils::to_utf8(action->command);
     const std::string label = display_action_label(*action);
     if (hooks.event) hooks.event("Started \"" + label + "\"", cmd_utf8);
@@ -301,6 +304,17 @@ void WorkspaceController::wire() {
     app->on_stop_project_action([this](slint::SharedString project, slint::SharedString id) {
         stop_action(Win32Utils::normalize_path(Win32Utils::to_wstring(str(project))), str(id));
     });
+    app->on_copy_action_logs([this] {
+        const auto output = str(app->get_selected_action_output());
+        if (output.empty()) return;
+        if (!hooks.copy(Win32Utils::to_wstring(output))) {
+            hooks.toast("Could not copy console logs. Try again.", true);
+        } else if (hooks.toast_rich) {
+            hooks.toast_rich("Console logs copied", str(app->get_selected_action_name()), false, false);
+        } else {
+            hooks.toast("Console logs copied", false);
+        }
+    });
     app->on_clear_action_logs([this] {
         const auto path = project_path();
         const auto id = str(app->get_selected_action_id());
@@ -332,22 +346,31 @@ void WorkspaceController::wire() {
         const std::string shell = str(value) == "cmd" ? "cmd" : "powershell";
         auto candidate = config;
         candidate.terminal_shell = shell;
+        candidate.terminal_executable.clear();
+        candidate.terminal_arguments.clear();
         if (!hooks.save(std::move(candidate))) {
             app->set_terminal_shell(config.terminal_shell.c_str());
+            app->set_custom_terminal_saved(!config.terminal_executable.empty());
             return;
         }
         app->set_terminal_shell(config.terminal_shell.c_str());
+        app->set_terminal_executable("");
+        app->set_terminal_arguments("");
+        app->set_custom_terminal_saved(false);
     });
     app->on_browse_terminal([this] { std::wstring path; if (hooks.pick_executable(path)) app->set_terminal_executable(Win32Utils::to_utf8(path).c_str()); });
     app->on_save_terminal([this] {
         auto candidate = config;
         candidate.terminal_executable = Win32Utils::to_wstring(str(app->get_terminal_executable()));
         candidate.terminal_arguments = Win32Utils::to_wstring(str(app->get_terminal_arguments()));
-        hooks.save(std::move(candidate));
+        if (hooks.save(std::move(candidate))) {
+            app->set_custom_terminal_saved(!config.terminal_executable.empty());
+        }
     });
     app->on_reset_terminal([this] {
         auto candidate = config; candidate.terminal_executable.clear(); candidate.terminal_arguments.clear();
         if (!hooks.save(std::move(candidate))) return;
         app->set_terminal_executable(""); app->set_terminal_arguments("");
+        app->set_custom_terminal_saved(false);
     });
 }

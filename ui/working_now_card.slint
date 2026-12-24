@@ -1,17 +1,20 @@
 import { Motion } from "motion.slint";
 import { Theme } from "theme.slint";
-import { ProjectData } from "components.slint";
-import { PinFilledIcon, GitBranchIcon, PlayIcon, ExternalLinkIcon } from "icons.slint";
+import { ProjectData, StackBrandIcon } from "components.slint";
+import { PinFilledIcon, GitBranchIcon, PlayIcon, ExternalLinkIcon, TerminalIcon } from "icons.slint";
 
 export component WorkingNowCard inherits Rectangle {
     in property <[ProjectData]> pinned_projects: [];
     in property <string> editor_label: "VS Code";
+    in property <bool> colored_stack_icons: false;
 
     callback open_editor(string);
+    callback open_url(string);
     callback start_primary_script(string);
     callback stop_project_server(string, string);
     callback open_console(string);
     callback toggle_pin(string);
+    callback view_all_pinned();
 
     background: Theme.surface;
     border-width: 1px;
@@ -101,12 +104,13 @@ export component WorkingNowCard inherits Rectangle {
                                 vertical-alignment: center;
                             }
 
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 4px;
-                                background: proj.color;
+                            VerticalLayout {
+                                alignment: center;
+                                StackBrandIcon {
+                                    stack: proj.primary_stack != "" ? proj.primary_stack : proj.project_type;
+                                    icon_size: 15px;
+                                    icon_color: root.colored_stack_icons ? self.brand_color : Theme.ink-muted;
+                                }
                             }
 
                             HorizontalLayout {
@@ -185,20 +189,54 @@ export component WorkingNowCard inherits Rectangle {
                                 spacing: 4px;
 
                                 Rectangle {
-                                    width: run-pill-txt.preferred-width + 20px;
+                                    width: run-pill-row.preferred-width;
                                     height: 28px;
                                     border-radius: Theme.radius-control;
                                     background: run-pill-touch.has-hover ? Theme.success-bg-hover : Theme.success-bg;
-                                    run-pill-txt := Text {
-                                        text: proj.run_label != "" ? proj.run_label : "running";
-                                        color: Theme.success;
-                                        font-family: Theme.font-sans;
-                                        font-size: 12.5px;
-                                        font-weight: 500;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                                    run-pill-row := HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 5px;
+                                        Text {
+                                            text: proj.run_label != "" ? proj.run_label : "running";
+                                            color: Theme.success;
+                                            font-family: Theme.font-sans;
+                                            font-size: 12.5px;
+                                            font-weight: 500;
+                                            vertical-alignment: center;
+                                        }
+                                        if proj.running_url != "" : VerticalLayout {
+                                            alignment: center;
+                                            ExternalLinkIcon {
+                                                icon_size: 11px;
+                                                icon_color: Theme.success;
+                                            }
+                                        }
                                     }
                                     run-pill-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            if (proj.running_url != "") {
+                                                root.open_url(proj.running_url);
+                                            } else {
+                                                root.open_console(proj.path);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 26px;
+                                    height: 28px;
+                                    border-radius: Theme.radius-icon;
+                                    background: logs-touch.has-hover ? Theme.subtle : transparent;
+                                    TerminalIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon_size: 13px;
+                                        icon_color: logs-touch.has-hover ? Theme.ink : Theme.ink-muted;
+                                    }
+                                    logs-touch := TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => { root.open_console(proj.path); }
                                     }
@@ -300,6 +338,53 @@ export component WorkingNowCard inherits Rectangle {
                                     clicked => { root.toggle_pin(proj.path); }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            if root.pinned_projects.length > 5 : Rectangle {
+                height: 32px;
+                background: transparent;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                HorizontalLayout {
+                    padding-top: 6px;
+                    alignment: space-between;
+
+                    Text {
+                        text: "+" + (root.pinned_projects.length - 5) + " more pinned";
+                        font-family: Theme.font-sans;
+                        font-size: 12px;
+                        font-weight: 400;
+                        color: Theme.ink-faint;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle {
+                        width: va-txt.preferred-width + 14px;
+                        height: 24px;
+                        border-radius: Theme.radius-icon;
+                        background: va-touch.has-hover ? Theme.subtle : transparent;
+                        va-txt := Text {
+                            text: "View all →";
+                            font-family: Theme.font-sans;
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: va-touch.has-hover ? Theme.ink : Theme.link;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        va-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.view_all_pinned(); }
                         }
                     }
                 }

@@ -147,6 +147,7 @@ component ProjectSearchBar inherits HorizontalLayout {
     in property <int> total_count: 0;
     in property <int> focus_nonce: 0;
     in-out property <bool> pending_focus: false;
+    in-out property <bool> search_focused: false;
 
     callback query_changed(string);
     callback sort_mode_changed(string);
@@ -217,6 +218,7 @@ component ProjectSearchBar inherits HorizontalLayout {
             font-weight: 400;
             vertical-alignment: center;
             single-line: true;
+            changed has-focus => { root.search_focused = self.has-focus; }
             edited => { root.query_changed(self.text); }
         }
 
@@ -566,6 +568,9 @@ export component AppWindow inherits Window {
     // Workspace & Project Models
     in property <[ProjectData]> visible_projects: [];
     in property <[ProjectData]> working_projects: [];
+    in property <[ProjectData]> server_projects: [];
+    in-out property <string> server_project_query: "";
+    in-out property <bool> search_focused: false;
     in property <[StackNavItem]> stack_counts: [];
     in property <[RunningProcessItem]> running_processes: [];
     in property <[WatchedFolderData]> watched_folders: [];
@@ -601,6 +606,7 @@ export component AppWindow inherits Window {
     in-out property <string> terminal_shell: "powershell";
     in-out property <string> terminal_executable: "";
     in-out property <string> terminal_arguments: "";
+    in property <bool> custom_terminal_saved: false;
     in-out property <bool> startup_enabled: false;
     in-out property <bool> global_shortcut_enabled: true;
     in-out property <string> global_shortcut_keys: "Ctrl+Shift+P";
@@ -708,6 +714,7 @@ export component AppWindow inherits Window {
 
     // C++ Callbacks
     callback search_changed(string);
+    callback server_project_query_changed(string);
     callback section_changed(string);
     callback stack_filter_changed(string);
     callback view_mode_changed(string);
@@ -775,6 +782,7 @@ export component AppWindow inherits Window {
     callback browse_action_directory();
     callback run_action(string);
     callback stop_action(string);
+    callback copy_action_logs();
     callback clear_action_logs();
     callback select_action_url(int);
     callback open_external_url(string);
@@ -911,9 +919,28 @@ export component AppWindow inherits Window {
                 if (root.tray_overlay_open) { root.tray_overlay_open = false; return accept; }
                 if (root.customize_modal_open) { root.customize_modal_open = false; return accept; }
                 if (root.activity_open) { root.activity_open = false; return accept; }
+                if (root.action_editor_open) {
+                    root.action_editor_open = false;
+                    return accept;
+                }
                 if (root.workspace_open) {
                     root.workspace_open = false;
                     root.close_workspace();
+                    return accept;
+                }
+                if ((root.active_section == "all" || root.active_section == "working")
+                    && (root.search_query != "" || root.search_focused)) {
+                    if (root.search_query != "") {
+                        root.search_query = "";
+                        root.search_changed("");
+                    }
+                    key-handler.focus();
+                    return accept;
+                }
+                if (root.active_section == "servers" && root.server_project_query != "") {
+                    root.server_project_query = "";
+                    root.server_project_query_changed("");
+                    key-handler.focus();
                     return accept;
                 }
                 if (root.toast_visible) {
@@ -948,6 +975,7 @@ export component AppWindow inherits Window {
                     }
                     root.activity_open = false;
                     root.workspace_open = false;
+                    root.search_focused = false;
                     root.active_section = sec;
                     root.reset_main_scroll();
                     if (sec == "all") {
@@ -955,8 +983,12 @@ export component AppWindow inherits Window {
                         root.stack_filter_changed("All");
                     }
                     root.section_changed(sec);
-                    if (sec == "servers" && root.workspace_path == "" && root.visible_projects.length > 0) {
-                        root.select_server_project(root.visible_projects[0].path);
+                    if (sec == "servers" && root.workspace_path == "") {
+                        if (root.server_projects.length > 0) {
+                            root.select_server_project(root.server_projects[0].path);
+                        } else if (root.visible_projects.length > 0) {
+                            root.select_server_project(root.visible_projects[0].path);
+                        }
                     }
                 }
 
@@ -1140,8 +1172,7 @@ export component AppWindow inherits Window {
                                                 view_mode_changed(m) => { root.view_mode_changed(m); }
                                                 refresh_clicked => { root.refresh_clicked(); }
                                                 add_folder_clicked => {
-                                                    root.active_section = "folders";
-                                                    root.section_changed("folders");
+                                                    root.add_project_clicked();
                                                 }
                                             }
                                         }
@@ -1155,8 +1186,7 @@ export component AppWindow inherits Window {
                                             view_mode_changed(m) => { root.view_mode_changed(m); }
                                             refresh_clicked => { root.refresh_clicked(); }
                                             add_folder_clicked => {
-                                                root.active_section = "folders";
-                                                root.section_changed("folders");
+                                                root.add_project_clicked();
                                             }
                                         }
                                     }
@@ -1170,11 +1200,18 @@ export component AppWindow inherits Window {
                                     if root.active_section == "all" && root.stack_filter == "All" : WorkingNowCard {
                                         pinned_projects: root.working_projects;
                                         editor_label: root.short_editor_label;
+                                        colored_stack_icons: root.colored_project_icons;
                                         open_editor(p) => { root.open_project(p); }
+                                        open_url(u) => { root.open_external_url(u); }
                                         start_primary_script(p) => { root.start_primary_script(p); }
                                         stop_project_server(p, id) => { root.stop_project_action(p, id); }
                                         open_console(p) => { root.open_workspace(p); }
                                         toggle_pin(p) => { root.toggle_pin(p); }
+                                        view_all_pinned => {
+                                            root.active_section = "working";
+                                            root.reset_main_scroll();
+                                            root.section_changed("working");
+                                        }
                                     }
 
                                     // Main Search Bar (replaces duplicate horizontal stack chips; stacks live in the left sidebar)
@@ -1186,6 +1223,7 @@ export component AppWindow inherits Window {
                                         total_count: root.all_count;
                                         focus_nonce: root.search_focus_nonce;
                                         pending_focus <=> root.pending_search_focus;
+                                        search_focused <=> root.search_focused;
                                         query_changed(q) => { root.search_changed(q); }
                                         sort_mode_changed(m) => { root.sort_mode_changed(m); }
                                         clear_stack_filter => {
@@ -1315,7 +1353,9 @@ export component AppWindow inherits Window {
                                 // DEV SERVERS FULL PAGE
                                 if root.active_section == "servers" : DevServerBody {
                                     is_drawer: false;
-                                    projects: root.visible_projects;
+                                    projects: root.server_projects;
+                                    total_projects_count: root.all_count;
+                                    project_filter_query <=> root.server_project_query;
                                     running_processes: root.running_processes;
                                     project_path: root.workspace_path;
                                     project_name: root.workspace_name;
@@ -1349,6 +1389,7 @@ export component AppWindow inherits Window {
                                     action_url_index <=> root.action_url_index;
 
                                     select_project(p) => { root.select_server_project(p); }
+                                    project_filter_changed(q) => { root.server_project_query_changed(q); }
                                     new_action => { root.new_action(); }
                                     edit_action(id) => { root.edit_action(id); }
                                     delete_action(id) => { root.delete_action(id); }
@@ -1360,6 +1401,7 @@ export component AppWindow inherits Window {
                                     stop_project_action(p, id) => { root.stop_project_action(p, id); }
                                     open_browser(u) => { root.open_external_url(u); }
                                     copy_url(u) => { root.copy_external_url(u); }
+                                    copy_logs => { root.copy_action_logs(); }
                                     clear_logs => { root.clear_action_logs(); }
                                     url_selected(i) => { root.select_action_url(i); }
                                     refresh_git => { root.refresh_project_git(); }
@@ -1406,6 +1448,7 @@ export component AppWindow inherits Window {
                                     terminal_shell <=> root.terminal_shell;
                                     terminal_executable <=> root.terminal_executable;
                                     terminal_arguments <=> root.terminal_arguments;
+                                    custom_terminal_saved: root.custom_terminal_saved;
 
                                     select_editor(i) => { root.editor_selection_changed(i); }
                                     detect_editors => { root.detect_editors(); }
@@ -1531,6 +1574,7 @@ export component AppWindow inherits Window {
                     stop_project_action(p, id) => { root.stop_project_action(p, id); }
                     open_browser(u) => { root.open_external_url(u); }
                     copy_url(u) => { root.copy_external_url(u); }
+                    copy_logs => { root.copy_action_logs(); }
                     clear_logs => { root.clear_action_logs(); }
                     url_selected(i) => { root.select_action_url(i); }
                     refresh_git => { root.refresh_project_git(); }

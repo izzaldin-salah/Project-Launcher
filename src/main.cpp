@@ -1306,8 +1306,28 @@ private:
             folders.push_back({ Win32Utils::to_utf8(extra).c_str(), false, present, cnt });
         }
 
+        // Dev Servers project picker: all projects filtered by server_project_query, running first -> pinned -> name A-Z
+        const std::string srv_q = text(app->get_server_project_query());
+        std::vector<ProjectData> server_list;
+        server_list.reserve(all.size());
+        for (const auto& item : all) {
+            if (!srv_q.empty()
+                && !Win32Utils::contains_ignore_case(item.name, srv_q)
+                && !Win32Utils::contains_ignore_case(item.folder, srv_q)) {
+                continue;
+            }
+            const auto found = built_by_id.find(item.id);
+            server_list.push_back(found != built_by_id.end() ? found->second : to_project_data(item));
+        }
+        std::stable_sort(server_list.begin(), server_list.end(), [&](const ProjectData& a, const ProjectData& b) {
+            if (a.running != b.running) return a.running > b.running;
+            if (a.pinned != b.pinned) return a.pinned > b.pinned;
+            return name_less(a, b);
+        });
+
         app->set_working_projects(std::make_shared<slint::VectorModel<ProjectData>>(working));
         app->set_visible_projects(std::make_shared<slint::VectorModel<ProjectData>>(visible));
+        app->set_server_projects(std::make_shared<slint::VectorModel<ProjectData>>(server_list));
         app->set_stack_counts(std::make_shared<slint::VectorModel<StackNavItem>>(stack_nav));
         app->set_watched_folders(std::make_shared<slint::VectorModel<WatchedFolderData>>(folders));
         app->set_watched_folder_count(static_cast<int>(folders.size()));
@@ -1450,7 +1470,9 @@ private:
             return;
         }
         const auto pname = std::filesystem::path(wpath).filename().wstring();
+        projects.record_launch(text(path));
         push_event("Opened in File Explorer", Win32Utils::to_utf8(pname));
+        refresh_lists();
     }
 
     void open_project(const slint::SharedString& path) {
@@ -1491,10 +1513,14 @@ private:
             push_toast("Folder already watched", "That folder is already your primary PROJECTS root.", ToastKind::Warning);
             return;
         }
-        auto candidate = config;
-        if (std::none_of(candidate.added_projects.begin(), candidate.added_projects.end(), [&](const auto& p) {
+        if (std::any_of(config.added_projects.begin(), config.added_projects.end(), [&](const auto& p) {
             return Win32Utils::same_path(p, norm);
-        })) candidate.added_projects.push_back(norm);
+        })) {
+            push_toast("Folder already watched", Win32Utils::to_utf8(norm), ToastKind::Warning);
+            return;
+        }
+        auto candidate = config;
+        candidate.added_projects.push_back(norm);
         if (save_config(std::move(candidate))) {
             push_event("Added watched folder", Win32Utils::to_utf8(norm));
             request_scan();
@@ -1579,6 +1605,7 @@ private:
         app->on_inbox_secondary_clicked([this](int id) { trigger_inbox_action(id, true); });
         app->on_inbox_dismiss([this](int id) { dismiss_inbox_item(id); });
         app->on_search_changed([this](slint::SharedString query) { app->set_search_query(query); refresh_lists(); });
+        app->on_server_project_query_changed([this](slint::SharedString query) { app->set_server_project_query(query); refresh_lists(); });
         app->on_section_changed([this](slint::SharedString sec) {
             app->set_workspace_open(false);
             app->set_shortcut_error("");
@@ -2071,6 +2098,7 @@ private:
             app->set_terminal_shell(config.terminal_shell.c_str());
             app->set_terminal_executable(Win32Utils::to_utf8(config.terminal_executable).c_str());
             app->set_terminal_arguments(Win32Utils::to_utf8(config.terminal_arguments).c_str());
+            app->set_custom_terminal_saved(!config.terminal_executable.empty());
             app->set_onboarding_picker_open(false);
             app->set_onboarding_open(false);
             initial_scan_done = false;

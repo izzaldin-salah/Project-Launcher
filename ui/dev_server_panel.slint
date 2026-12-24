@@ -4,12 +4,14 @@ import { ScrollView, ComboBox } from "std-widgets.slint";
 import { ProjectData, ActionData, RunningProcessItem, ProjectIconView, StackBrandIcon, ToolChipData } from "components.slint";
 import {
     CloseIcon, GlobeIcon, GitHubIcon, ExternalLinkIcon, PlusIcon, PlayIcon, TerminalIcon,
-    CopyIcon, CheckIcon, RotateCcwIcon, PencilIcon, TrashIcon
+    CopyIcon, CheckIcon, RotateCcwIcon, PencilIcon, TrashIcon, SearchIcon
 } from "icons.slint";
 
 export component DevServerBody inherits VerticalLayout {
     in property <bool> is_drawer: false;
     in property <[ProjectData]> projects: [];
+    in property <int> total_projects_count: 0;
+    in-out property <string> project_filter_query: "";
     in property <[RunningProcessItem]> running_processes: [];
     in property <string> project_path: "";
     in property <string> project_name: "";
@@ -46,8 +48,63 @@ export component DevServerBody inherits VerticalLayout {
     in-out property <int> action_url_index: -1;
 
     property <bool> copied_local: false;
+    property <bool> copied_logs: false;
+    property <bool> console_follow_tail: true;
+    property <length> console_content_h: console-content.preferred-height;
+
+    function scroll_console_to_bottom() {
+        console-scroll.content-y = min(0px, console-scroll.visible-height - console-content.preferred-height);
+    }
+
+    changed console_content_h => {
+        if (root.console_follow_tail) {
+            root.scroll_console_to_bottom();
+        }
+    }
+
+    changed selected_action_id => {
+        root.copied_local = false;
+        copy-url-reset-timer.running = false;
+        root.copied_logs = false;
+        copy-logs-reset-timer.running = false;
+        root.console_follow_tail = true;
+        root.scroll_console_to_bottom();
+    }
+
+    changed project_path => {
+        root.copied_local = false;
+        copy-url-reset-timer.running = false;
+        root.copied_logs = false;
+        copy-logs-reset-timer.running = false;
+        root.console_follow_tail = true;
+        root.scroll_console_to_bottom();
+    }
+
+    changed selected_action_url => {
+        root.copied_local = false;
+        copy-url-reset-timer.running = false;
+    }
+
+    copy-url-reset-timer := Timer {
+        interval: 1800ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.copied_local = false;
+        }
+    }
+
+    copy-logs-reset-timer := Timer {
+        interval: 1800ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.copied_logs = false;
+        }
+    }
 
     callback select_project(string);
+    callback project_filter_changed(string);
     callback new_action();
     callback edit_action(string);
     callback delete_action(string);
@@ -59,6 +116,7 @@ export component DevServerBody inherits VerticalLayout {
     callback stop_project_action(string, string);
     callback open_browser(string);
     callback copy_url(string);
+    callback copy_logs();
     callback clear_logs();
     callback url_selected(int);
     callback refresh_git();
@@ -204,47 +262,222 @@ export component DevServerBody inherits VerticalLayout {
                     }
                 }
 
-                // Full Page: Project Selector Chips (clean single wrapping grid of up to 5 per row)
-                if !root.is_drawer && root.projects.length > 0 : VerticalLayout {
-                    spacing: 8px;
-                    property <int> row_cnt: Math.ceil(root.projects.length / 5);
+                // Full Page: Compact Searchable Project Selector (capped height so 30-100+ repos never push Scripts off-screen)
+                if !root.is_drawer && (root.projects.length > 0 || root.project_filter_query != "") : Rectangle {
+                    height: proj-picker-col.preferred-height;
+                    background: #FFFFFF;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius-card;
 
-                    for r in row_cnt : HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        for c in 5 : Rectangle {
-                            property <int> idx: r * 5 + c;
-                            property <bool> present: idx < root.projects.length;
-                            property <bool> is_sel: present && root.projects[idx].path == root.project_path;
-                            width: present ? min(chip-r.preferred-width, 176px) : 0px;
-                            height: 34px;
-                            visible: present;
-                            clip: true;
-                            border-radius: Theme.radius-subcard;
-                            background: is_sel ? Theme.accent-amber : #FFFFFF;
-                            border-width: is_sel ? 0px : 1px;
-                            border-color: ps-touch.has-hover ? Theme.border-hover : Theme.border;
+                    proj-picker-col := VerticalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 14px;
+                        padding-bottom: 14px;
+                        spacing: 12px;
 
-                            chip-r := HorizontalLayout {
-                                padding-left: 14px; padding-right: 14px; spacing: 8px;
-                                if present && root.projects[idx].running : Rectangle {
-                                    width: 8px; height: 8px; y: (parent.height - self.height) / 2;
-                                    border-radius: 4px; background: is_sel ? #FFFFFF : Theme.success-dot;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Project";
+                                    font-family: Theme.font-sans;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: Theme.ink;
+                                    vertical-alignment: center;
                                 }
                                 Text {
-                                    text: present ? root.projects[idx].name : "";
+                                    text: root.project_filter_query != ""
+                                        ? (root.projects.length + " of " + max(root.total_projects_count, root.projects.length))
+                                        : (root.projects.length + (root.projects.length == 1 ? " project" : " projects"));
                                     font-family: Theme.font-sans;
-                                    font-size: 13.5px;
-                                    font-weight: 500;
-                                    color: is_sel ? #FFFFFF : Theme.ink-secondary;
+                                    font-size: 12px;
+                                    font-weight: 400;
+                                    color: Theme.ink-faint;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Rectangle {
+                                width: min(260px, max(160px, parent.width * 0.36));
+                                height: 32px;
+                                border-radius: Theme.radius-control;
+                                background: Theme.canvas;
+                                border-width: 1px;
+                                border-color: srv-filter-in.has-focus ? Theme.primary : (srv-f-hover.has-hover ? Theme.border-hover : Theme.border);
+                                animate border-color { duration: Motion.hover-duration; enabled: Motion.enabled; easing: ease; }
+
+                                srv-f-hover := TouchArea {
+                                    mouse-cursor: text;
+                                    clicked => { srv-filter-in.focus(); }
+                                }
+
+                                SearchIcon {
+                                    x: 10px;
+                                    y: (parent.height - self.height) / 2;
+                                    icon_size: 13px;
+                                    stroke_w: 1.8px;
+                                    icon_color: srv-filter-in.has-focus ? Theme.ink : Theme.ink-faint;
+                                }
+
+                                if root.project_filter_query == "" : Text {
+                                    x: 30px;
+                                    y: 0px;
+                                    width: parent.width - 42px;
+                                    height: parent.height;
+                                    text: "Filter projects…";
+                                    font-family: Theme.font-sans;
+                                    font-size: 12.5px;
+                                    font-weight: 400;
+                                    color: Theme.ink-placeholder;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
+
+                                srv-filter-in := TextInput {
+                                    x: 30px;
+                                    y: 0px;
+                                    width: parent.width - (root.project_filter_query != "" ? 56px : 40px);
+                                    height: parent.height;
+                                    text <=> root.project_filter_query;
+                                    font-family: Theme.font-sans;
+                                    font-size: 12.5px;
+                                    font-weight: 400;
+                                    color: Theme.ink;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    edited => { root.project_filter_changed(self.text); }
+                                    accepted => {
+                                        if (root.projects.length > 0) {
+                                            root.select_project(root.projects[0].path);
+                                        }
+                                    }
+                                }
+
+                                if root.project_filter_query != "" : Rectangle {
+                                    x: parent.width - 24px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 18px;
+                                    height: 18px;
+                                    border-radius: Theme.radius-icon;
+                                    background: sf-clr.has-hover ? Theme.subtle : transparent;
+                                    CloseIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon_size: 11px;
+                                        icon_color: sf-clr.has-hover ? Theme.ink : Theme.ink-muted;
+                                    }
+                                    sf-clr := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.project_filter_query = "";
+                                            root.project_filter_changed("");
+                                            srv-filter-in.focus();
+                                        }
+                                    }
+                                }
                             }
-                            ps-touch := TouchArea {
-                                enabled: present;
-                                mouse-cursor: pointer;
-                                clicked => { if (present) { root.select_project(root.projects[idx].path); } }
+                        }
+
+                        if root.projects.length == 0 : HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: "No projects match \"" + root.project_filter_query + "\".";
+                                font-family: Theme.font-sans;
+                                font-size: 12.5px;
+                                font-weight: 400;
+                                color: Theme.ink-muted;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                width: clr-match-txt.preferred-width + 12px;
+                                height: 24px;
+                                border-radius: Theme.radius-icon;
+                                background: clr-match-t.has-hover ? Theme.subtle : transparent;
+                                clr-match-txt := Text {
+                                    text: "Clear";
+                                    font-family: Theme.font-sans;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    color: Theme.link;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                clr-match-t := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.project_filter_query = "";
+                                        root.project_filter_changed("");
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.projects.length > 0 : proj-chips-scroll := ScrollView {
+                            property <int> chip_cols: max(2, Math.floor((self.visible-width + 8px) / 168px));
+                            property <int> row_cnt: Math.ceil(root.projects.length / self.chip_cols);
+                            height: min(116px, max(34px, chips-grid.preferred-height));
+                            horizontal-scrollbar-policy: always-off;
+                            content-height: chips-grid.preferred-height;
+
+                            chips-grid := VerticalLayout {
+                                width: proj-chips-scroll.visible-width;
+                                spacing: 8px;
+                                alignment: start;
+
+                                for r in proj-chips-scroll.row_cnt : HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    for c in proj-chips-scroll.chip_cols : Rectangle {
+                                        property <int> idx: r * proj-chips-scroll.chip_cols + c;
+                                        property <bool> present: idx < root.projects.length;
+                                        property <bool> is_sel: present && root.projects[idx].path == root.project_path;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        height: 32px;
+                                        visible: present;
+                                        clip: true;
+                                        border-radius: Theme.radius-control;
+                                        background: is_sel ? Theme.primary : (ps-touch.has-hover ? Theme.subtle : Theme.canvas);
+                                        border-width: 1px;
+                                        border-color: is_sel ? Theme.primary : (ps-touch.has-hover ? Theme.border-hover : Theme.border);
+
+                                        chip-r := HorizontalLayout {
+                                            padding-left: 11px;
+                                            padding-right: 11px;
+                                            spacing: 7px;
+                                            if present && root.projects[idx].running : Rectangle {
+                                                width: 7px;
+                                                height: 7px;
+                                                y: (parent.height - self.height) / 2;
+                                                border-radius: 3.5px;
+                                                background: is_sel ? Theme.spark : Theme.success-dot;
+                                            }
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                text: present ? root.projects[idx].name : "";
+                                                font-family: Theme.font-sans;
+                                                font-size: 12.5px;
+                                                font-weight: is_sel ? 600 : 500;
+                                                color: is_sel ? #FFFFFF : Theme.ink-secondary;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+                                        ps-touch := TouchArea {
+                                            enabled: present;
+                                            mouse-cursor: pointer;
+                                            clicked => { if (present) { root.select_project(root.projects[idx].path); } }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -345,10 +578,16 @@ export component DevServerBody inherits VerticalLayout {
                                         Rectangle {
                                             height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: name-in.has-focus ? Theme.primary : Theme.border-control;
+                                            if root.draft_name == "" : Text {
+                                                x: 10px; width: parent.width - 20px; height: parent.height;
+                                                text: "e.g. dev, test, build"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 400;
+                                                color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
+                                            }
                                             name-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
                                                 text <=> root.draft_name; font-family: Theme.font-sans; font-size: 13.5px; font-weight: 400; color: Theme.ink;
                                                 vertical-alignment: center; single-line: true;
+                                                accepted => { root.save_action(); }
                                             }
                                         }
                                     }
@@ -361,10 +600,16 @@ export component DevServerBody inherits VerticalLayout {
                                         Rectangle {
                                             height: 36px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: cmd-in.has-focus ? Theme.primary : Theme.border-control;
+                                            if root.draft_command == "" : Text {
+                                                x: 10px; width: parent.width - 20px; height: parent.height;
+                                                text: "e.g. npm run dev"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
+                                                color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
+                                            }
                                             cmd-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
                                                 text <=> root.draft_command; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                                                 color: Theme.ink; vertical-alignment: center; single-line: true;
+                                                accepted => { root.save_action(); }
                                             }
                                         }
                                     }
@@ -382,11 +627,18 @@ export component DevServerBody inherits VerticalLayout {
                                             spacing: 6px;
                                             Rectangle {
                                                 horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
-                                                background: #FFFFFF; border-width: 1px; border-color: Theme.border-control;
+                                                background: #FFFFFF; border-width: 1px;
+                                                border-color: dir-in.has-focus ? Theme.primary : Theme.border-control;
+                                                if root.draft_directory == "" : Text {
+                                                    x: 10px; width: parent.width - 20px; height: parent.height;
+                                                    text: "Defaults to project root"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
+                                                    color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
+                                                }
                                                 dir-in := TextInput {
                                                     x: 10px; width: parent.width - 20px; height: parent.height;
                                                     text <=> root.draft_directory; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                                                     color: Theme.ink; vertical-alignment: center; single-line: true;
+                                                    accepted => { root.save_action(); }
                                                 }
                                             }
                                             Rectangle {
@@ -405,10 +657,16 @@ export component DevServerBody inherits VerticalLayout {
                                         Rectangle {
                                             height: 34px; border-radius: Theme.radius-control; background: #FFFFFF; border-width: 1px;
                                             border-color: url-in.has-focus ? Theme.primary : Theme.border-control;
+                                            if root.draft_url == "" : Text {
+                                                x: 10px; width: parent.width - 20px; height: parent.height;
+                                                text: "http://localhost:3000"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
+                                                color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
+                                            }
                                             url-in := TextInput {
                                                 x: 10px; width: parent.width - 20px; height: parent.height;
                                                 text <=> root.draft_url; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                                                 color: Theme.ink; vertical-alignment: center; single-line: true;
+                                                accepted => { root.save_action(); }
                                             }
                                         }
                                     }
@@ -675,6 +933,59 @@ export component DevServerBody inherits VerticalLayout {
                                         cr-t := TouchArea { mouse-cursor: pointer; clicked => { root.run_action(root.selected_action_id); } }
                                     }
 
+                                    if !root.console_follow_tail && root.selected_action_output != "" : Rectangle {
+                                        width: tail-txt.preferred-width + 18px;
+                                        height: 28px;
+                                        border-radius: Theme.radius-control;
+                                        background: tail-t.has-hover ? #FFFFFF26 : #FFFFFF14;
+                                        tail-txt := Text {
+                                            text: "Latest ↓";
+                                            font-family: Theme.font-sans;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            color: Theme.spark;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        tail-t := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.console_follow_tail = true;
+                                                root.scroll_console_to_bottom();
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: cl-r.preferred-width;
+                                        height: 28px;
+                                        border-radius: Theme.radius-control;
+                                        background: (root.selected_action_output != "" && cl-t.has-hover) ? #FFFFFF1F : #FFFFFF12;
+                                        opacity: root.selected_action_output != "" ? 1.0 : 0.4;
+                                        cl-r := HorizontalLayout {
+                                            padding-left: 9px; padding-right: 9px; spacing: 5px;
+                                            if root.copied_logs : CheckIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: Theme.spark; }
+                                            if !root.copied_logs : CopyIcon { y: (parent.height - self.height) / 2; icon_size: 12px; icon_color: #FFFFFFCC; }
+                                            Text {
+                                                text: root.copied_logs ? "Copied" : "Copy";
+                                                font-family: Theme.font-sans;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                color: root.copied_logs ? Theme.spark : #FFFFFFCC;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        cl-t := TouchArea {
+                                            enabled: root.selected_action_output != "";
+                                            mouse-cursor: root.selected_action_output != "" ? pointer : default;
+                                            clicked => {
+                                                root.copy_logs();
+                                                root.copied_logs = true;
+                                                copy-logs-reset-timer.restart();
+                                            }
+                                        }
+                                    }
+
                                     Rectangle {
                                         width: 28px;
                                         height: 28px;
@@ -748,6 +1059,7 @@ export component DevServerBody inherits VerticalLayout {
                                             clicked => {
                                                 root.copy_url(root.selected_action_url);
                                                 root.copied_local = true;
+                                                copy-url-reset-timer.restart();
                                             }
                                         }
                                     }
@@ -796,14 +1108,20 @@ export component DevServerBody inherits VerticalLayout {
                             }
                         }
 
-                        // Scrollable Console Output Area
-                        ScrollView {
+                        // Scrollable Console Output Area (auto-scrolls to bottom while following tail)
+                        console-scroll := ScrollView {
                             height: 260px;
                             horizontal-scrollbar-policy: always-off;
+                            content-height: max(self.visible-height, console-content.preferred-height);
 
-                            VerticalLayout {
-                                width: parent.width - 12px;
+                            scrolled => {
+                                root.console_follow_tail = (self.content-y <= min(0px, self.visible-height - self.content-height) + 24px);
+                            }
+
+                            console-content := VerticalLayout {
+                                width: console-scroll.visible-width;
                                 padding: 16px;
+                                alignment: start;
                                 Text {
                                     text: root.selected_action_output != ""
                                         ? root.selected_action_output
@@ -870,6 +1188,7 @@ export component DevServerDrawer inherits Rectangle {
     callback stop_project_action(string, string);
     callback open_browser(string);
     callback copy_url(string);
+    callback copy_logs();
     callback clear_logs();
     callback url_selected(int);
     callback refresh_git();
@@ -1152,6 +1471,7 @@ export component DevServerDrawer inherits Rectangle {
                     stop_project_action(p, id) => { root.stop_project_action(p, id); }
                     open_browser(u) => { root.open_browser(u); }
                     copy_url(u) => { root.copy_url(u); }
+                    copy_logs => { root.copy_logs(); }
                     clear_logs => { root.clear_logs(); }
                     url_selected(i) => { root.url_selected(i); }
                     refresh_git => { root.refresh_git(); }

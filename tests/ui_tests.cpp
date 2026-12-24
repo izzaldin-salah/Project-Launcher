@@ -322,10 +322,11 @@ int main() {
         app->window().dispatch_pointer_exit_event();
         settle(220);
 
-        // Verify real AppController::open_in_explorer invokes Win32Utils::open_in_explorer
+        // Verify real AppController::open_in_explorer invokes Win32Utils::open_in_explorer and records Recent activity
         UiTestWindows::opened_explorer.clear();
         app->invoke_open_in_explorer(path.c_str());
         CHECK(Win32Utils::same_path(UiTestWindows::opened_explorer, project.wstring()));
+        CHECK(!config.recent_projects.empty() && Win32Utils::same_path(config.recent_projects.front(), project.wstring()));
 
         // Verify Git remote opener normalizes and opens URL via Win32Utils::open_http_url
         UiTestWindows::opened_url.clear();
@@ -429,10 +430,11 @@ int main() {
         CHECK(!app->get_customize_modal_open());
         settle();
 
-        // Case-insensitive search & stack filter chips
+        // Case-insensitive search, Esc clears search, & stack filter chips
         app->invoke_search_changed("APERTURE");
         CHECK(app->get_visible_projects()->row_count() == 1);
-        app->invoke_search_changed("");
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(text(app->get_search_query()).empty() && app->get_visible_projects()->row_count() == 3);
         app->invoke_stack_filter_changed("React");
         CHECK(app->get_visible_projects()->row_count() == 3);
         app->invoke_stack_filter_changed("All");
@@ -495,7 +497,8 @@ int main() {
             return app->get_working_projects()->row_data(0)->running && app->get_running_processes()->row_count() == 1;
         }));
         CHECK(await_state([&] {
-            return text(app->get_running_processes()->row_data(0)->url) == "http://localhost:54321";
+            return text(app->get_running_processes()->row_data(0)->url) == "http://localhost:54321"
+                && text(app->get_working_projects()->row_data(0)->running_url) == "http://localhost:54321";
         }));
         app->set_workspace_open(false);
         settle(100);
@@ -540,14 +543,23 @@ int main() {
         app->invoke_copy_external_url(app->get_selected_action_url());
         app->invoke_open_external_url(app->get_selected_action_url());
         CHECK(UiTestWindows::copied_text == L"http://localhost:54321" && UiTestWindows::opened_url == UiTestWindows::copied_text);
+        UiTestWindows::copied_text.clear();
+        app->invoke_copy_action_logs();
+        CHECK(Win32Utils::to_utf8(UiTestWindows::copied_text).find("Controlled output 1") != std::string::npos);
         CHECK(text(app->get_selected_action_output()).size() <= LocalUrlDetector::output_limit);
         settle();
         CHECK(snapshot(*backend->surface, images / "native-drawer-running.bmp"));
 
-        // Test Dev Servers full page while server is actively streaming
+        // Test Dev Servers full page while server is actively streaming (running project first + searchable picker)
         app->set_workspace_open(false);
         click(134, 178); // Sidebar -> Dev Servers
         CHECK(app->get_active_section() == "servers");
+        CHECK(app->get_server_projects()->row_count() == 3 && app->get_server_projects()->row_data(0)->running);
+        app->invoke_server_project_query_changed("northwind");
+        CHECK(app->get_server_projects()->row_count() == 1
+            && text(app->get_server_projects()->row_data(0)->folder) == "northwind-dashboard");
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(text(app->get_server_project_query()).empty() && app->get_server_projects()->row_count() == 3);
         settle();
         CHECK(snapshot(*backend->surface, images / "native-servers-running.bmp"));
         // Test Actionable Attention Inbox Bell Popover + unread badge clears on click + Open URL CTA works
@@ -640,7 +652,10 @@ int main() {
             }
         }
         backend->surface->set_size(slint::PhysicalSize({1280, 820}));
-        app->set_action_editor_open(false);
+        // Escape closes inline "+ Add Command" editor first without dismissing the whole Actions drawer
+        CHECK(app->get_action_editor_open() && app->get_workspace_open());
+        app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
+        CHECK(!app->get_action_editor_open() && app->get_workspace_open());
         app->invoke_delete_action(action_id.c_str());
         CHECK(config.project_actions.begin()->second.empty() && app->get_workspace_actions()->row_count() == 0);
         app->window().dispatch_key_press_event(slint::SharedString("\x1b"));
@@ -676,9 +691,11 @@ int main() {
         CHECK(await_scan() && app->get_all_count() == 4);
         CHECK(config.projects_root == (root / "projects").wstring());
         CHECK(LauncherConfig::load(root / "settings.json").added_projects.size() == 1);
+        controller.clear_toasts();
         UiTestWindows::next_folder = (root / "added-folder").wstring();
         app->invoke_add_project_clicked();
         CHECK(await_scan() && app->get_all_count() == 4 && config.added_projects.size() == 1);
+        CHECK(app->get_toast_visible() && text(app->get_toast_message()) == "Folder already watched");
         // Removing a watched folder offers an Undo toast (4000ms) that restores it cleanly
         controller.clear_toasts();
         app->invoke_remove_folder_path(Win32Utils::to_utf8((root / "added-folder").wstring()).c_str());
@@ -724,17 +741,26 @@ int main() {
         CHECK(LauncherConfig::load(root / "settings.json").animations_enabled);
         app->set_motion_enabled(true);
 
-        CHECK(app->get_terminal_shell() == "powershell");
+        CHECK(app->get_terminal_shell() == "powershell" && !app->get_custom_terminal_saved());
         app->invoke_terminal_shell_changed("cmd");
-        CHECK(app->get_terminal_shell() == "cmd" && config.terminal_shell == "cmd");
+        CHECK(app->get_terminal_shell() == "cmd" && config.terminal_shell == "cmd" && !app->get_custom_terminal_saved());
         CHECK(LauncherConfig::load(root / "settings.json").terminal_shell == "cmd");
         app->set_terminal_executable(Win32Utils::to_utf8(process_helper).c_str());
         app->set_terminal_arguments("--directory {path} {command}");
         app->invoke_save_terminal();
+        CHECK(app->get_custom_terminal_saved());
         CHECK(LauncherConfig::load(root / "settings.json").terminal_executable == process_helper);
         CHECK(LauncherConfig::load(root / "settings.json").terminal_shell == "cmd");
+        // Switching back to PowerShell while a custom terminal is saved clears the custom override cleanly
+        app->invoke_terminal_shell_changed("powershell");
+        CHECK(!app->get_custom_terminal_saved() && config.terminal_executable.empty() && config.terminal_shell == "powershell");
+        app->set_terminal_executable(Win32Utils::to_utf8(process_helper).c_str());
+        app->invoke_save_terminal();
+        CHECK(app->get_custom_terminal_saved());
         app->invoke_reset_terminal();
-        CHECK(config.terminal_executable.empty() && config.terminal_shell == "cmd");
+        CHECK(!app->get_custom_terminal_saved() && config.terminal_executable.empty());
+        app->invoke_terminal_shell_changed("cmd");
+        CHECK(config.terminal_shell == "cmd");
         app->window().dispatch_pointer_scroll_event(slint::LogicalPosition({700.f, 400.f}), 0.f, -520.f);
         settle();
         CHECK(snapshot(*backend->surface, images / "native-settings-terminal-cmd.bmp"));

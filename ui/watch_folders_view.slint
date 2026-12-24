@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { WatchedFolderData, ActivityEventData } from "components.slint";
-import { RefreshIcon, FolderSearchIcon, FolderPlusIcon, TrashIcon } from "icons.slint";
+import { RefreshIcon, FolderSearchIcon, TrashIcon } from "icons.slint";
 
 export component WatchFoldersView inherits VerticalLayout {
     in property <[WatchedFolderData]> watched_folders: [];
@@ -83,8 +83,10 @@ export component WatchFoldersView inherits VerticalLayout {
                                 height: 36px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: Theme.radius-subcard;
-                                background: Theme.subtle;
-                                FolderSearchIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: Theme.primary; }
+                                background: folder.exists ? Theme.subtle : Theme.danger-bg;
+                                border-width: folder.exists ? 0px : 1px;
+                                border-color: Theme.danger-border;
+                                FolderSearchIcon { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon_size: 17px; icon_color: folder.exists ? Theme.primary : Theme.danger; }
                             }
 
                             VerticalLayout {
@@ -114,12 +116,23 @@ export component WatchFoldersView inherits VerticalLayout {
                                     }
                                 }
 
-                                Text {
-                                    text: (folder.exists ? "Active disk watcher" : "Folder missing on disk") + " · " + folder.project_count + (folder.project_count == 1 ? " project discovered" : " projects discovered");
-                                    font-family: Theme.font-sans;
-                                    font-size: 12.5px;
-                                    font-weight: 400;
-                                    color: Theme.ink-faint;
+                                HorizontalLayout {
+                                    spacing: 5px;
+                                    alignment: start;
+                                    Text {
+                                        text: folder.exists ? "Active disk watcher" : "Folder missing on disk";
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
+                                        font-weight: folder.exists ? 400 : 500;
+                                        color: folder.exists ? Theme.ink-faint : Theme.danger;
+                                    }
+                                    Text {
+                                        text: "· " + folder.project_count + (folder.project_count == 1 ? " project discovered" : " projects discovered");
+                                        font-family: Theme.font-sans;
+                                        font-size: 12.5px;
+                                        font-weight: 400;
+                                        color: Theme.ink-faint;
+                                    }
                                 }
                             }
                         }
@@ -190,6 +203,12 @@ export component WatchFoldersView inherits VerticalLayout {
                             x: 14px; width: parent.width - 28px; height: parent.height;
                             text <=> root.folder_input; font-family: Theme.font-mono; font-size: 12px; font-weight: 400;
                             color: Theme.ink; vertical-alignment: center; single-line: true;
+                            accepted => {
+                                if (root.folder_input != "") {
+                                    root.add_folder_path(root.folder_input);
+                                    root.folder_input = "";
+                                }
+                            }
                         }
                     }
 
@@ -208,10 +227,9 @@ export component WatchFoldersView inherits VerticalLayout {
                         width: af-r.preferred-width;
                         height: 40px;
                         border-radius: Theme.radius-subcard;
-                        background: af-t.has-hover ? Theme.accent-amber-ink : Theme.accent-amber;
+                        background: af-t.has-hover ? Theme.primary-hover : Theme.primary;
                         af-r := HorizontalLayout {
-                            padding-left: 16px; padding-right: 16px; spacing: 6px;
-                            FolderPlusIcon { y: (parent.height - self.height) / 2; icon_size: 15px; icon_color: #FFFFFF; }
+                            padding-left: 16px; padding-right: 16px;
                             Text { text: "Add Folder"; font-family: Theme.font-sans; font-size: 12.5px; font-weight: 500; color: #FFFFFF; vertical-alignment: center; }
                         }
                         af-t := TouchArea {

@@ -64,6 +64,7 @@ export component SettingsView inherits VerticalLayout {
     in-out property <string> terminal_shell: "powershell";
     in-out property <string> terminal_executable: "";
     in-out property <string> terminal_arguments: "";
+    in property <bool> custom_terminal_saved: false;
 
     property <bool> custom_editor_open: false;
     property <bool> custom_terminal_open: false;
@@ -434,7 +435,7 @@ export component SettingsView inherits VerticalLayout {
                                     background: #FFFFFF; border-width: 1px;
                                     border-color: cn-in.has-focus ? Theme.primary : Theme.border-control;
                                     if root.custom_name == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Editor name"; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; }
-                                    cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
+                                    cn-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_name; font-family: Theme.font-sans; font-size: 13px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; accepted => { root.save_editor(); } }
                                 }
 
                                 Rectangle {
@@ -442,7 +443,7 @@ export component SettingsView inherits VerticalLayout {
                                     background: #FFFFFF; border-width: 1px;
                                     border-color: ce-in.has-focus ? Theme.primary : Theme.border-control;
                                     if root.custom_executable == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Executable path (.exe)"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
-                                    ce-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
+                                    ce-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; accepted => { root.save_editor(); } }
                                 }
 
                                 Rectangle {
@@ -460,7 +461,7 @@ export component SettingsView inherits VerticalLayout {
                                     horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
                                     background: #FFFFFF; border-width: 1px; border-color: ca-in.has-focus ? Theme.primary : Theme.border-control;
                                     if root.custom_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --new-window {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
-                                    ca-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
+                                    ca-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.custom_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; accepted => { root.save_editor(); } }
                                 }
 
                                 if root.custom_selected : Rectangle {
@@ -537,11 +538,12 @@ export component SettingsView inherits VerticalLayout {
                                         spacing: 2px;
 
                                         Rectangle {
+                                            property <bool> ps_active: !root.custom_terminal_saved && root.terminal_shell != "cmd";
                                             width: ps-lbl.preferred-width + 22px;
                                             height: 26px;
                                             border-radius: 7px;
-                                            background: root.terminal_shell != "cmd" ? #FFFFFF : transparent;
-                                            border-width: root.terminal_shell != "cmd" ? 1px : 0px;
+                                            background: ps_active ? #FFFFFF : transparent;
+                                            border-width: ps_active ? 1px : 0px;
                                             border-color: Theme.border-control;
                                             animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
@@ -550,13 +552,14 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 12.5px;
                                                 font-weight: 500;
-                                                color: root.terminal_shell != "cmd" ? Theme.ink : (ps-t.has-hover ? Theme.ink : Theme.ink-muted);
+                                                color: ps_active ? Theme.ink : (ps-t.has-hover ? Theme.ink : Theme.ink-muted);
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
                                             }
                                             ps-t := TouchArea {
                                                 mouse-cursor: pointer;
                                                 clicked => {
+                                                    root.custom_terminal_open = false;
                                                     root.terminal_shell = "powershell";
                                                     root.terminal_shell_changed("powershell");
                                                 }
@@ -564,11 +567,12 @@ export component SettingsView inherits VerticalLayout {
                                         }
 
                                         Rectangle {
+                                            property <bool> cmd_active: !root.custom_terminal_saved && root.terminal_shell == "cmd";
                                             width: cmd-lbl.preferred-width + 22px;
                                             height: 26px;
                                             border-radius: 7px;
-                                            background: root.terminal_shell == "cmd" ? #FFFFFF : transparent;
-                                            border-width: root.terminal_shell == "cmd" ? 1px : 0px;
+                                            background: cmd_active ? #FFFFFF : transparent;
+                                            border-width: cmd_active ? 1px : 0px;
                                             border-color: Theme.border-control;
                                             animate background { duration: Motion.toggle-duration; enabled: Motion.enabled; easing: ease; }
 
@@ -577,13 +581,14 @@ export component SettingsView inherits VerticalLayout {
                                                 font-family: Theme.font-sans;
                                                 font-size: 12.5px;
                                                 font-weight: 500;
-                                                color: root.terminal_shell == "cmd" ? Theme.ink : (cmd-t.has-hover ? Theme.ink : Theme.ink-muted);
+                                                color: cmd_active ? Theme.ink : (cmd-t.has-hover ? Theme.ink : Theme.ink-muted);
                                                 horizontal-alignment: center;
                                                 vertical-alignment: center;
                                             }
                                             cmd-t := TouchArea {
                                                 mouse-cursor: pointer;
                                                 clicked => {
+                                                    root.custom_terminal_open = false;
                                                     root.terminal_shell = "cmd";
                                                     root.terminal_shell_changed("cmd");
                                                 }
@@ -596,7 +601,7 @@ export component SettingsView inherits VerticalLayout {
                             VerticalLayout {
                                 alignment: center;
                                 Rectangle {
-                                    property <bool> has_custom: root.terminal_executable != "" || root.custom_terminal_open;
+                                    property <bool> has_custom: root.custom_terminal_saved || root.custom_terminal_open;
                                     width: ct-row.preferred-width;
                                     height: 34px;
                                     border-radius: Theme.radius-control;
@@ -609,12 +614,12 @@ export component SettingsView inherits VerticalLayout {
                                         padding-left: 11px;
                                         padding-right: 11px;
                                         spacing: 5px;
-                                        if root.terminal_executable != "" : VerticalLayout {
+                                        if root.custom_terminal_saved : VerticalLayout {
                                             alignment: center;
                                             CheckIcon { icon_size: 12px; stroke_w: 2.3px; icon_color: Theme.success; }
                                         }
                                         Text {
-                                            text: root.terminal_executable != "" ? "Custom" : "Custom…";
+                                            text: root.custom_terminal_saved ? "Custom" : "Custom…";
                                             font-family: Theme.font-sans;
                                             font-size: 12.5px;
                                             font-weight: 500;
@@ -632,7 +637,7 @@ export component SettingsView inherits VerticalLayout {
                     }
 
                     // Collapsible Custom Terminal Override Panel
-                    if root.custom_terminal_open || root.terminal_executable != "" : Rectangle {
+                    if root.custom_terminal_open || root.custom_terminal_saved : Rectangle {
                         height: ct-panel.preferred-height;
                         border-radius: Theme.radius-subcard;
                         background: Theme.canvas;
@@ -653,7 +658,7 @@ export component SettingsView inherits VerticalLayout {
                                         text: "Terminal executable (.exe), e.g. wezterm-gui.exe";
                                         font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide;
                                     }
-                                    te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
+                                    te-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_executable; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; accepted => { root.save_terminal(); } }
                                 }
                                 Rectangle {
                                     width: 80px; height: 36px; border-radius: Theme.radius-control;
@@ -669,7 +674,7 @@ export component SettingsView inherits VerticalLayout {
                                     horizontal-stretch: 1; min-width: 0px; height: 34px; border-radius: Theme.radius-control;
                                     background: #FFFFFF; border-width: 1px; border-color: ta-in.has-focus ? Theme.primary : Theme.border-control;
                                     if root.terminal_arguments == "" : Text { x: 12px; width: parent.width - 24px; height: parent.height; text: "Arguments (optional, e.g. --directory {path})"; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink-placeholder; vertical-alignment: center; overflow: elide; }
-                                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; }
+                                    ta-in := TextInput { x: 12px; width: parent.width - 24px; height: parent.height; text <=> root.terminal_arguments; font-family: Theme.font-mono; font-size: 12px; font-weight: 400; color: Theme.ink; vertical-alignment: center; single-line: true; accepted => { root.save_terminal(); } }
                                 }
                                 Rectangle {
                                     width: 66px; height: 34px; border-radius: Theme.radius-control;
